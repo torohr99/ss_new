@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import Link from 'next/link';
+import PostCard from '../../../components/PostCard';
 
 export default function UserProfile({ params }) {
   const { id } = params; // This is the user ID from the URL
@@ -13,6 +14,10 @@ export default function UserProfile({ params }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('friends');
+  const [activityPosts, setActivityPosts] = useState([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState('');
+  const [activityCursor, setActivityCursor] = useState(null);
 
   const fetchProfileAndFriends = async () => {
     try {
@@ -37,6 +42,57 @@ export default function UserProfile({ params }) {
   useEffect(() => {
     fetchProfileAndFriends();
   }, [id]);
+
+  useEffect(() => {
+    if (activeTab !== 'activity') return undefined;
+    let cancelled = false;
+
+    const loadActivity = async () => {
+      setActivityLoading(true);
+      setActivityError('');
+      try {
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/users/${id}/activity?limit=15`,
+          { credentials: 'include' }
+        );
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.message || 'Unable to load activity.');
+        }
+        if (!cancelled) {
+          setActivityPosts(data.posts || []);
+          setActivityCursor(data.nextCursor || null);
+        }
+      } catch (err) {
+        if (!cancelled) setActivityError(err.message || 'Unable to load activity.');
+      } finally {
+        if (!cancelled) setActivityLoading(false);
+      }
+    };
+
+    loadActivity();
+    return () => { cancelled = true; };
+  }, [activeTab, id]);
+
+  const loadMoreActivity = async () => {
+    if (!activityCursor || activityLoading) return;
+    setActivityLoading(true);
+    setActivityError('');
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/users/${id}/activity?limit=15&cursor=${activityCursor}`,
+        { credentials: 'include' }
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'Unable to load more activity.');
+      setActivityPosts(previous => [...previous, ...(data.posts || [])]);
+      setActivityCursor(data.nextCursor || null);
+    } catch (err) {
+      setActivityError(err.message || 'Unable to load more activity.');
+    } finally {
+      setActivityLoading(false);
+    }
+  };
 
   const handleFriendAction = async (action) => {
     try {
@@ -73,7 +129,15 @@ export default function UserProfile({ params }) {
       <div className="profile-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--glass-bg)', backdropFilter: 'blur(10px)', padding: '2rem', borderRadius: '12px', border: '1px solid var(--glass-border)', marginBottom: '2rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
           <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'linear-gradient(135deg, var(--accent-color), #ff8800)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '2rem', fontWeight: 'bold' }}>
-            {avatarInitials}
+            {profile.profile_pic ? (
+              <img
+                src={profile.profile_pic.includes('?')
+                  ? profile.profile_pic + '&variant=avatar'
+                  : profile.profile_pic + '?variant=avatar'}
+                alt={profile.username + "'s profile"}
+                style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
+              />
+            ) : avatarInitials}
           </div>
           <div>
             <h1 className="profile-name" style={{ fontSize: '2.5rem', margin: 0 }}>{profile.username}</h1>
@@ -178,7 +242,15 @@ export default function UserProfile({ params }) {
               {friends.map(friend => (
                 <div key={friend.id} className="post-card" style={{ padding: '1.5rem', textAlign: 'center', background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
                   <div style={{ width: '50px', height: '50px', borderRadius: '50%', background: 'linear-gradient(135deg, #444, #222)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '1.2rem', fontWeight: 'bold', margin: '0 auto 1rem' }}>
-                    {friend.username.substring(0, 2).toUpperCase()}
+                    {friend.profile_pic ? (
+                    <img
+                      src={friend.profile_pic.includes('?')
+                        ? friend.profile_pic + '&variant=avatar'
+                        : friend.profile_pic + '?variant=avatar'}
+                      alt={friend.username + "'s profile"}
+                      style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
+                    />
+                  ) : friend.username.substring(0, 2).toUpperCase()}
                   </div>
                   <Link href={`/profile/${friend.id}`} style={{ textDecoration: 'none', color: 'var(--text-primary)', fontWeight: 'bold' }}>
                     {friend.username}
@@ -214,9 +286,24 @@ export default function UserProfile({ params }) {
             </div>
           )
         ) : (
-          <div className="post-card" style={{ textAlign: 'center', padding: '3rem', background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
-            <p style={{ color: 'var(--text-secondary)' }}>Activity feed coming soon.</p>
-          </div>
+          {activityLoading && activityPosts.length === 0 ? (
+            <div className="post-card" style={{ textAlign: 'center', padding: '2rem' }}>Loading activity...</div>
+          ) : activityError ? (
+            <div className="post-card" style={{ textAlign: 'center', padding: '2rem' }}>{activityError}</div>
+          ) : activityPosts.length > 0 ? (
+            <>
+              {activityPosts.map(post => <PostCard key={post.id} post={post} />)}
+              {activityCursor && (
+                <button className="btn-secondary" style={{ width: '100%', padding: '1rem' }} onClick={loadMoreActivity} disabled={activityLoading}>
+                  {activityLoading ? 'Loading...' : 'Load more activity'}
+                </button>
+              )}
+            </>
+          ) : (
+            <div className="post-card" style={{ textAlign: 'center', padding: '3rem', background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
+              <p style={{ color: 'var(--text-secondary)' }}>No activity yet.</p>
+            </div>
+          )}
         )}
       </div>
     </div>
