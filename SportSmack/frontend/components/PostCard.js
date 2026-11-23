@@ -480,7 +480,15 @@ export default function PostCard({ post }) {
                   className="comment-item"
                 >
                   <div className="comment-avatar">
-                    {c.user.username[0].toUpperCase()}
+                    {c.user.profile_pic ? (
+                      <img
+                        src={c.user.profile_pic.includes('?')
+                          ? c.user.profile_pic + '&variant=avatar'
+                          : c.user.profile_pic + '?variant=avatar'}
+                        alt={c.user.username + "'s profile"}
+                        style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
+                      />
+                    ) : c.user.username[0].toUpperCase()}
                   </div>
                 
                   <div className="comment-bubble">
