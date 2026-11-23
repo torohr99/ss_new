@@ -363,7 +363,8 @@ router.get('/social', async (req, res) => {
         user: {
           select: {
             id: true,
-            username: true
+            username: true,
+            profile_pic: true
           }
         },
         likes: {
@@ -692,7 +693,8 @@ router.get('/:id/comments', async (req, res) => {
         user: {
           select: {
             id: true,
-            username: true
+            username: true,
+            profile_pic: true
           }
         }
       }
