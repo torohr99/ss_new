@@ -7,6 +7,7 @@ const bcrypt = require('bcrypt');
 const prisma = require('../lib/prisma');
 const cache = require('../services/cache');
 const { validateMediaUrlForUser } = require('../services/mediaUrls');
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 
 async function mapWithConcurrency(
   items,
@@ -223,7 +224,7 @@ router.get('/:id/activity', async (req, res) => {
       nextCursor: posts.length === take ? posts[posts.length - 1].id : null
     });
   } catch (error) {
-    console.error('PROFILE ACTIVITY ERROR:', error);
+    console.error('PROFILE ACTIVITY ERROR:', safeErrorMetadata(error));
     return res.status(500).json({ message: 'Unable to load profile activity.' });
   }
 });
