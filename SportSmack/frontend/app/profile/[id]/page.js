@@ -286,7 +286,7 @@ export default function UserProfile({ params }) {
             </div>
           )
         ) : (
-          {activityLoading && activityPosts.length === 0 ? (
+          activityLoading && activityPosts.length === 0 ? (
             <div className="post-card" style={{ textAlign: 'center', padding: '2rem' }}>Loading activity...</div>
           ) : activityError ? (
             <div className="post-card" style={{ textAlign: 'center', padding: '2rem' }}>{activityError}</div>
