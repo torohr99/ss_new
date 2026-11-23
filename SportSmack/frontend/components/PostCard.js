@@ -320,7 +320,17 @@ export default function PostCard({ post }) {
   return (
     <div className="post-card">
       <div className="post-header">
-        <div className="post-avatar">{authorInitials}</div>
+        <div className="post-avatar">
+          {post.user.profile_pic ? (
+            <img
+              src={post.user.profile_pic.includes('?')
+                ? post.user.profile_pic + '&variant=avatar'
+                : post.user.profile_pic + '?variant=avatar'}
+              alt={post.user.username + "'s profile"}
+              style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
+            />
+          ) : authorInitials}
+        </div>
         <div>
           <Link href={`/profile/${post.user.id}`} className="post-author">
             {post.user.username}
