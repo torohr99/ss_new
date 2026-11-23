@@ -663,6 +663,7 @@ router.post('/login', async (req, res) => {
       id: user.id,
       username: user.username,
       email: user.email,
+      profile_pic: user.profile_pic,
       postPrivacy: user.postPrivacy || 'FRIENDS_ONLY'
     });
 
