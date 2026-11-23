@@ -303,7 +303,7 @@ export default function UserProfile({ params }) {
             <div className="post-card" style={{ textAlign: 'center', padding: '3rem', background: 'var(--glass-bg)', border: '1px solid var(--glass-border)' }}>
               <p style={{ color: 'var(--text-secondary)' }}>No activity yet.</p>
             </div>
-          )}
+          )
         )}
       </div>
     </div>
