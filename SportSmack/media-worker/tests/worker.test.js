@@ -145,6 +145,26 @@ test('upload rejects missing or malformed authorization', async () => {
   assert.equal(response.status, 401);
 });
 
+test('upload diagnostics identify safe authorization failure categories', async () => {
+  const malformed = await upload({ token: 'not-a-signed-token' });
+  assert.equal((await malformed.json()).code, 'UPLOAD_AUTH_TOKEN_FORMAT_INVALID');
+
+  const expired = await upload({
+    token: signedToken({ expiresAt: Date.now() - 1 })
+  });
+  assert.equal((await expired.json()).code, 'UPLOAD_AUTH_TOKEN_EXPIRED');
+
+  const mismatchedKey = await upload({
+    key: '42/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png'
+  });
+  assert.equal((await mismatchedKey.json()).code, 'UPLOAD_AUTH_OBJECT_MISMATCH');
+
+  const missingSecretEnv = makeEnv();
+  delete missingSecretEnv.MEDIA_UPLOAD_SECRET;
+  const missingSecret = await upload({}, missingSecretEnv);
+  assert.equal((await missingSecret.json()).code, 'UPLOAD_AUTH_WORKER_SECRET_MISSING');
+});
+
 test('upload rejects oversized authorization headers', async () => {
   const response = await upload({ token: 'x'.repeat(4097) });
   assert.equal(response.status, 401);
