@@ -3,19 +3,31 @@ function shouldSkipStandardRateLimit(req, env = process.env) {
     return true;
   }
 
-  // A configured load-test secret must never disable production rate limits.
-  if (
-    env.NODE_ENV !== 'development' &&
-    env.NODE_ENV !== 'test'
-  ) {
+  const loadTestSecret = env.LOAD_TEST_SECRET;
+  const requestSecret = req.headers?.['x-load-test-secret'];
+
+  // A narrowly scoped bypass for controlled load tests. It requires all
+  // staging-only gates and is impossible in the production Railway project.
+  const stagingLoadTestBypass =
+    env.NODE_ENV === 'production' &&
+    env.RAILWAY_PROJECT_NAME === 'SportSmack-Staging' &&
+    env.STAGING_LOAD_TEST_BYPASS === 'true' &&
+    typeof loadTestSecret === 'string' &&
+    loadTestSecret.length >= 32 &&
+    requestSecret === loadTestSecret;
+
+  if (stagingLoadTestBypass) {
+    return true;
+  }
+
+  // Local development/test bypass remains available, but never in production.
+  if (env.NODE_ENV !== 'development' && env.NODE_ENV !== 'test') {
     return false;
   }
 
-  const loadTestSecret = env.LOAD_TEST_SECRET;
-
   return Boolean(
     loadTestSecret &&
-    req.headers?.['x-load-test-secret'] === loadTestSecret
+    requestSecret === loadTestSecret
   );
 }
 
