@@ -420,6 +420,7 @@ router.post('/resend-verification', async (req, res) => {
     await prisma.user.update({
       where: { id: user.id },
       data: {
+        verificationToken: null,
         verificationTokenHash,
         verificationTokenExpires
       }
@@ -728,6 +729,7 @@ router.post(
           id: user.id
         },
         data: {
+          resetPasswordToken: null,
           resetPasswordTokenHash: resetTokenHash,
           resetPasswordExpires: resetExpires
         }
