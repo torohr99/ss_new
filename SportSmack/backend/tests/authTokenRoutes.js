@@ -155,6 +155,20 @@ async function post(path, body) {
   });
 }
 
+test('registration stores only the verification-token hash while emailing the raw token', async () => {
+  const response = await post('/api/auth/register', {
+    username: 'new-test-user',
+    email: 'new-test-user@example.com',
+    password: 'new-secure-password'
+  });
+
+  assert.equal(response.status, 201);
+  assert.equal(users.length, 1);
+  assert.equal(Object.hasOwn(users[0], 'verificationToken'), false);
+  assert.match(users[0].verificationTokenHash, /^[a-f0-9]{64}$/);
+  assert.ok(users[0].verificationTokenExpires instanceof Date);
+});
+
 test('resend verification stores only a hash and issues a fresh expiring token', async () => {
   const user = addUser({
     email: 'resend@example.com',
