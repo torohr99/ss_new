@@ -9,6 +9,12 @@ const production = {
   FRONTEND_URL: 'https://ss-new-backendfromr.vercel.app'
 };
 
+const stagingProduction = {
+  NODE_ENV: 'production',
+  FRONTEND_URL: 'https://ss-new-backendfromr-git-staging-sport-smack.vercel.app',
+  CORS_ALLOWED_ORIGINS: 'https://ss-new-backendfromr-git-phase-21-11-social-p-a916db-sport-smack.vercel.app'
+};
+
 const development = {
   NODE_ENV: 'development',
   FRONTEND_URL: 'http://localhost:3000',
@@ -19,6 +25,34 @@ assert.equal(isAllowedOrigin('https://ss-new-backendfromr.vercel.app', productio
 assert.equal(isAllowedOrigin('http://localhost:3000', production), false);
 assert.equal(isAllowedOrigin('http://localhost:5173', production), false);
 assert.equal(isAllowedOrigin('https://preview.example.com', production), false);
+assert.equal(
+  isAllowedOrigin(
+    'https://ss-new-backendfromr-git-phase-21-11-social-p-a916db-sport-smack.vercel.app',
+    stagingProduction
+  ),
+  true
+);
+assert.equal(
+  isAllowedOrigin(
+    'https://ss-new-backendfromr-git-staging-sport-smack.vercel.app',
+    stagingProduction
+  ),
+  true
+);
+assert.equal(
+  isAllowedOrigin(
+    'https://attacker.example',
+    stagingProduction
+  ),
+  false
+);
+assert.equal(
+  isAllowedOrigin(
+    'https://ss-new-backendfromr-git-phase-21-11-social-p-a916db-sport-smack.vercel.app.evil.example',
+    stagingProduction
+  ),
+  false
+);
 assert.equal(isAllowedOrigin('http://localhost:3000', development), true);
 assert.equal(isAllowedOrigin('http://localhost:5173', development), true);
 assert.equal(
