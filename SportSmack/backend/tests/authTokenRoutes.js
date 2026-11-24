@@ -167,7 +167,7 @@ test('resend verification stores only a hash and issues a fresh expiring token',
 
   assert.equal(response.status, 200);
   assert.match((await response.json()).message, /If an unverified account exists/);
-  assert.equal(user.verificationToken, undefined);
+  assert.equal(user.verificationToken, null);
   assert.match(user.verificationTokenHash, /^[a-f0-9]{64}$/);
   assert.notEqual(user.verificationTokenHash, user.verificationToken);
   assert.ok(user.verificationTokenExpires instanceof Date);
@@ -267,7 +267,7 @@ test('password reset request stores only a hash and a one-hour expiry', async ()
 
   assert.equal(response.status, 200);
   assert.match((await response.json()).message, /If an account exists/);
-  assert.equal(user.resetPasswordToken, undefined);
+  assert.equal(user.resetPasswordToken, null);
   assert.match(user.resetPasswordTokenHash, /^[a-f0-9]{64}$/);
   assert.notEqual(user.resetPasswordTokenHash, user.resetPasswordToken);
   assert.ok(user.resetPasswordExpires instanceof Date);
