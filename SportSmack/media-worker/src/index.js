@@ -54,18 +54,6 @@ function json(data, status, headers = {}) {
   });
 }
 
-async function mediaSecretFingerprint(secret) {
-  if (typeof secret !== 'string' || !secret) return null;
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(secret)
-  );
-  return Array.from(new Uint8Array(digest))
-    .slice(0, 8)
-    .map(value => value.toString(16).padStart(2, '0'))
-    .join('');
-}
-
 function decodeBase64Url(value) {
   const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
   const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4);
@@ -196,16 +184,9 @@ async function handleUpload(request, env, url) {
   const payload = verification.payload;
 
   if (!payload) {
-    const diagnostics = env.MEDIA_SECRET_DIAGNOSTICS === 'true'
-      ? {
-          mediaSecretFingerprint: await mediaSecretFingerprint(env.MEDIA_UPLOAD_SECRET)
-        }
-      : {};
-
     return json({
       message: 'Invalid or expired upload authorization.',
-      code: 'UPLOAD_AUTH_' + verification.reason.toUpperCase(),
-      ...diagnostics
+      code: 'UPLOAD_AUTH_' + verification.reason.toUpperCase()
     }, 401, cors);
   }
 
