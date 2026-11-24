@@ -25,8 +25,7 @@
         }
       ],
       "vars": {
-        "ALLOWED_ORIGINS": "https://ss-new-backendfromr-git-staging-sport-smack.vercel.app",
-        "MEDIA_SECRET_DIAGNOSTICS": "true"
+        "ALLOWED_ORIGINS": "https://ss-new-backendfromr-git-staging-sport-smack.vercel.app"
       }
     }
   }
