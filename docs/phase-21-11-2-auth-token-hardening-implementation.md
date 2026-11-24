@@ -26,9 +26,9 @@ The migration directory is named `zzzz_20261116170000_add_auth_token_hash_fields
 - 24-hour verification-token expiry.
 - One-hour password-reset-token expiry.
 
-New registration and password-reset tokens are stored in both the existing plaintext column and the new hash column during the compatibility rollout. The email still receives the raw token. Hashes are preferred for lookup; plaintext fallback is retained temporarily so older application replicas and pre-migration outstanding tokens remain usable during rollout.
+New registration, verification-resend, and password-reset tokens are now stored only in their hash columns. The email still receives the raw token. Hashes are preferred for lookup; plaintext fallback reads are retained temporarily so outstanding legacy tokens remain usable during rollout. When a user requests a replacement verification or reset token, any prior plaintext value is cleared.
 
-**This is a transitional state, not the final hash-only state.** Do not claim that plaintext tokens have already been eliminated from the database.
+This branch is the hash-only-write stage. It does **not** remove legacy plaintext columns, clear every existing legacy value, or remove legacy fallback reads. Those actions remain a separate later cleanup after rollout and expiry validation.
 
 ## 3. Verification and reset behavior
 
@@ -73,10 +73,12 @@ The code and migration are not safe to deploy in an arbitrary order. Use this se
 4. Wait until every API replica is running the transitional code; do not assume a rolling deploy has completed.
 5. Run `npm run tokens:backfill` against the intended database after the transitional code is fully deployed.
 6. Review only aggregate counts. Rerun the backfill after the rollout window to catch any legacy writes; do not export token values.
-7. In a later, separately reviewed code change, stop writing plaintext tokens while retaining hash-first and temporary legacy fallback reads. Because transitional code can read hash-only tokens, this change can be rolled out without old pre-transition code remaining.
-8. After all replicas run hash-only writes and all legacy records are backfilled, clear remaining plaintext values. Only then prepare a separate migration to drop legacy plaintext columns and remove legacy fallback reads.
+7. Deploy the hash-only-write application change while retaining hash-first lookup and temporary legacy plaintext fallback reads. Wait until every API replica runs this version.
+8. Run the backfill again against the same staging database. Review aggregate counts only; a second immediate run should create zero additional hashes if no legacy writer remains.
+9. Repeat the deployment and backfill sequence in production only after staging validation and explicit production approval.
+10. After all replicas run hash-only writes, all remaining legacy tokens have expired or been invalidated, and a final audit confirms no legacy plaintext token values remain, prepare a separate reviewed migration to drop the legacy plaintext columns and remove fallback reads.
 
-The current branch implements steps 1, 3, and the backfill utility. It does not apply the migration, deploy, backfill production, clear production token values, or drop legacy columns.
+The current hash-only branch implements step 7 and retains the existing backfill utility. It does not apply a database migration, deploy itself, run any backfill, clear every existing plaintext value, or drop legacy columns.
 
 ## 6. Regression tests added
 
