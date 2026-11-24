@@ -298,6 +298,11 @@ app.use('/api/fantasy', fantasyRoute);
 app.use('/api/ai', aiRoute);
 app.use('/api/gamecast', gamecastRoute);
 
+// Staging-only proxy-chain diagnostic. The handler is inert unless the
+// exact staging project, explicit enable flag, and a separate secret are set.
+const { createProxyDiagnosticsHandler } = require('./lib/proxyDiagnostics');
+app.get('/__internal/proxy-diagnostics', createProxyDiagnosticsHandler());
+
 // Health check endpoint
 const prisma = require('./lib/prisma');
 
