@@ -64,22 +64,11 @@ router.post('/upload-token', writeLimiter, async (req, res) => {
 
     const token = signPayload(payload, secret);
 
-    const diagnostics = process.env.MEDIA_SECRET_DIAGNOSTICS === 'true'
-      ? {
-          mediaSecretFingerprint: crypto
-            .createHash('sha256')
-            .update(secret, 'utf8')
-            .digest('hex')
-            .slice(0, 16)
-        }
-      : {};
-
     return res.json({
       uploadUrl: workerUrl + '/upload/' + key,
       imageUrl: workerUrl + '/' + key,
       token,
-      expiresIn: 300,
-      ...diagnostics
+      expiresIn: 300
     });
   } catch (error) {
     console.error('Media upload authorization failed:', safeErrorMetadata(error));
