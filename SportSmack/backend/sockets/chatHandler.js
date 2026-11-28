@@ -118,8 +118,8 @@ async function userFollowsGameTeam(
           teamId: team.id,
           team,
           competitorId: String(
-            competitor.id ||
             competitor.team?.id ||
+            competitor.id ||
             ''
           )
         };
