@@ -269,7 +269,7 @@ export default function GameHubPage({ params }) {
 
     const connectToSocket = async () => {
       try {
-        const socket = io(
+        socket = io(
             process.env.NEXT_PUBLIC_API_URL ||
             'http://localhost:5000',
             {
@@ -368,7 +368,13 @@ export default function GameHubPage({ params }) {
     connectToSocket();
 
     return () => {
-      if (socket) socket.disconnect();
+      if (socket) {
+        socket.removeAllListeners();
+        socket.disconnect();
+      }
+      if (socketRef.current === socket) {
+        socketRef.current = null;
+      }
     };
   }, [league, gameId]);
 
@@ -381,7 +387,10 @@ export default function GameHubPage({ params }) {
       if (res && res.success) {
         setNewMessage('');
       } else {
-        alert('Failed to send message');
+        alert(
+          res?.message ||
+          'Failed to send message. Check your team-follow eligibility and chat permissions.'
+        );
       }
     });
   };
