@@ -149,6 +149,7 @@ function normalizeChatMessage(message) {
 export default function GameHubPage({ params }) {
   const { league, id: gameId } = params;
   const [messages, setMessages] = useState([]);
+  const [chatError, setChatError] = useState('');
   const [newMessage, setNewMessage] = useState('');
   const [readOnly, setReadOnly] = useState(false);
   const [readOnlyReason, setReadOnlyReason] = useState('Connecting to chat...');
@@ -380,16 +381,24 @@ export default function GameHubPage({ params }) {
 
   const handleSendMessage = (e, overrideMessage = null) => {
     if (e) e.preventDefault();
-    const txt = overrideMessage || newMessage;
-    if (!txt.trim() || readOnly) return;
-    
-    socketRef.current.emit('send_message', { league, gameId, content: txt }, (res) => {
-      if (res && res.success) {
+    const txt = String(overrideMessage ?? newMessage).trim();
+    if (!txt || readOnly) return;
+
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) {
+      setChatError('Chat is not connected yet. Wait for the connection and try again.');
+      return;
+    }
+
+    setChatError('');
+    socket.emit('send_message', { league, gameId, content: txt }, (res) => {
+      if (res?.success) {
         setNewMessage('');
+        setChatError('');
       } else {
-        alert(
+        setChatError(
           res?.message ||
-          'Failed to send message. Check your team-follow eligibility and chat permissions.'
+          'The server did not accept the message. Please try again.'
         );
       }
     });
@@ -775,11 +784,16 @@ export default function GameHubPage({ params }) {
               className="form-input" 
               placeholder="Join the conversation..." 
               value={newMessage} 
-              onChange={e => setNewMessage(e.target.value)} 
+              onChange={e => { setNewMessage(e.target.value); setChatError(''); }} 
               style={{ flex: 1, borderRadius: '20px' }} 
             />
             <button type="submit" className="btn-primary" style={{ borderRadius: '20px', padding: '0.5rem 1.5rem' }}>Send</button>
           </form>
+        )}
+        {chatError && (
+          <div role="alert" style={{ color: '#ff6b6b', padding: '0.75rem 1rem' }}>
+            {chatError}
+          </div>
         )}
       </div>
 
