@@ -10,6 +10,14 @@ function normalizeOrigin(origin) {
   return origin.trim().replace(/\/+$/, '');
 }
 
+function getConfiguredAdditionalOrigins(env) {
+  return String(env.CORS_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map(origin => origin.trim())
+    .filter(Boolean)
+    .map(normalizeOrigin);
+}
+
 function isAllowedOrigin(origin, env = process.env) {
   if (typeof origin !== 'string' || !origin.trim()) {
     return false;
@@ -24,6 +32,12 @@ function isAllowedOrigin(origin, env = process.env) {
     configuredFrontendOrigin &&
     normalizedOrigin === configuredFrontendOrigin
   ) {
+    return true;
+  }
+
+  // Explicit additional origins are exact-match only and can be used
+  // safely in production for controlled Vercel preview deployments.
+  if (getConfiguredAdditionalOrigins(env).includes(normalizedOrigin)) {
     return true;
   }
 

@@ -2,15 +2,22 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 
 const VUS = Number(__ENV.VUS || 25);
-const DURATION = __ENV.DURATION || '60s';
+const DURATION = __ENV.DURATION || '5m';
+const RAMP = __ENV.RAMP !== 'false';
 
 export const options = {
-  vus: VUS,
-  duration: DURATION,
+  ...(RAMP
+    ? { stages: [
+        { duration: '1m', target: Math.max(1, Math.ceil(VUS * 0.25)) },
+        { duration: '1m', target: Math.max(1, Math.ceil(VUS * 0.5)) },
+        { duration: '1m', target: VUS },
+        { duration: '2m', target: VUS }
+      ] }
+    : { vus: VUS, duration: DURATION }),
 
   thresholds: {
     http_req_failed: ['rate<0.01'],
-    http_req_duration: ['p(95)<2000']
+    http_req_duration: ['p(95)<2000', 'p(99)<5000']
   }
 };
 
@@ -21,6 +28,11 @@ const LOAD_TEST_SECRET =
   __ENV.LOAD_TEST_SECRET;
 const TEST_EMAIL_PREFIX =
   __ENV.TEST_EMAIL_PREFIX || 'loadtest';
+const USER_COUNT = Number(__ENV.USER_COUNT || 25);
+
+if (!Number.isInteger(USER_COUNT) || USER_COUNT < 1 || USER_COUNT > 100) {
+  throw new Error('USER_COUNT must be an integer between 1 and 100.');
+}
 
 if (
   !BASE_URL ||
@@ -36,7 +48,7 @@ if (
 export function setup() {
   const users = [];
 
-  for (let i = 1; i <= 25; i++) {
+  for (let i = 1; i <= USER_COUNT; i++) {
     const suffix =
       String(i).padStart(2, '0');
 

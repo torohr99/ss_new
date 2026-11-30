@@ -7,6 +7,7 @@ const bcrypt = require('bcrypt');
 const prisma = require('../lib/prisma');
 const cache = require('../services/cache');
 const { validateMediaUrlForUser } = require('../services/mediaUrls');
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 
 async function mapWithConcurrency(
   items,
@@ -118,6 +119,7 @@ router.get('/:id', async (req, res) => {
       select: { 
         id: true, 
         username: true, 
+        profile_pic: true,
         created_at: true,
         predictions_total: true,
         predictions_won: true,
@@ -161,6 +163,72 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+// @route   GET /api/users/:id/activity
+// @desc    Get posts visible on a user's profile activity tab
+router.get('/:id/activity', async (req, res) => {
+  try {
+    const targetUserId = Number.parseInt(req.params.id, 10);
+    if (!Number.isSafeInteger(targetUserId) || targetUserId < 1) {
+      return res.status(400).json({ message: 'Invalid ID' });
+    }
+
+    const { canViewPost } = require('../services/postPrivacy');
+    if (!(await canViewPost(req.user.id, { user_id: targetUserId }))) {
+      return res.json({ posts: [], nextCursor: null });
+    }
+
+    const take = Math.min(
+      Math.max(Number.parseInt(req.query.limit, 10) || 15, 1),
+      30
+    );
+    const query = {
+      where: {
+        user_id: targetUserId,
+        content: { not: { startsWith: '[FORUM:' } }
+      },
+      take,
+      orderBy: { id: 'desc' },
+      include: {
+        user: {
+          select: { id: true, username: true, profile_pic: true }
+        },
+        likes: {
+          where: { user_id: req.user.id },
+          select: { id: true }
+        },
+        _count: {
+          select: { likes: true, comments: true }
+        }
+      }
+    };
+
+    if (req.query.cursor) {
+      const cursor = Number.parseInt(req.query.cursor, 10);
+      if (!Number.isSafeInteger(cursor) || cursor < 1) {
+        return res.status(400).json({ message: 'Invalid cursor' });
+      }
+      query.cursor = { id: cursor };
+      query.skip = 1;
+    }
+
+    const posts = await prisma.post.findMany(query);
+    const formattedPosts = posts.map(post => ({
+      ...post,
+      hasLiked: post.likes.length > 0,
+      canDelete: post.user_id === req.user.id,
+      likes: undefined
+    }));
+
+    return res.json({
+      posts: formattedPosts,
+      nextCursor: posts.length === take ? posts[posts.length - 1].id : null
+    });
+  } catch (error) {
+    console.error('PROFILE ACTIVITY ERROR:', safeErrorMetadata(error));
+    return res.status(500).json({ message: 'Unable to load profile activity.' });
+  }
+});
+
 // @route   GET /api/users/:id/friends
 // @desc    Get user's accepted friends
 router.get('/:id/friends', async (req, res) => {
@@ -177,8 +245,8 @@ router.get('/:id/friends', async (req, res) => {
         ]
       },
       include: {
-        user: { select: { id: true, username: true } },
-        friend: { select: { id: true, username: true } }
+        user: { select: { id: true, username: true, profile_pic: true } },
+        friend: { select: { id: true, username: true, profile_pic: true } }
       }
     });
 

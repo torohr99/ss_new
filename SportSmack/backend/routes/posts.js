@@ -186,7 +186,7 @@ router.get('/', async (req, res) => {
       take,
       orderBy: { id: 'desc' }, // sort by id desc is safer for cursor pagination than created_at
       include: {
-        user: { select: { id: true, username: true } },
+        user: { select: { id: true, username: true, profile_pic: true } },
         likes: {
           where: { user_id: req.user.id },
           select: { id: true }
@@ -363,7 +363,8 @@ router.get('/social', async (req, res) => {
         user: {
           select: {
             id: true,
-            username: true
+            username: true,
+            profile_pic: true
           }
         },
         likes: {
@@ -504,7 +505,7 @@ router.post(
         user_id: req.user.id
       },
       include: {
-        user: { select: { id: true, username: true } },
+        user: { select: { id: true, username: true, profile_pic: true } },
         _count: { select: { likes: true, comments: true } }
       }
     });
@@ -692,7 +693,8 @@ router.get('/:id/comments', async (req, res) => {
         user: {
           select: {
             id: true,
-            username: true
+            username: true,
+            profile_pic: true
           }
         }
       }

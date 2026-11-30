@@ -312,16 +312,12 @@ router.post('/register', async (req, res) => {
     const verificationTokenHash = hashAuthToken(verificationToken);
     const verificationTokenExpires = getVerificationTokenExpiry();
 
-    // Keep the legacy raw field during the rolling-deployment compatibility
-    // window. The hash is the preferred lookup; plaintext is removed only
-    // after every old application replica has been replaced.
     const user = await prisma.user.create({
       data: {
         username,
         email,
         password_hash,
         isVerified: false,
-        verificationToken,
         verificationTokenHash,
         verificationTokenExpires
       }
@@ -424,7 +420,7 @@ router.post('/resend-verification', async (req, res) => {
     await prisma.user.update({
       where: { id: user.id },
       data: {
-        verificationToken,
+        verificationToken: null,
         verificationTokenHash,
         verificationTokenExpires
       }
@@ -663,6 +659,7 @@ router.post('/login', async (req, res) => {
       id: user.id,
       username: user.username,
       email: user.email,
+      profile_pic: user.profile_pic,
       postPrivacy: user.postPrivacy || 'FRIENDS_ONLY'
     });
 
@@ -732,7 +729,7 @@ router.post(
           id: user.id
         },
         data: {
-          resetPasswordToken: resetToken,
+          resetPasswordToken: null,
           resetPasswordTokenHash: resetTokenHash,
           resetPasswordExpires: resetExpires
         }

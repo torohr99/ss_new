@@ -62,21 +62,16 @@ function decodeBase64Url(value) {
 }
 
 async function verifyUploadToken(token, secret) {
-  if (
-    typeof token !== 'string' ||
-    token.length > 4096 ||
-    !secret
-  ) {
-    return null;
+  if (typeof token !== 'string' || token.length > 4096) {
+    return { payload: null, reason: 'token_missing_or_invalid' };
+  }
+  if (!secret) {
+    return { payload: null, reason: 'worker_secret_missing' };
   }
 
   const parts = token.split('.');
-  if (
-    parts.length !== 2 ||
-    !parts[0] ||
-    !parts[1]
-  ) {
-    return null;
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+    return { payload: null, reason: 'token_format_invalid' };
   }
 
   try {
@@ -95,7 +90,9 @@ async function verifyUploadToken(token, secret) {
       new TextEncoder().encode(parts[0])
     );
 
-    if (!valid) return null;
+    if (!valid) {
+      return { payload: null, reason: 'signature_invalid' };
+    }
 
     const payload = JSON.parse(
       new TextDecoder().decode(decodeBase64Url(parts[0]))
@@ -106,7 +103,6 @@ async function verifyUploadToken(token, secret) {
       !Number.isSafeInteger(payload.userId) ||
       payload.userId < 1 ||
       !Number.isSafeInteger(payload.expiresAt) ||
-      payload.expiresAt <= Date.now() ||
       !(
         (['profile', 'post'].includes(payload.purpose) &&
           ALLOWED_TYPES.has(payload.contentType)) ||
@@ -119,12 +115,16 @@ async function verifyUploadToken(token, secret) {
         )
       )
     ) {
-      return null;
+      return { payload: null, reason: 'claims_invalid' };
     }
 
-    return payload;
+    if (payload.expiresAt <= Date.now()) {
+      return { payload: null, reason: 'token_expired' };
+    }
+
+    return { payload, reason: null };
   } catch {
-    return null;
+    return { payload: null, reason: 'token_verification_error' };
   }
 }
 
@@ -180,14 +180,21 @@ async function handleUpload(request, env, url) {
   const token = (request.headers.get('Authorization') || '')
     .replace(/^Bearer\s+/i, '');
 
-  const payload = await verifyUploadToken(token, env.MEDIA_UPLOAD_SECRET);
+  const verification = await verifyUploadToken(token, env.MEDIA_UPLOAD_SECRET);
+  const payload = verification.payload;
 
-  if (
-    !payload ||
-    payload.key !== key ||
-    !validObjectKey(key, payload.userId)
-  ) {
-    return json({ message: 'Invalid or expired upload authorization.' }, 401, cors);
+  if (!payload) {
+    return json({
+      message: 'Invalid or expired upload authorization.',
+      code: 'UPLOAD_AUTH_' + verification.reason.toUpperCase()
+    }, 401, cors);
+  }
+
+  if (payload.key !== key || !validObjectKey(key, payload.userId)) {
+    return json({
+      message: 'Invalid or expired upload authorization.',
+      code: 'UPLOAD_AUTH_OBJECT_MISMATCH'
+    }, 401, cors);
   }
 
   if (request.headers.get('Content-Type') !== payload.contentType) {
@@ -275,7 +282,8 @@ async function handleDelete(request, env, url) {
 
   const token = (request.headers.get('Authorization') || '')
     .replace(/^Bearer\s+/i, '');
-  const payload = await verifyUploadToken(token, env.MEDIA_UPLOAD_SECRET);
+  const verification = await verifyUploadToken(token, env.MEDIA_UPLOAD_SECRET);
+  const payload = verification.payload;
 
   if (
     !payload ||
@@ -326,7 +334,8 @@ async function handleImage(request, env, url, ctx) {
   if (purpose === 'post') {
     const token = (request.headers.get('Authorization') || '')
       .replace(/^Bearer[ ]+/i, '');
-    const payload = await verifyUploadToken(token, env.MEDIA_UPLOAD_SECRET);
+    const verification = await verifyUploadToken(token, env.MEDIA_UPLOAD_SECRET);
+    const payload = verification.payload;
 
     if (
       !payload ||

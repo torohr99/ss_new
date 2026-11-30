@@ -155,7 +155,21 @@ async function post(path, body) {
   });
 }
 
-test('resend verification uses a generic response and issues a fresh expiring token', async () => {
+test('registration stores only the verification-token hash while emailing the raw token', async () => {
+  const response = await post('/api/auth/register', {
+    username: 'new-test-user',
+    email: 'new-test-user@example.com',
+    password: 'new-secure-password'
+  });
+
+  assert.equal(response.status, 201);
+  assert.equal(users.length, 1);
+  assert.equal(Object.hasOwn(users[0], 'verificationToken'), false);
+  assert.match(users[0].verificationTokenHash, /^[a-f0-9]{64}$/);
+  assert.ok(users[0].verificationTokenExpires instanceof Date);
+});
+
+test('resend verification stores only a hash and issues a fresh expiring token', async () => {
   const user = addUser({
     email: 'resend@example.com',
     verificationToken: 'b'.repeat(64)
@@ -167,7 +181,7 @@ test('resend verification uses a generic response and issues a fresh expiring to
 
   assert.equal(response.status, 200);
   assert.match((await response.json()).message, /If an unverified account exists/);
-  assert.equal(user.verificationToken.length, 64);
+  assert.equal(user.verificationToken, null);
   assert.match(user.verificationTokenHash, /^[a-f0-9]{64}$/);
   assert.notEqual(user.verificationTokenHash, user.verificationToken);
   assert.ok(user.verificationTokenExpires instanceof Date);
@@ -256,7 +270,7 @@ test('verification token is single-use under concurrent requests', async () => {
   );
 });
 
-test('password reset request stores a hash and a one-hour expiry while emailing the raw token', async () => {
+test('password reset request stores only a hash and a one-hour expiry', async () => {
   const user = addUser({
     email: 'forgot@example.com'
   });
@@ -267,7 +281,7 @@ test('password reset request stores a hash and a one-hour expiry while emailing 
 
   assert.equal(response.status, 200);
   assert.match((await response.json()).message, /If an account exists/);
-  assert.equal(user.resetPasswordToken.length, 64);
+  assert.equal(user.resetPasswordToken, null);
   assert.match(user.resetPasswordTokenHash, /^[a-f0-9]{64}$/);
   assert.notEqual(user.resetPasswordTokenHash, user.resetPasswordToken);
   assert.ok(user.resetPasswordExpires instanceof Date);
