@@ -43,36 +43,26 @@ export default function UserProfile({ params }) {
     fetchProfileAndFriends();
   }, [id]);
 
-  useEffect(() => {
-    if (activeTab !== 'activity') return undefined;
-    let cancelled = false;
-
-    const loadActivity = async () => {
-      setActivityLoading(true);
-      setActivityError('');
-      try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/users/${id}/activity?limit=15`,
-          { credentials: 'include' }
-        );
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(data.message || 'Unable to load activity.');
-        }
-        if (!cancelled) {
-          setActivityPosts(data.posts || []);
-          setActivityCursor(data.nextCursor || null);
-        }
-      } catch (err) {
-        if (!cancelled) setActivityError(err.message || 'Unable to load activity.');
-      } finally {
-        if (!cancelled) setActivityLoading(false);
+  const loadActivity = async () => {
+    setActivityLoading(true);
+    setActivityError('');
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/users/${id}/activity?limit=15`,
+        { credentials: 'include', cache: 'no-store' }
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.message || `Unable to load activity (HTTP ${response.status}).`);
       }
-    };
-
-    loadActivity();
-    return () => { cancelled = true; };
-  }, [activeTab, id]);
+      setActivityPosts(Array.isArray(data.posts) ? data.posts : []);
+      setActivityCursor(data.nextCursor || null);
+    } catch (err) {
+      setActivityError(err.message || 'Unable to load activity.');
+    } finally {
+      setActivityLoading(false);
+    }
+  };
 
   const loadMoreActivity = async () => {
     if (!activityCursor || activityLoading) return;
@@ -222,7 +212,7 @@ export default function UserProfile({ params }) {
           Friends ({friends.length})
         </button>
         <button 
-          onClick={() => setActiveTab('activity')} 
+          onClick={() => { setActiveTab('activity'); loadActivity(); }} 
           style={{ padding: '1rem', background: 'none', border: 'none', color: activeTab === 'activity' ? 'var(--accent-color)' : 'var(--text-primary)', borderBottom: activeTab === 'activity' ? '2px solid var(--accent-color)' : 'none', cursor: 'pointer', fontWeight: 'bold' }}
         >
           Activity
