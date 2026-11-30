@@ -113,6 +113,11 @@ jobs:
       - name: Test post privacy authorization
         run: npm run test:post-privacy
 
+      - name: Check staging feed fixture safeguards
+        run: |
+          node --check scripts/phase22FeedFixture.js
+          npm run test:phase22-fixture
+
       - name: Check gamecast routes
         run: node --check routes/gamecast.js
 
