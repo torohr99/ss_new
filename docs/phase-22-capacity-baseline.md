@@ -124,6 +124,62 @@ Proposed target: p95 < 2 seconds, HTTP failure rate < 1%, no sustained database 
 
 Design (not prematurely deploy) a path to 25k–50k, 100k+, and eventually 1M concurrent connected users. Evaluate distributed caching, read replicas, queue-based fan-out, partitioning, service separation, regional topology, and cost/operational tradeoffs. Do not claim a capacity tier until validated under a representative workload.
 
+
+## 22.1 — Operator measurements received (2026-11-30)
+
+### PostgreSQL staging snapshot
+
+- `max_connections = 100`.
+- `pg_stat_activity`: 14 total rows: 8 with `state IS NULL` (background processes), 5 idle, and 1 active.
+- The six ordinary client sessions are well below the configured ceiling at idle.
+- All eight null-state rows had no database/application name in the grouped output; the six ordinary sessions were associated with database `railway`.
+- Earlier top-20 index-stat output showed zero scans for the listed indexes. This is not evidence that indexes are unused until the statistics reset time and representative workload are known.
+- Still required: `pg_stat_database.stats_reset`, table/index sizes, and query plans from representative staging feed queries.
+
+### Redis staging snapshot
+
+- Redis 8.2.11, standalone, uptime approximately 11.8 days.
+- `used_memory=7.12 MB`; historical peak approximately 19.53 MB; `maxmemory=0`, policy `noeviction`.
+- 9 connected clients, 2 Pub/Sub clients, 0 blocked clients.
+- 0 evicted keys, 0 rejected connections, 0 slowlog entries, and `LATENCY LATEST` returned no recorded events.
+- RDB persistence is enabled with `save 60 1`; AOF is disabled. Redis reports 14,501 RDB saves and 14,495 forks. Over the reported uptime this averages roughly one save per 70 seconds. This deserves observation during load testing, but is not proof of a bottleneck. Do not change persistence policy without an explicit durability/latency decision.
+- The empty latency result is not a guarantee that all commands are fast; Redis latency-monitor configuration and the slow-log threshold affect what is recorded.
+
+### Pool and deployment baseline
+
+- Staging API and Worker `DATABASE_URL` both retain `connection_limit=3&pool_timeout=20`.
+- With 2 API replicas and 1 Worker replica, the configured Prisma pool budget is approximately 9 connections, assuming one Prisma pool per process. Add migrations/admin/monitoring and other clients separately.
+- Production API source commit: `757fbc4c5693d4c7ac580afd418b2ffa31e35933`.
+- Staging API source commit: `7f478628dd04d29b87bc1cead02d304ea87bc9c5`.
+- A GitHub compare of those refs reports the histories as diverged (2 commits ahead and 7 behind relative to their merge base), not a simple one-commit linear advance. Keep staging isolated; inspect its unique commits and ancestry before any branch synchronization. Do not merge or rebase staging as part of this audit.
+
+### Initial source-level feed findings (hypotheses, not yet measured bottlenecks)
+
+Review of `SportSmack/backend/routes/posts.js` on the Phase 22 branch shows that both global and social feed requests:
+1. Fetch friendship and block relationships in two parallel Prisma operations.
+2. Build the permitted user set in application memory.
+3. Fetch the page of posts.
+4. Run separate grouped-count queries for likes and comments on the returned page.
+
+That is up to five Prisma database operations per feed request (two graph reads, one post query, and two count queries; the count queries run in parallel). The route calculates social-graph and post/count elapsed times, but those measurements are not currently emitted as structured diagnostics. The server already emits generic slow-API warnings at 1,500 ms and Prisma emits slow-query warnings at 500 ms, but the two logs are not correlated by request or feed stage.
+
+Potential optimization candidates are therefore:
+- Measure the graph-read stage separately from the post/count stage.
+- Separate post retrieval time from likes/comments aggregation time.
+- Inspect actual SQL plans and index use before changing query shape or indexes.
+- Consider a bounded cache for graph reads only if measurements justify it and invalidation can preserve immediate block/privacy semantics.
+
+No feed query, cache, index, pool, Redis, replica, or Railway resource change is approved by this audit alone.
+
+## Remaining 22.1 exit criteria
+
+1. Record `pg_stat_database.stats_reset` and confirm the meaning/time window of index statistics.
+2. Capture representative staging feed SQL plans with `EXPLAIN (ANALYZE, BUFFERS)`.
+3. Capture per-replica API and PostgreSQL/Redis metrics during a controlled 500- or 1,000-VU staging run; do not repeat 3k yet.
+4. Correlate endpoint-level feed timing with SQL timing and k6 results.
+5. Identify the first measured saturation point before changing infrastructure.
+
+
 ## Guardrails
 
 - Staging first; no production load tests without explicit planning and approval.
