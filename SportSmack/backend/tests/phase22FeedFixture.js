@@ -8,7 +8,8 @@ const validEnv = {
   DATABASE_URL: 'postgresql://fixture:fixture@postgres.railway.internal:5432/railway',
   SPORTSMACK_FIXTURE_TARGET: 'staging',
   RAILWAY_PROJECT_NAME: 'SportSmack-Staging',
-  RAILWAY_ENVIRONMENT_NAME: 'production'
+  RAILWAY_ENVIRONMENT_NAME: 'production',
+  SPORTSMACK_FIXTURE_STAGING_DB_HOST: 'postgres.railway.internal'
 };
 
 test('fixture refuses to run without explicit CLI confirmation', () => {
@@ -33,6 +34,13 @@ test('fixture refuses a non-staging Railway project', () => {
   assert.throws(
     () => validateTarget({ env: { ...validEnv, RAILWAY_PROJECT_NAME: 'SportSmack' }, args: ['--confirm-staging'] }),
     /does not identify a staging project/
+  );
+});
+
+test('fixture refuses a database host that does not match the staging confirmation', () => {
+  assert.throws(
+    () => validateTarget({ env: { ...validEnv, SPORTSMACK_FIXTURE_STAGING_DB_HOST: 'production-db.internal' }, args: ['--confirm-staging'] }),
+    /exact hostname copied from the staging DATABASE_URL/
   );
 });
 
