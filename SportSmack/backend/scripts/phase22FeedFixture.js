@@ -36,6 +36,9 @@ function validateTarget({ env = process.env, args = process.argv.slice(2) } = {}
   } catch {
     throw new Error('DATABASE_URL is not a valid URL.');
   }
+  if (!env.SPORTSMACK_FIXTURE_STAGING_DB_HOST || env.SPORTSMACK_FIXTURE_STAGING_DB_HOST !== parsed.hostname) {
+    throw new Error('Refusing to run: set SPORTSMACK_FIXTURE_STAGING_DB_HOST to the exact hostname copied from the staging DATABASE_URL.');
+  }
   if (/ssnew-production/i.test(parsed.hostname)) {
     throw new Error('Refusing to run against the known production API hostname.');
   }
