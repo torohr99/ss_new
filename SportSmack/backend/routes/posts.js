@@ -5,6 +5,7 @@ const authMiddleware = require('../middleware/auth');
 const logger = require('../lib/logger');
 const { validateMediaUrlForUser } = require('../services/mediaUrls');
 const { canViewPost } = require('../services/postPrivacy');
+const logFeedDiagnostics = require('../lib/feedDiagnostics');
 
 const prisma = require('../lib/prisma');
 const {
@@ -27,8 +28,11 @@ router.use(authMiddleware);
 // returned for this page. Prisma's relation _count include can
 // aggregate across the entire Like and Comment tables.
 async function getPostCounts(posts) {
-  if (posts.length === 0) return [];
+  if (posts.length === 0) {
+    return { counts: [], durationMs: 0 };
+  }
 
+  const startedAt = process.hrtime.bigint();
   const postIds = posts.map(post => post.id);
   const [likeCounts, commentCounts] = await Promise.all([
     prisma.like.groupBy({
@@ -50,10 +54,13 @@ async function getPostCounts(posts) {
     commentCounts.map(row => [row.post_id, row._count._all])
   );
 
-  return posts.map(post => ({
-    likes: likesByPost.get(post.id) || 0,
-    comments: commentsByPost.get(post.id) || 0
-  }));
+  return {
+    counts: posts.map(post => ({
+      likes: likesByPost.get(post.id) || 0,
+      comments: commentsByPost.get(post.id) || 0
+    })),
+    durationMs: Number(process.hrtime.bigint() - startedAt) / 1e6
+  };
 }
 
 
@@ -199,18 +206,12 @@ router.get('/', async (req, res) => {
       queryParams.skip = 1; // skip the cursor itself
     }
 
-    const postsQueryStartedAt =
-      process.hrtime.bigint();
-    
-    const posts =
-      await prisma.post.findMany(queryParams);
-    const postCounts = await getPostCounts(posts);
-    
-    const postsQueryDurationMs =
-      Number(
-        process.hrtime.bigint() -
-          postsQueryStartedAt
-      ) / 1e6;
+    const postsQueryStartedAt = process.hrtime.bigint();
+    const posts = await prisma.post.findMany(queryParams);
+    const postFetchDurationMs = Number(process.hrtime.bigint() - postsQueryStartedAt) / 1e6;
+    const { counts: postCounts, durationMs: countAggregationDurationMs } =
+      await getPostCounts(posts);
+    const postsQueryDurationMs = postFetchDurationMs + countAggregationDurationMs;
 
     const formattedPosts = posts.map((post, index) => ({
       ...post,
@@ -227,12 +228,22 @@ router.get('/', async (req, res) => {
         : null;
     
     const feedRequestDurationMs =
-      Number(
-        process.hrtime.bigint() -
-          feedRequestStartedAt
-      ) / 1e6;
-    
-    
+      Number(process.hrtime.bigint() - feedRequestStartedAt) / 1e6;
+
+    logFeedDiagnostics(logger, {
+      feedType: forum ? 'forum' : 'global',
+      requestId: req.requestId,
+      replicaId: process.env.RAILWAY_REPLICA_ID || 'local',
+      durationMs: feedRequestDurationMs,
+      socialGraphDurationMs,
+      postsQueryDurationMs,
+      postFetchDurationMs,
+      countAggregationDurationMs,
+      returnedPosts: posts.length,
+      friendshipCount: friendships.length,
+      blockedRelationshipCount: blockedUsers.length
+    });
+
     res.json({
       posts: formattedPosts,
       nextCursor
@@ -394,20 +405,12 @@ router.get('/social', async (req, res) => {
       queryParams.skip = 1;
     }
 
-        const postsQueryStartedAt =
-          process.hrtime.bigint();
-    
-        const posts =
-          await prisma.post.findMany(
-            queryParams
-          );
-        const postCounts = await getPostCounts(posts);
-    
-        const postsQueryDurationMs =
-          Number(
-            process.hrtime.bigint() -
-              postsQueryStartedAt
-          ) / 1e6;
+        const postsQueryStartedAt = process.hrtime.bigint();
+        const posts = await prisma.post.findMany(queryParams);
+        const postFetchDurationMs = Number(process.hrtime.bigint() - postsQueryStartedAt) / 1e6;
+        const { counts: postCounts, durationMs: countAggregationDurationMs } =
+          await getPostCounts(posts);
+        const postsQueryDurationMs = postFetchDurationMs + countAggregationDurationMs;
 
     const formattedPosts = posts.map((post, index) => ({
       ...post,
@@ -423,11 +426,21 @@ router.get('/social', async (req, res) => {
         : null;
 
     const feedRequestDurationMs =
-      Number(
-        process.hrtime.bigint() -
-          feedRequestStartedAt
-      ) / 1e6;
+      Number(process.hrtime.bigint() - feedRequestStartedAt) / 1e6;
 
+    logFeedDiagnostics(logger, {
+      feedType: 'social',
+      requestId: req.requestId,
+      replicaId: process.env.RAILWAY_REPLICA_ID || 'local',
+      durationMs: feedRequestDurationMs,
+      socialGraphDurationMs,
+      postsQueryDurationMs,
+      postFetchDurationMs,
+      countAggregationDurationMs,
+      returnedPosts: posts.length,
+      friendshipCount: friendships.length,
+      blockedRelationshipCount: blockedUsers.length
+    });
 
     return res.json({
       posts: formattedPosts,
