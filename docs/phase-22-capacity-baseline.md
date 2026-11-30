@@ -188,3 +188,25 @@ No feed query, cache, index, pool, Redis, replica, or Railway resource change is
 - No increasing pool sizes or replicas without connection-budget calculations.
 - Preserve the current successful 1k/30m and 2k/5m baselines.
 - Record code SHA, test script SHA, k6 version, VU profile, duration, thresholds, and resource graphs for each result.
+
+
+## 22.1 implementation: feed diagnostics
+
+The feed routes now emit a structured warning only when an individual feed request
+takes at least 250 ms (configurable with `FEED_DIAGNOSTICS_SLOW_MS`, accepted
+range 50–10,000 ms). The event records feed type, request/replica identifiers,
+social-graph duration, post-fetch duration, count-aggregation duration, total
+duration, and result/relationship counts. It deliberately excludes user IDs,
+post content, SQL, and request payloads.
+
+This instrumentation does not change feed filtering, privacy rules, pagination,
+query shape, or response JSON. It separates the post fetch from the two parallel
+like/comment groupBy aggregations. Requests below the threshold produce no
+additional feed log entries.
+
+Validation: `npm run test:feed-diagnostics`. After staging deployment, run
+representative authenticated global and social feed traffic and compare the
+stage timings with Railway per-replica CPU/memory and PostgreSQL metrics. The
+staging dataset currently contains only 4 posts, 1 friendship, 0 blocks, 1 like,
+and 1 comment; query-plan and capacity conclusions must not be generalized to
+production-scale data from this fixture.
