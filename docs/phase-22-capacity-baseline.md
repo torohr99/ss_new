@@ -210,3 +210,42 @@ stage timings with Railway per-replica CPU/memory and PostgreSQL metrics. The
 staging dataset currently contains only 4 posts, 1 friendship, 0 blocks, 1 like,
 and 1 comment; query-plan and capacity conclusions must not be generalized to
 production-scale data from this fixture.
+
+
+## 22.2 — Query statistics and representative data requirement (2026-11-30)
+
+The staging `pg_stat_statements` extension was created successfully. The first query-level report shows:
+
+| Statement class | Calls | Total execution | Mean | Maximum |
+|---|---:|---:|---:|---:|
+| Global/public post selection | 1,067,210 | 33,769.81 ms | 0.03 ms | 12.15 ms |
+| Friendship graph lookup | 2,138,051 | 23,883.75 ms | 0.01 ms | 15.43 ms |
+| Block graph lookup | 2,138,051 | 21,981.44 ms | 0.01 ms | 11.86 ms |
+| Social post selection | 1,067,148 | 8,104.68 ms | 0.01 ms | 7.67 ms |
+| Like aggregation | 3,670 | 96.52 ms | 0.03 ms | 0.83 ms |
+| Comment aggregation | 3,670 | 93.43 ms | 0.03 ms | 0.92 ms |
+
+These statistics are cumulative since the extension was enabled, not an isolated measurement of one k6 run. They show that the current feed SQL is inexpensive on the tiny staging dataset; they do not establish behavior with production-scale rows. The large call counts also reflect repeated requests, not slow individual executions. No index or query-shape change is justified from these measurements alone.
+
+### 22.2 — Controlled synthetic feed fixture
+
+A staging-only script is being added to create a recognizable, removable dataset:
+- 1,000 synthetic users;
+- 50,000 posts;
+- 10,000 accepted friendships;
+- 500 directed blocks;
+- 250,000 likes;
+- 50,000 comments.
+
+All fixture users use the `ss22fixture_` username/email namespace and the reserved `.invalid` email domain. Fixture accounts have deliberately unusable password hashes. Cleanup identifies only this exact namespace, removes dependent likes/comments, friendships/blocks, posts, and then fixture users. It does not reset the database or touch existing application accounts/posts.
+
+The script requires explicit staging target, hostname, and command-line confirmation. Before running it, the operator must copy the staging database URL into the shell and set the expected hostname from that URL; never use production connection details. It is not a migration and is not part of application startup/deployment.
+
+After seeding, capture table counts and run representative `EXPLAIN (ANALYZE, BUFFERS)` queries for:
+1. accepted friendships for one fixture user;
+2. blocks where the fixture user is blocker or blocked;
+3. global/public feed selection with privacy and forum filtering;
+4. social feed selection for the fixture user's accepted graph;
+5. grouped likes and comments for a 15-post page.
+
+Record plans before considering indexes or query rewrites. Run a 500–1,000 VU staging test against this larger dataset and compare p50/p95/p99, feed diagnostics, PostgreSQL CPU/latency/connections, API replica CPU/memory, and Redis metrics. Do not run 3k/5k/10k until the representative-data baseline is stable and the k6 generator is measured.
