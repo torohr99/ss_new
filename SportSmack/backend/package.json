@@ -18,7 +18,8 @@
     "tokens:backfill": "node scripts/backfillAuthTokenHashes.js",
     "test:auth-token-db": "node --test tests/authTokenBackfill.integration.js",
     "test:post-privacy": "node --test tests/postPrivacy.js",
-    "test:logging-security": "node --test tests/safeErrorMetadata.js tests/mailerSecurity.js"
+    "test:logging-security": "node --test tests/safeErrorMetadata.js tests/mailerSecurity.js",
+    "test:feed-diagnostics": "node --test tests/feedDiagnostics.js"
   },
   "engines": {
     "node": ">=22 <25"
