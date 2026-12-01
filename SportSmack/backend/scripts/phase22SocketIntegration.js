@@ -341,13 +341,9 @@ async function main() {
     const reconnectedReceiver = await connectSocket(
       receiverAccount.authCookie
     );
-    await joinGame(reconnectedReceiver.socket);
+    const rejoined = await joinGame(reconnectedReceiver.socket);
 
-    const persistedMatches = reconnectedReceiver.socket.connected
-      ? await joinGameHistoryCheck(reconnectedReceiver.socket)
-      : [];
-
-    const matchingHistory = persistedMatches.filter(
+    const matchingHistory = rejoined.messages.filter(
       message => message?.content === marker
     );
 
@@ -393,15 +389,6 @@ async function main() {
   }
 }
 
-async function joinGameHistoryCheck(socket) {
-  // join_game returns the latest persisted messages in its acknowledgement.
-  // This helper is called only after a fresh socket has rejoined the room.
-  const result = await emitAck(socket, 'join_game', { league, gameId });
-  if (!result?.success || !Array.isArray(result.messages)) {
-    throw new Error('Could not retrieve chat history after reconnect.');
-  }
-  return result.messages;
-}
 
 main().catch(error => {
   console.error('Staging Game Hub integration test failed:', error.message);
