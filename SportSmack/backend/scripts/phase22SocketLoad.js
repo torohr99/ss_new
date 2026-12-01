@@ -220,10 +220,6 @@ async function main() {
       reconnectAttempts += 1;
     });
 
-    socket.io.on('reconnect_error', () => {
-      reconnectErrors += 1;
-    });
-
     socket.on('server_info', info => {
       const replicaId =
         typeof info?.replicaId === 'string'
