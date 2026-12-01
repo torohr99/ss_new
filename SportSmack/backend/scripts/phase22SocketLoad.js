@@ -370,7 +370,7 @@ async function main() {
     unexpectedDisconnectsByPhase: disconnectsByPhase,
     disconnectSamples,
     connectionSuccessRate: Number(
-      (connected / targetConnections).toFixed(4)
+      (successfulConnections / targetConnections).toFixed(4)
     ),
     connectLatencyMs: {
       p50: percentile(connectLatencies, 50),
