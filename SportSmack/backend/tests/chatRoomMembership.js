@@ -1,0 +1,227 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Module = require('node:module');
+const path = require('node:path');
+
+function loadChatHandler(prismaOverrides = {}) {
+  const handlerPath = path.resolve(
+    __dirname,
+    '../sockets/chatHandler.js'
+  );
+
+  const prisma = {
+    gameMessage: {
+      findMany: async () => []
+    },
+    userTeam: {
+      findMany: async () => []
+    },
+    ...prismaOverrides
+  };
+
+  const sportsApi = {
+    LEAGUE_MAP: {
+      testleague: {
+        sport: 'test-sport',
+        league: 'test-league'
+      }
+    },
+    getGameSummary: async () => ({
+      header: {
+        season: {
+          year: new Date().getFullYear()
+        },
+        competitions: [
+          {
+            date: new Date().toISOString(),
+            status: {
+              type: {
+                state: 'pre'
+              }
+            },
+            competitors: [
+              {
+                id: 'home-1',
+                homeAway: 'home',
+                winner: false,
+                team: {
+                  id: 'home-1',
+                  displayName: 'Home Team',
+                  name: 'Home'
+                }
+              },
+              {
+                id: 'away-1',
+                homeAway: 'away',
+                winner: false,
+                team: {
+                  id: 'away-1',
+                  displayName: 'Away Team',
+                  name: 'Away'
+                }
+              }
+            ]
+          }
+        ]
+      }
+    })
+  };
+
+  const mocks = {
+    '../services/sportsApi': sportsApi,
+    '../services/gameAI': {
+      getPregameAnalysis: async () => null
+    },
+    '../services/liveGameEngine': {},
+    '../lib/prisma': prisma,
+    '../services/cache': {
+      getOrSetJson: async (key, ttl, loader) => loader()
+    }
+  };
+
+  delete require.cache[handlerPath];
+  const originalLoad = Module._load;
+
+  Module._load = function(request, parent, isMain) {
+    if (
+      parent &&
+      parent.filename === handlerPath &&
+      Object.prototype.hasOwnProperty.call(mocks, request)
+    ) {
+      return mocks[request];
+    }
+
+    return originalLoad.call(this, request, parent, isMain);
+  };
+
+  try {
+    return {
+      setupChatSockets: require(handlerPath),
+      prisma
+    };
+  } finally {
+    Module._load = originalLoad;
+  }
+}
+
+function createConnectedSocket() {
+  const handlers = new Map();
+  const joinedRooms = [];
+
+  return {
+    user: {
+      id: 7,
+      username: 'socket-test'
+    },
+    handlers,
+    joinedRooms,
+    on(event, handler) {
+      handlers.set(event, handler);
+    },
+    join(room) {
+      joinedRooms.push(room);
+    }
+  };
+}
+
+function createIo() {
+  const connectionHandlers = [];
+
+  return {
+    use() {},
+    on(event, handler) {
+      if (event === 'connection') {
+        connectionHandlers.push(handler);
+      }
+    },
+    to() {
+      return {
+        emit() {}
+      };
+    },
+    connect(socket) {
+      for (const handler of connectionHandlers) {
+        handler(socket);
+      }
+    }
+  };
+}
+
+test('unsupported league does not add the socket to a game room', async () => {
+  const { setupChatSockets } = loadChatHandler();
+  const io = createIo();
+  const socket = createConnectedSocket();
+  setupChatSockets(io);
+  io.connect(socket);
+
+  const response = await new Promise(resolve => {
+    socket.handlers.get('join_game')(
+      {
+        league: 'not-a-supported-league',
+        gameId: 'game-123'
+      },
+      resolve
+    );
+  });
+
+  assert.equal(response.success, false);
+  assert.deepEqual(socket.joinedRooms, []);
+});
+
+test('game room membership is added only after game history loads successfully', async () => {
+  const { setupChatSockets } = loadChatHandler();
+  const io = createIo();
+  const socket = createConnectedSocket();
+  setupChatSockets(io);
+  io.connect(socket);
+
+  const response = await new Promise(resolve => {
+    socket.handlers.get('join_game')(
+      {
+        league: 'testleague',
+        gameId: 'game-123'
+      },
+      resolve
+    );
+  });
+
+  assert.equal(response.success, true);
+  assert.deepEqual(
+    socket.joinedRooms,
+    ['game_testleague_game-123']
+  );
+});
+
+test('failed game history retrieval does not leave a socket in the room', async () => {
+  const { setupChatSockets } = loadChatHandler({
+    gameMessage: {
+      findMany: async () => {
+        throw new Error('simulated history failure');
+      }
+    }
+  });
+  const io = createIo();
+  const socket = createConnectedSocket();
+  setupChatSockets(io);
+  io.connect(socket);
+
+  const originalConsoleError = console.error;
+  console.error = () => {};
+
+  try {
+    const response = await new Promise(resolve => {
+      socket.handlers.get('join_game')(
+        {
+          league: 'testleague',
+          gameId: 'game-123'
+        },
+        resolve
+      );
+    });
+
+    assert.equal(response.success, false);
+    assert.deepEqual(socket.joinedRooms, []);
+  } finally {
+    console.error = originalConsoleError;
+  }
+});

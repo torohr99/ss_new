@@ -237,7 +237,6 @@ module.exports = function(io) {
     }
 
       const room = `game_${league}_${gameId}`;
-      socket.join(room);
 
       try {
         // Fetch game state
@@ -413,6 +412,9 @@ module.exports = function(io) {
             };
           });
         }
+
+        // Only join after league/game processing and history retrieval succeed.
+        socket.join(room);
 
         callback({
           success: true,
