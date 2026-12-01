@@ -157,14 +157,19 @@ async function main() {
 
   eventLoop.enable();
 
-  let connected = 0;
-  let connectErrors = 0;
+  let successfulConnections = 0;
+  let connectionErrors = 0;
+  let reconnectAttempts = 0;
+  let reconnectErrors = 0;
+  let reconnections = 0;
+  let recoveredDisconnects = 0;
   let unexpectedDisconnects = 0;
   let plannedShutdown = false;
   let testPhase = 'ramp';
   let maxRssBytes = process.memoryUsage().rss;
   const activeSockets = new Set();
-  const connectedAt = new Map();
+  const socketStates = new Map();
+  const reconnectDurations = [];
   const disconnectsByReason = {};
   const disconnectsByPhase = {};
   const disconnectSamples = [];
@@ -188,7 +193,11 @@ async function main() {
     const socket = io(baseUrl.origin, {
       transports: ['websocket'],
       upgrade: false,
-      reconnection: false,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 500,
+      reconnectionDelayMax: 5000,
+      randomizationFactor: 0.5,
       timeout: 10000,
       forceNew: true,
       extraHeaders: {
@@ -198,6 +207,22 @@ async function main() {
     });
 
     clients.push(socket);
+
+    const socketState = {
+      hasConnected: false,
+      disconnectedAt: null,
+      lastConnectedAt: null,
+      lastEngineClose: null
+    };
+    socketStates.set(socket, socketState);
+
+    socket.io.on('reconnect_attempt', () => {
+      reconnectAttempts += 1;
+    });
+
+    socket.io.on('reconnect_error', () => {
+      reconnectErrors += 1;
+    });
 
     socket.on('server_info', info => {
       const replicaId =
@@ -211,14 +236,53 @@ async function main() {
     });
 
     socket.on('connect', () => {
-      connected += 1;
+      const now = Date.now();
+
+      if (!socketState.hasConnected) {
+        socketState.hasConnected = true;
+        successfulConnections += 1;
+        connectLatencies.push(now - startedAt);
+      } else if (socketState.disconnectedAt !== null) {
+        reconnections += 1;
+        recoveredDisconnects += 1;
+        reconnectDurations.push(now - socketState.disconnectedAt);
+        socketState.disconnectedAt = null;
+      }
+
+      socketState.lastConnectedAt = now;
       activeSockets.add(socket);
-      connectedAt.set(socket, Date.now());
-      connectLatencies.push(Date.now() - startedAt);
+
+      // Capture low-risk WebSocket close metadata when the Engine.IO
+      // connection closes. Never record cookies, payloads, or close text.
+      const engine = socket.io?.engine;
+      if (engine && !engine.__phase22CloseListenerAttached) {
+        engine.__phase22CloseListenerAttached = true;
+        engine.on('close', (closeReason, description) => {
+          const context = description?.context || description;
+          socketState.lastEngineClose = {
+            reason:
+              typeof closeReason === 'string'
+                ? closeReason.slice(0, 80)
+                : 'unknown',
+            closeCode:
+              Number.isInteger(context?.code)
+                ? context.code
+                : null,
+            wasClean:
+              typeof context?.wasClean === 'boolean'
+                ? context.wasClean
+                : null
+          };
+        });
+      }
     });
 
     socket.on('connect_error', () => {
-      connectErrors += 1;
+      if (socketState.hasConnected) {
+        reconnectErrors += 1;
+      } else {
+        connectionErrors += 1;
+      }
     });
 
     socket.on('disconnect', (reason, details) => {
@@ -226,6 +290,8 @@ async function main() {
 
       if (!plannedShutdown) {
         unexpectedDisconnects += 1;
+        socketState.disconnectedAt = Date.now();
+
         const safeReason =
           typeof reason === 'string' && reason.length <= 80
             ? reason
@@ -236,24 +302,22 @@ async function main() {
           (disconnectsByPhase[testPhase] || 0) + 1;
 
         if (disconnectSamples.length < MAX_DISCONNECT_SAMPLES) {
-          const connectedAtMs = connectedAt.get(socket);
           disconnectSamples.push({
             reason: safeReason,
             phase: testPhase,
-            connectedDurationMs: connectedAtMs
-              ? Date.now() - connectedAtMs
+            connectedDurationMs: socketState.lastConnectedAt
+              ? Date.now() - socketState.lastConnectedAt
               : null,
             transport: socket.io?.engine?.transport?.name || null,
             detailType:
               details?.description?.name ||
               (typeof details?.description === 'string'
                 ? details.description.slice(0, 80)
-                : null)
+                : null),
+            engineClose: socketState.lastEngineClose
           });
         }
       }
-
-      connectedAt.delete(socket);
     });
 
     if (i + 1 < targetConnections) {
@@ -285,11 +349,26 @@ async function main() {
 
   const result = {
     targetConnections,
-    successfulConnections: connected,
+    successfulConnections,
     activeConnectionsAtRampEnd: activeAtRampEnd,
     activeConnectionsAfterSettle: activeAfterSettle,
     activeConnectionsAtHoldEnd: activeAtHoldEnd,
-    connectionErrors: connectErrors,
+    connectionErrors,
+    reconnectAttempts,
+    reconnectErrors,
+    reconnections,
+    recoveredDisconnects,
+    unrecoveredConnectionsAtHoldEnd: Math.max(
+      0,
+      targetConnections - activeAtHoldEnd
+    ),
+    reconnectRecoveryMs: {
+      p50: percentile(reconnectDurations, 50),
+      p95: percentile(reconnectDurations, 95),
+      max: reconnectDurations.length
+        ? Math.max(...reconnectDurations)
+        : null
+    },
     unexpectedDisconnects,
     unexpectedDisconnectsByReason: disconnectsByReason,
     unexpectedDisconnectsByPhase: disconnectsByPhase,
@@ -327,7 +406,8 @@ async function main() {
 
   if (
     result.connectionSuccessRate < 0.99 ||
-    unexpectedDisconnects > 0
+    result.activeConnectionsAtHoldEnd !== targetConnections ||
+    result.unexpectedDisconnects !== result.recoveredDisconnects
   ) {
     process.exitCode = 1;
   }
