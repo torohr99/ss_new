@@ -161,7 +161,14 @@ async function main() {
   let connectErrors = 0;
   let unexpectedDisconnects = 0;
   let plannedShutdown = false;
+  let testPhase = 'ramp';
   let maxRssBytes = process.memoryUsage().rss;
+  const activeSockets = new Set();
+  const connectedAt = new Map();
+  const disconnectsByReason = {};
+  const disconnectsByPhase = {};
+  const disconnectSamples = [];
+  const MAX_DISCONNECT_SAMPLES = 50;
 
   const memoryTimer = setInterval(() => {
     maxRssBytes = Math.max(
@@ -205,6 +212,8 @@ async function main() {
 
     socket.on('connect', () => {
       connected += 1;
+      activeSockets.add(socket);
+      connectedAt.set(socket, Date.now());
       connectLatencies.push(Date.now() - startedAt);
     });
 
@@ -212,10 +221,39 @@ async function main() {
       connectErrors += 1;
     });
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason, details) => {
+      activeSockets.delete(socket);
+
       if (!plannedShutdown) {
         unexpectedDisconnects += 1;
+        const safeReason =
+          typeof reason === 'string' && reason.length <= 80
+            ? reason
+            : 'unknown';
+        disconnectsByReason[safeReason] =
+          (disconnectsByReason[safeReason] || 0) + 1;
+        disconnectsByPhase[testPhase] =
+          (disconnectsByPhase[testPhase] || 0) + 1;
+
+        if (disconnectSamples.length < MAX_DISCONNECT_SAMPLES) {
+          const connectedAtMs = connectedAt.get(socket);
+          disconnectSamples.push({
+            reason: safeReason,
+            phase: testPhase,
+            connectedDurationMs: connectedAtMs
+              ? Date.now() - connectedAtMs
+              : null,
+            transport: socket.io?.engine?.transport?.name || null,
+            detailType:
+              details?.description?.name ||
+              (typeof details?.description === 'string'
+                ? details.description.slice(0, 80)
+                : null)
+          });
+        }
       }
+
+      connectedAt.delete(socket);
     });
 
     if (i + 1 < targetConnections) {
@@ -223,14 +261,20 @@ async function main() {
     }
   }
 
+  const activeAtRampEnd = activeSockets.size;
   console.log('Connection ramp complete; allowing handshakes to settle.');
+  testPhase = 'settle';
   await sleep(15000);
+  const activeAfterSettle = activeSockets.size;
 
+  testPhase = 'hold';
   console.log(
-    `Holding test connections for ${holdSeconds} seconds; currently connected=${connected}.`
+    `Holding test connections for ${holdSeconds} seconds; currently active=${activeAfterSettle}.`
   );
   await sleep(holdSeconds * 1000);
+  const activeAtHoldEnd = activeSockets.size;
 
+  testPhase = 'shutdown';
   plannedShutdown = true;
   for (const socket of clients) {
     socket.disconnect();
@@ -242,8 +286,14 @@ async function main() {
   const result = {
     targetConnections,
     successfulConnections: connected,
+    activeConnectionsAtRampEnd: activeAtRampEnd,
+    activeConnectionsAfterSettle: activeAfterSettle,
+    activeConnectionsAtHoldEnd: activeAtHoldEnd,
     connectionErrors: connectErrors,
     unexpectedDisconnects,
+    unexpectedDisconnectsByReason: disconnectsByReason,
+    unexpectedDisconnectsByPhase: disconnectsByPhase,
+    disconnectSamples,
     connectionSuccessRate: Number(
       (connected / targetConnections).toFixed(4)
     ),
