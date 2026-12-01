@@ -128,7 +128,7 @@ jobs:
           node --check sockets/chatHandler.js
           node --check lib/socketDiagnostics.js
           node --check scripts/phase22SocketLoad.js
-          npm run test:socket-diagnostics
+          npm run test:socket
 
       - name: Apply all migrations to disposable PostgreSQL
         run: npx prisma migrate deploy --schema prisma/schema.postgres.prisma
