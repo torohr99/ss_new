@@ -21,6 +21,7 @@ const csrfProtection =
 const logger = require('./lib/logger');
 const safeErrorMetadata = require('./lib/safeErrorMetadata');
 const metrics = require('./services/metrics');
+const setupSocketDiagnostics = require('./lib/socketDiagnostics');
 const redis = require('./lib/redis');
 
 const app = express();
@@ -101,6 +102,9 @@ const io = new Server(server, {
 });
 
 io.adapter(createAdapter(pubClient, subClient));
+
+// Low-cardinality per-replica connection and event-loop diagnostics.
+setupSocketDiagnostics(io, logger);
 
 const PORT = process.env.PORT || 5000;
 
