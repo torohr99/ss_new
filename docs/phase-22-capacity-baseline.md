@@ -110,7 +110,7 @@ Every change must have regression tests for privacy, blocking, friendship change
 - The `join_game` handler previously joined the room before checking the league and loading game/history state. Room membership now occurs only after that processing succeeds, preventing rejected/failed joins from remaining in a broadcast room.
 - New `lib/socketDiagnostics.js` records active connections, cumulative connects/disconnects, replica identity, event-loop delay percentiles/max, RSS, and heap usage. It emits one low-cardinality operational summary per minute while connections or connection activity exist; it does not log user IDs, usernames, socket IDs, cookies, tokens, or message content.
 - Each socket receives a `server_info` event containing only its API replica ID. This is already exposed in the HTTP `X-Replica-ID` response header and allows the staging harness to count connected sockets per replica.
-- `tests/socketDiagnostics.js` covers active connection accounting, replica identity, and privacy-safe logging.
+- `tests/socketDiagnostics.js` covers active connection accounting, replica identity, and privacy-safe logging. `tests/chatRoomMembership.js` verifies unsupported leagues and failed game-history retrieval never add a socket to a room, while a successfully processed join does.
 - `scripts/phase22SocketLoad.js` is a Node/socket.io-client persistent-connection harness. It is hard-restricted to the exact staging API host and staging frontend origin, authenticates through the real `smack_auth` cookie, and reports connection success, unexpected disconnects, per-replica distribution, connect latency, generator event-loop delay, and generator memory. It does not join rooms or send messages.
 
 ### Execution sequence
