@@ -28,7 +28,41 @@ function loadChatHandler(prismaOverrides = {}) {
     },
     getGameSummary: async () => ({
       header: {
-        competitions: []
+        season: {
+          year: new Date().getFullYear()
+        },
+        competitions: [
+          {
+            date: new Date().toISOString(),
+            status: {
+              type: {
+                state: 'pre'
+              }
+            },
+            competitors: [
+              {
+                id: 'home-1',
+                homeAway: 'home',
+                winner: false,
+                team: {
+                  id: 'home-1',
+                  displayName: 'Home Team',
+                  name: 'Home'
+                }
+              },
+              {
+                id: 'away-1',
+                homeAway: 'away',
+                winner: false,
+                team: {
+                  id: 'away-1',
+                  displayName: 'Away Team',
+                  name: 'Away'
+                }
+              }
+            ]
+          }
+        ]
       }
     })
   };
