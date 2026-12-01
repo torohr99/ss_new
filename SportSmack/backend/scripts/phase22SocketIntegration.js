@@ -365,6 +365,12 @@ async function main() {
       };
     }
 
+    if (!cleanup.cleaned) {
+      console.warn(
+        `Manual staging cleanup marker (if the message was created): ${marker}`
+      );
+    }
+
     for (const socket of clients) {
       try {
         socket.disconnect();
@@ -382,11 +388,6 @@ async function main() {
     testMessageMarker: cleanup.cleaned ? undefined : marker
   }, null, 2));
 
-  if (!cleanup.cleaned) {
-    console.warn(
-      'The test message was not automatically removed. Use the exact testMessageMarker with the staging-only cleanup SQL documented in docs/phase-22-3-socket-integration.md.'
-    );
-  }
 }
 
 
