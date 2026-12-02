@@ -71,7 +71,7 @@ A failed threshold is a stop-and-investigate result, not an invitation to immedi
 
 ## Cloud feed test — operator command
 
-After this branch is merged into `staging` and the staging API is deployed with the updated script available in the repository:
+After this PR is merged into `staging`, run the script from your local repository. The script is uploaded to Grafana by the CLI; it is not deployed to the API. No application-code deployment or database migration is required for this test-harness-only change:
 
 ```powershell
 Set-Location C:\Users\tor99\ss_new\SportSmack
