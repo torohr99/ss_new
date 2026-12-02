@@ -1,6 +1,6 @@
 # Phase 22.3 completion and Phase 22.4 infrastructure capacity audit
 
-Status: Phase 22.3 complete; Phase 22.4 measurement-only audit in progress.
+Status: Phase 22.3 complete; Phase 22.4 audit complete; Phase 22.5 progressive staging capacity tests prepared.
 Environment: staging only.
 Production changes: none authorized or required by this phase.
 
@@ -180,3 +180,64 @@ Return the following evidence for review:
 6. A short conclusion: first measured bottleneck (if any), evidence, and lowest-risk next action.
 
 Phase 22.4 is complete when the evidence is recorded and a justified decision is made to keep the current configuration or make a narrowly scoped staging-only adjustment. Any adjustment must be separately measured before production is considered. No production deployment is part of Phase 22.4.
+
+
+---
+
+## Phase 22.4 measured results and closeout — 2026-12-02
+
+### Idle staging infrastructure snapshot
+
+The operator captured the following Railway metrics over the preceding hour. No website activity or load test was run during the final 30 minutes of that window. These values are an idle/quiet baseline, not a workload peak and not a measurement from the Phase 22.3 1,000-connection soak.
+
+| Service | Configured CPU limit | Displayed CPU peak | Configured memory limit | Displayed memory peak |
+|---|---:|---:|---:|---:|
+| Staging API replica 1 | 8 vCPU | 0 (dashboard display) | 8 GB | 98 MB |
+| Staging API replica 2 | 8 vCPU | 0 (dashboard display) | 8 GB | 92 MB |
+| Staging Worker | 8 vCPU | 0 (dashboard display) | 8 GB | 161 MB |
+| Staging PostgreSQL | 8 vCPU | 0 (dashboard display) | 8 GB | 118 MB |
+| Staging Redis | 8 vCPU | 0 (dashboard display) | 8 GB | 32 MB |
+
+CPU values are recorded exactly as displayed by Railway. A displayed value of 0 may reflect rounding or sampling and must not be interpreted as literal zero CPU consumption.
+
+Railway plan reported by the operator: Hobby ($5/month). Workspace usage and spending-limit monitoring remains with the operator and is intentionally not a gate for this capacity audit.
+
+### PostgreSQL snapshot
+
+Captured at 2026-12-02 09:54:54 (database-local timestamp):
+
+- max_connections: 100; superuser_reserved_connections: 3.
+- railway database numbackends: 5.
+- Client sessions: 1 active and 4 idle (5 total).
+- Additional pg_stat_activity rows classified as background/other: 8.
+- blocked_sessions: 0.
+- deadlocks: 0.
+- The reported waiting count of 4 reflects wait_event_type being non-NULL; it is not evidence of four blocked SQL statements. The idle sessions may be waiting on normal client activity.
+
+The observed five client sessions are 5% of max_connections at this idle capture. This is not a historical maximum during load.
+
+### Redis snapshot
+
+Captured during the same audit:
+
+- Redis 8.2.11; standalone/master role; no connected replicas.
+- connected_clients: 9; blocked_clients: 0; Pub/Sub clients: 2.
+- used_memory: 6,272,232 bytes (approximately 5.98 MiB); RSS approximately 14.67 MiB; peak used memory approximately 19.53 MiB.
+- maxmemory: 0 (no Redis-level maxmemory configured); policy: noeviction.
+- evicted_keys: 0; rejected_connections: 0; evicted_clients: 0.
+- Application command error/rejection counters were 0. INFO/SLOWLOG/LATENCY administrative-command rejected_calls counters are not application command failures.
+- RDB persistence enabled; latest background save status OK; AOF disabled; no active save/rewrite at capture.
+
+Redis maxmemory=0 means Redis itself has no configured maxmemory threshold; it does not mean the Railway service has unlimited host memory. The standalone topology and persistence policy are availability/recovery considerations for a later architecture/HA phase, not evidence of a current capacity bottleneck.
+
+### Historical workload evidence and limitations
+
+The previously completed 1,000-connection / 30-minute Socket.IO soak remains valid workload evidence: all 1,000 connections were active at the end of the hold, with no unexpected disconnects or reconnects in that run. However, matching historical Railway CPU/memory metrics for the exact soak window were not available for this closeout. The idle values above must not be substituted for those missing workload metrics.
+
+The separate Phase 22.2 synthetic feed test remains its own workload profile: 1,000 VUs for five minutes, 0% HTTP failures, p95 1.29 seconds; API CPU peaks 2.23 and 1.27 vCPU, API memory peaks 289 and 286 MB, PostgreSQL CPU peak 0.44 vCPU, and Redis CPU peak 0.01 vCPU. Do not combine this with the Socket.IO soak.
+
+### Phase 22.4 decision
+
+No repeatable resource constraint has been demonstrated by the collected evidence. PostgreSQL connections, Redis clients/memory, and the idle Railway service readings show substantial headroom. No increase to pools, replicas, service limits, Redis settings, database settings, or Railway plan is justified by this audit.
+
+Phase 22.4 is closed as a measurement-and-decision audit. The explicit limitation is that historical per-service metrics aligned to the 1,000-connection soak were unavailable. This does not invalidate the successful connection test; it limits conclusions about resource consumption during that test. Workspace usage/spending controls are monitored separately by the operator and were not changed.
