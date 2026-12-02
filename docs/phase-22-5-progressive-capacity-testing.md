@@ -1,0 +1,118 @@
+# Phase 22.5 — progressive staging capacity tests
+
+Status: preparation in progress; no Phase 22.5 tests have been run by this document.
+Environment: staging only.
+Production load tests: prohibited in this phase.
+
+## Objective
+
+Increase feed request load and persistent Socket.IO connection load in controlled increments, identify the first repeatable bottleneck, and distinguish application/service limits from load-generator limits. Do not scale infrastructure pre-emptively.
+
+Phase 22.4 is closed. Its idle infrastructure snapshot is not a substitute for resource metrics during load. The successful Phase 22.3 1,000-connection / 30-minute soak and the Phase 22.2 1,000-VU synthetic feed run are separate workloads and must remain separately reported.
+
+## Safety and test prerequisites
+
+- The k6 feed script rejects any BASE_URL or FRONTEND_URL other than the exact staging origins:
+  - API: https://sportsmack-api-staging-production.up.railway.app
+  - Frontend origin: https://ss-new-backendfromr-git-staging-sport-smack.vercel.app
+- The feed script limits VUS to an integer from 1 through 5,000 and USER_COUNT to 1 through 100.
+- Keep load-test accounts and their password/secret in the operator's local environment. Never commit, print, or paste credentials.
+- Use the existing staging load-test accounts (default email prefix loadtest) and the staging LOAD_TEST_SECRET.
+- Do not use production API/frontend URLs, production credentials, or production secrets.
+- Run only one capacity workload at a time. Do not overlap feed and Socket.IO tests.
+- Confirm staging API and Worker are healthy before each run. Stop if staging has an active incident, deploy, migration, or unrelated load.
+- Record the staging deployment commit SHA, test start/end time, test parameters, k6 output, Railway service metrics, database/Redis observations, and generator CPU/memory.
+- Do not modify pool sizes, replicas, database indexes, Redis configuration, or Railway service limits during a test series. Diagnose a suspected bottleneck before making any change.
+- The feed script performs both GET /api/posts and GET /api/posts/social per iteration, then sleeps four seconds. Its VU count is not a count of unique users: VUs rotate across the configured USER_COUNT authenticated test accounts.
+
+## Feed test sequence
+
+The current k6 script uses a five-minute ramp profile by default:
+- 1 minute to 25% of target VUs.
+- 1 minute to 50%.
+- 1 minute to 100%.
+- 2 minutes holding at target.
+
+Thresholds in the script:
+- HTTP request failure rate below 1%.
+- p95 request duration below 2,000 ms.
+- p99 request duration below 5,000 ms.
+
+Progress only after reviewing each completed result:
+
+| Order | Target VUs | Duration/profile | Status |
+|---|---:|---|---|
+| 1 | 1,500 | Existing 5-minute ramp/hold profile | First test; pending |
+| 2 | 2,000 | Same profile | Only after 1,500 passes and metrics are reviewed |
+| 3 | 2,500 | Same profile | Only after 2,000 passes and metrics are reviewed |
+| 4 | 3,000 | Same profile | Only after 2,500 passes; heightened caution due to earlier 3,000-VU p95 8.34s failure |
+
+The historical 2,000-VU / 5-minute test (p95 514.73 ms) used a different workload/data profile from the later synthetic 1,000-VU test (p95 1.29s). Do not treat them as a clean scaling curve. The earlier 3,000-VU test failed with p95 8.34s; therefore, 3,000 VUs are not an initial target.
+
+For each test, capture:
+- VUs achieved, iterations, requests/sec, total requests and checks.
+- HTTP failure rate and check success rate.
+- p50, p90, p95, p99, average and max request duration.
+- API replica CPU/memory individually, restarts and errors.
+- Worker, PostgreSQL and Redis CPU/memory, connections/clients, and relevant error/latency indicators.
+- k6 generator CPU/memory, event-loop/host pressure, and network symptoms.
+
+Stop the series immediately if:
+- HTTP failures reach or exceed 1% or the script threshold fails.
+- p95 reaches or exceeds 2 seconds or p99 reaches or exceeds 5 seconds.
+- A service restarts, becomes unhealthy, reports OOM, or emits correlated application errors.
+- PostgreSQL connection pressure, blocked sessions, connection timeouts, Redis evictions/rejections, or sustained command latency appears.
+- The load generator itself is saturated or its network becomes unreliable.
+
+A failed threshold is a stop-and-investigate result, not an invitation to immediately raise limits or retry at a higher load.
+
+## First feed test — operator command
+
+After this branch's safety-guard change is merged into staging and the staging code is deployed:
+
+```powershell
+Set-Location C:\Users\tor99\ss_new\SportSmack
+
+k6 version
+
+$env:BASE_URL = 'https://sportsmack-api-staging-production.up.railway.app'
+$env:FRONTEND_URL = 'https://ss-new-backendfromr-git-staging-sport-smack.vercel.app'
+
+# TEST_PASSWORD and LOAD_TEST_SECRET must already be set locally
+# to the staging load-test account password and staging secret.
+# Do not echo them or paste them into chat.
+
+k6 run -e VUS=1500 -e USER_COUNT=25 -e DURATION=5m .\load-tests\api-feed-persistent.js
+```
+
+The default RAMP=true profile defines the actual five-minute stages; DURATION is relevant only if RAMP=false. Do not set RAMP=false for the first 1,500-VU run.
+
+Before running, confirm that the shell contains the two required secret variables without printing their values:
+
+```powershell
+if (-not $env:TEST_PASSWORD -or -not $env:LOAD_TEST_SECRET) {
+  throw 'Staging TEST_PASSWORD and LOAD_TEST_SECRET must be set in this PowerShell session.'
+}
+```
+
+## Socket.IO progression
+
+After feed testing is complete and reviewed, test persistent connections separately using the existing staging-only `backend/scripts/phase22SocketLoad.js` harness. It has its own exact staging API host/frontend-origin guard, reconnect recovery, replica distribution, event-loop and generator RSS measurements.
+
+Recommended progression:
+1. 1,500 connections, 180-second ramp, 600-second hold.
+2. 2,000 connections, 240-second ramp, 600-second hold, only after 1,500 passes.
+
+Use 25–100 existing staging load-test accounts. Never exceed the harness's 2,000-connection cap without a separately reviewed code change. Capture API/Worker/PostgreSQL/Redis metrics during the exact test window. Do not overlap the Socket.IO test with feed load.
+
+## Interpretation and limits
+
+- VUs are HTTP workload generators, not equivalent to simultaneous human users or persistent WebSocket connections.
+- A successful persistent connection soak does not prove the same number of active message senders or high message fanout.
+- A test passing on the current staging dataset/topology does not establish production capacity or million-user capacity.
+- If a test is limited by the local generator, improve or relocate the generator before attributing the result to SportSmack.
+- No infrastructure upgrade is justified until a repeatable bottleneck is observed and attributed.
+
+## Phase 22.5 deliverables
+
+Maintain a result table for each run with target/achieved VUs or connections, duration, commit SHA, error rate, latency percentiles, throughput, per-service resource peaks, generator health, and pass/fail decision. Link raw output or attach it to the phase record without including secrets or user content.
