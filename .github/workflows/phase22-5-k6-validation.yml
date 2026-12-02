@@ -1,0 +1,22 @@
+name: Phase 22.5 k6 script validation
+
+on:
+  push:
+    branches:
+      - phase22-5-grafana-cloud-k6
+
+jobs:
+  validate-k6-script:
+    name: Validate staging feed k6 script
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate k6 script with pinned k6 version
+        run: |
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/work" \
+            -w /work \
+            grafana/k6:2.2.0 \
+            inspect SportSmack/load-tests/api-feed-persistent.js
