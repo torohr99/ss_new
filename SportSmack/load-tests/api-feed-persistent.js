@@ -147,7 +147,7 @@ export async function setup() {
     sleep(1);
   }
 
-  return { users };
+  return { users, loadTestSecret };
 }
 
 export default function (data) {
@@ -160,7 +160,7 @@ export default function (data) {
   const headers = {
     Cookie: `smack_auth=${user.authCookie}`,
     Origin: FRONTEND_URL,
-    'X-Load-Test-Secret': __ENV.LOAD_TEST_SECRET || ''
+    'X-Load-Test-Secret': data.loadTestSecret
   };
 
   // NORMAL FEED
