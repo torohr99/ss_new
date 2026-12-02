@@ -116,3 +116,39 @@ Use 25–100 existing staging load-test accounts. Never exceed the harness's 2,0
 ## Phase 22.5 deliverables
 
 Maintain a result table for each run with target/achieved VUs or connections, duration, commit SHA, error rate, latency percentiles, throughput, per-service resource peaks, generator health, and pass/fail decision. Link raw output or attach it to the phase record without including secrets or user content.
+
+
+---
+
+## Run 22.5.1 — 1,500-VU feed test — 2026-12-02
+
+### Result
+
+Test ran against staging using the five-minute ramp profile and 25 authenticated test accounts.
+
+- Runtime reported: 5m46.2s.
+- Maximum VUs: 1,500.
+- HTTP requests: 79,877; 230.70 requests/second.
+- Iterations: 39,926; 115.31 iterations/second.
+- HTTP failures: 0 / 79,877 (0%).
+- Checks: 199,680 / 199,680 passed.
+- Request duration: average 1.70s; median 1.16s; p90 3.14s; p95 3.91s; p99 18.17s; maximum 20.23s.
+- Thresholds failed: p95 below 2,000ms and p99 below 5,000ms.
+- Railway reported API peak 3.5 vCPU and 637 MB memory; Worker 0 displayed CPU and 160 MB memory; PostgreSQL 0.6 vCPU and 118 MB memory; Redis 0 displayed CPU and 17 MB memory.
+- Local k6 generator: Windows Task Manager CPU reached 100%; memory remained around 3.6 GB of 4.0 GB.
+
+### Interpretation
+
+This is a failed performance-threshold run with zero HTTP request failures and all response checks passing. The local load generator was visibly CPU-saturated and close to exhausting physical memory. Therefore the request latency and throughput cannot be treated as a clean measurement of backend capacity. Client-side scheduling, response processing, and memory pressure may have materially affected the measurements.
+
+The API CPU peak is a reason to inspect per-replica CPU and the existing privacy-safe `feed_diagnostics` records, but the available aggregate peak does not establish sustained API saturation or identify a slow code path. PostgreSQL and Redis readings do not currently demonstrate a database or cache capacity limit.
+
+### Decision
+
+- Do not advance to 2,000, 2,500, or 3,000 VUs using this same local generator.
+- Do not increase Railway resources, change pool sizes, add indexes, or change Redis settings based solely on this run.
+- Inspect staging API `feed_diagnostics` logs for the test window and per-replica CPU graphs.
+- For a valid higher-load capacity measurement, use a load generator with sufficient independent CPU and memory headroom (for example, a properly sized separate machine or a managed/distributed k6 load generator). Keep the test staging-only.
+- A lower-VU local run may be used only to characterize the local generator's safe operating range; it is not a substitute for the higher-capacity test.
+
+Phase 22.5.1 status: threshold failure; backend capacity conclusion deferred pending generator and API diagnostics.
