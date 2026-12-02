@@ -3,8 +3,6 @@
 Status: in progress; the first 1,500-VU run failed its latency thresholds but was confounded by local generator saturation. A cloud-executed retest is planned.
 Environment: staging only.
 Production load tests: prohibited in this phase.
-Environment: staging only.
-Production load tests: prohibited in this phase.
 
 ## Objective
 
