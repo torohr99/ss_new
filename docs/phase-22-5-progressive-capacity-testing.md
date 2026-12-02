@@ -1,6 +1,6 @@
 # Phase 22.5 — progressive staging capacity tests
 
-Status: preparation in progress; no Phase 22.5 tests have been run by this document.
+Status: in progress; the first 1,500-VU run failed its latency thresholds but was confounded by local generator saturation. A cloud-executed retest is planned.
 Environment: staging only.
 Production load tests: prohibited in this phase.
 
@@ -16,8 +16,9 @@ Phase 22.4 is closed. Its idle infrastructure snapshot is not a substitute for r
   - API: https://sportsmack-api-staging-production.up.railway.app
   - Frontend origin: https://ss-new-backendfromr-git-staging-sport-smack.vercel.app
 - The feed script limits VUS to an integer from 1 through 5,000 and USER_COUNT to 1 through 100.
-- Keep load-test accounts and their password/secret in the operator's local environment. Never commit, print, or paste credentials.
-- Use the existing staging load-test accounts (default email prefix loadtest) and the staging LOAD_TEST_SECRET.
+- Use Grafana Cloud k6 Secrets Management for the staging credentials. The current script expects the exact secret names `sportsmack.test.password` and `sportsmack.load.test.secret`.
+- Use the existing staging load-test accounts (default email prefix loadtest) and the staging load-test secret. Never commit, print, or paste credential values.
+- For cloud execution, use `k6 cloud run` without `--local-execution`; the latter runs the VUs locally and would reproduce the laptop-generator limitation.
 - Do not use production API/frontend URLs, production credentials, or production secrets.
 - Run only one capacity workload at a time. Do not overlap feed and Socket.IO tests.
 - Confirm staging API and Worker are healthy before each run. Stop if staging has an active incident, deploy, migration, or unrelated load.
@@ -27,11 +28,12 @@ Phase 22.4 is closed. Its idle infrastructure snapshot is not a substitute for r
 
 ## Feed test sequence
 
-The current k6 script uses a five-minute ramp profile by default:
-- 1 minute to 25% of target VUs.
-- 1 minute to 50%.
-- 1 minute to 100%.
-- 2 minutes holding at target.
+The updated k6 script defaults to a short cloud-friendly profile:
+- 1 minute ramp from zero to the target VUs.
+- 2 minutes holding at the target.
+- 30 seconds ramp-down.
+
+The script reads Grafana secrets `sportsmack.test.password` and `sportsmack.load.test.secret` during `setup()`. Local runs can still use `TEST_PASSWORD` and `LOAD_TEST_SECRET` environment variables. The cloud test receives non-secret configuration through `-e` flags.
 
 Thresholds in the script:
 - HTTP request failure rate below 1%.
@@ -42,10 +44,11 @@ Progress only after reviewing each completed result:
 
 | Order | Target VUs | Duration/profile | Status |
 |---|---:|---|---|
-| 1 | 1,500 | Existing 5-minute ramp/hold profile | First test; pending |
-| 2 | 2,000 | Same profile | Only after 1,500 passes and metrics are reviewed |
-| 3 | 2,500 | Same profile | Only after 2,000 passes and metrics are reviewed |
-| 4 | 3,000 | Same profile | Only after 2,500 passes; heightened caution due to earlier 3,000-VU p95 8.34s failure |
+| 1 | 1,500 | 1-minute ramp + 2-minute hold + 30-second ramp-down | Cloud retest; first |
+| 2 | 2,000 | Same short profile | Only if 1,500 passes all thresholds and metrics are reviewed |
+| 3 | 2,500 | Same short profile | Only if 2,000 passes all thresholds and metrics are reviewed |
+
+Conservative budget: reserve up to four billable minutes at the maximum VU count per run. That is at most 100 VUH at 1,500 VUs, 133.4 VUH at 2,000 VUs, and 166.7 VUH at 2,500 VUs (400.1 VUH total). Actual billed usage may be lower because the ramp does not hold the maximum VU count for the entire reserved period. Check the Grafana usage meter after each run. Do not start the next run if the remaining monthly allowance is insufficient. The prior 3,000-VU test already failed and is not part of this planned sequence.
 
 The historical 2,000-VU / 5-minute test (p95 514.73 ms) used a different workload/data profile from the later synthetic 1,000-VU test (p95 1.29s). Do not treat them as a clean scaling curve. The earlier 3,000-VU test failed with p95 8.34s; therefore, 3,000 VUs are not an initial target.
 
@@ -66,34 +69,36 @@ Stop the series immediately if:
 
 A failed threshold is a stop-and-investigate result, not an invitation to immediately raise limits or retry at a higher load.
 
-## First feed test — operator command
+## Cloud feed test — operator command
 
-After this branch's safety-guard change is merged into staging and the staging code is deployed:
+After this PR is merged into `staging`, run the script from your local repository. The script is uploaded to Grafana by the CLI; it is not deployed to the API. No application-code deployment or database migration is required for this test-harness-only change:
 
 ```powershell
 Set-Location C:\Users\tor99\ss_new\SportSmack
 
 k6 version
-
-$env:BASE_URL = 'https://sportsmack-api-staging-production.up.railway.app'
-$env:FRONTEND_URL = 'https://ss-new-backendfromr-git-staging-sport-smack.vercel.app'
-
-# TEST_PASSWORD and LOAD_TEST_SECRET must already be set locally
-# to the staging load-test account password and staging secret.
-# Do not echo them or paste them into chat.
-
-k6 run -e VUS=1500 -e USER_COUNT=25 -e DURATION=5m .\load-tests\api-feed-persistent.js
+k6 cloud login
+k6 cloud project list
 ```
 
-The default RAMP=true profile defines the actual five-minute stages; DURATION is relevant only if RAMP=false. Do not set RAMP=false for the first 1,500-VU run.
+`k6 cloud login` prompts for the Grafana k6 API token and stack. Do not paste the token into chat or commit it. If the account has multiple projects, select the intended project in Grafana's UI before running or use the project selection supported by your CLI.
 
-Before running, confirm that the shell contains the two required secret variables without printing their values:
+Run the first cloud test from the repository root (the script is packaged and uploaded by the CLI):
 
 ```powershell
-if (-not $env:TEST_PASSWORD -or -not $env:LOAD_TEST_SECRET) {
-  throw 'Staging TEST_PASSWORD and LOAD_TEST_SECRET must be set in this PowerShell session.'
-}
+k6 cloud run `
+  -e BASE_URL=https://sportsmack-api-staging-production.up.railway.app `
+  -e FRONTEND_URL=https://ss-new-backendfromr-git-staging-sport-smack.vercel.app `
+  -e VUS=1500 `
+  -e USER_COUNT=25 `
+  -e RAMP_DURATION=1m `
+  -e HOLD_DURATION=2m `
+  .\SportSmack\load-tests\api-feed-persistent.js
 ```
+
+The script retrieves the two credentials by their Grafana secret names inside `setup()`; do not pass credential values using `-e`, shell variables, or command-line arguments. Do not add `--local-execution`.
+
+Only after the 1,500-VU test passes the HTTP failure, p95, and p99 thresholds and the service metrics are reviewed, run the same command with `VUS=2000`. Only after 2,000 passes should the 2,500-VU run be considered. Stop at the first failed threshold. Record the Grafana run URL and VUH usage for every run.
 
 ## Socket.IO progression
 
@@ -158,6 +163,8 @@ Phase 22.5.1 status: threshold failure; backend capacity conclusion deferred pen
 
 The operator also observed repeated `feed_diagnostics` warning records during the run. These are intentional slow-request diagnostic warnings, not application exceptions: `feedDiagnostics.js` calls `logger.warn` when a feed route's measured server-side duration reaches the default 250 ms threshold. The supplied examples show route durations of approximately 250.62–262.81 ms; social-graph work approximately 42.77–45.33 ms; post fetch approximately 106.73–115.71 ms; and count aggregation approximately 100–103.64 ms. This confirms that at least some feed requests were taking around a quarter-second inside the API route, but those samples do not explain the much higher end-to-end p95/p99 by themselves and are not a representative latency distribution.
 
-The operator also observed `High Node.js heap usage` warnings with one sample reporting heapUsed 18,640,320 bytes, heapTotal 20,647,936 bytes (90%), and RSS 87,396,352 bytes. The warning is emitted by a 60-second process timer when `heapUsed / heapTotal >= 0.90`. It is a ratio to V8's currently allocated heap, not a percentage of the Railway 8 GB service memory limit. In the supplied sample, heapTotal was about 19.7 MiB and heapUsed about 17.8 MiB; RSS was about 83.3 MiB. This warning alone does not establish a memory leak, sustained memory pressure, or imminent OOM. Observe whether heapUsed, heapTotal, and RSS continue growing across time and whether GC/latency/restarts correlate.
+The operator subsequently confirmed that filtering Railway logs for `High Node.js heap usage` returned no records. The heap warning is therefore not supported as a cause of this run and should not be treated as an active issue.
 
-The supplied per-service CPU peak of 3.5 vCPU is recorded as the API service/dashboard value; it was not independently attributed to one specific API replica. The feed diagnostic sample identifies one replica ID, but the operator has not yet supplied a per-replica metric split or a count/distribution of diagnostic events across both replicas.
+The operator supplied per-replica peak metrics for the test window: API replica 1 reached 2.49 vCPU and 367 MB memory; API replica 2 reached 0.75 vCPU and 268 MB memory. The readings rose from lower levels shortly before the end of the test and remained near their peaks for approximately 1–2 minutes. No replica restart was observed. These readings show uneven API replica load but do not demonstrate either replica reaching its configured 8-vCPU/8-GB service limit. The earlier aggregate API peak of 3.5 vCPU / 637 MB should not be used as a per-replica figure.
+
+The user reconfirmed that PostgreSQL, Redis, and the Worker did not show comparable pressure during this test. The local Windows k6 generator reached 100% CPU and approximately 3.6 GB of 4.0 GB RAM. Consequently, the 1,500-VU latency result remains confounded by generator saturation; a cloud-executed retest is the next evidence-gathering step.
