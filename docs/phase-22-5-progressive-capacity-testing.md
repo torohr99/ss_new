@@ -152,3 +152,12 @@ The API CPU peak is a reason to inspect per-replica CPU and the existing privacy
 - A lower-VU local run may be used only to characterize the local generator's safe operating range; it is not a substitute for the higher-capacity test.
 
 Phase 22.5.1 status: threshold failure; backend capacity conclusion deferred pending generator and API diagnostics.
+
+
+### Follow-up log interpretation
+
+The operator also observed repeated `feed_diagnostics` warning records during the run. These are intentional slow-request diagnostic warnings, not application exceptions: `feedDiagnostics.js` calls `logger.warn` when a feed route's measured server-side duration reaches the default 250 ms threshold. The supplied examples show route durations of approximately 250.62–262.81 ms; social-graph work approximately 42.77–45.33 ms; post fetch approximately 106.73–115.71 ms; and count aggregation approximately 100–103.64 ms. This confirms that at least some feed requests were taking around a quarter-second inside the API route, but those samples do not explain the much higher end-to-end p95/p99 by themselves and are not a representative latency distribution.
+
+The operator also observed `High Node.js heap usage` warnings with one sample reporting heapUsed 18,640,320 bytes, heapTotal 20,647,936 bytes (90%), and RSS 87,336,? bytes (the log sample's RSS field was 87,336,?; use the exact raw value if separately retained). The warning is emitted by a 60-second process timer when `heapUsed / heapTotal >= 0.90`. It is a ratio to V8's currently allocated heap, not a percentage of the Railway 8 GB service memory limit. In the supplied sample, heapTotal was about 19.7 MiB and heapUsed about 17.8 MiB; RSS was about 83.3 MiB. This warning alone does not establish a memory leak, sustained memory pressure, or imminent OOM. Observe whether heapUsed, heapTotal, and RSS continue growing across time and whether GC/latency/restarts correlate.
+
+The supplied per-service CPU peak of 3.5 vCPU is recorded as the API service/dashboard value; it was not independently attributed to one specific API replica. The feed diagnostic sample identifies one replica ID, but the operator has not yet supplied a per-replica metric split or a count/distribution of diagnostic events across both replicas.
