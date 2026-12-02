@@ -29,6 +29,23 @@ const LOAD_TEST_SECRET =
 const TEST_EMAIL_PREFIX =
   __ENV.TEST_EMAIL_PREFIX || 'loadtest';
 const USER_COUNT = Number(__ENV.USER_COUNT || 25);
+const STAGING_API_URL =
+  'https://sportsmack-api-staging-production.up.railway.app';
+const STAGING_FRONTEND_URL =
+  'https://ss-new-backendfromr-git-staging-sport-smack.vercel.app';
+
+if (
+  BASE_URL !== STAGING_API_URL ||
+  FRONTEND_URL !== STAGING_FRONTEND_URL
+) {
+  throw new Error(
+    'Safety stop: this feed load test is restricted to the exact SportSmack staging API and frontend URLs.'
+  );
+}
+
+if (!Number.isInteger(VUS) || VUS < 1 || VUS > 5000) {
+  throw new Error('VUS must be an integer between 1 and 5000.');
+}
 
 if (!Number.isInteger(USER_COUNT) || USER_COUNT < 1 || USER_COUNT > 100) {
   throw new Error('USER_COUNT must be an integer between 1 and 100.');
@@ -87,7 +104,7 @@ export function setup() {
     if (login.status !== 200) {
       throw new Error(
         `Setup login failed for ${email}: ` +
-        `${login.status} ${login.body}`
+        `${login.status}`
       );
     }
 
