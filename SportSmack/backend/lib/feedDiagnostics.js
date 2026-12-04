@@ -11,7 +11,13 @@ function logFeedDiagnostics(logger, details) {
   if (!details || !Number.isFinite(details.durationMs)) return false;
 
   const thresholdMs = getSlowFeedThresholdMs();
-  if (details.durationMs < thresholdMs) return false;
+  const requestDurationMs = Number.isFinite(details.requestDurationMs)
+    ? details.requestDurationMs
+    : 0;
+
+  // Route duration measures feed work; request duration also captures
+  // middleware, serialization, and response delivery. Log if either is slow.
+  if (Math.max(details.durationMs, requestDurationMs) < thresholdMs) return false;
 
   // Explicit allow-list: never log request payloads, user IDs, SQL, or content.
   const fields = {
@@ -21,6 +27,7 @@ function logFeedDiagnostics(logger, details) {
     replicaId: details.replicaId || 'local',
     thresholdMs,
     durationMs: Math.round(details.durationMs * 100) / 100,
+    requestDurationMs: Math.round(requestDurationMs * 100) / 100,
     socialGraphDurationMs: Math.round((details.socialGraphDurationMs || 0) * 100) / 100,
     friendshipQueryDurationMs: Math.round((details.friendshipQueryDurationMs || 0) * 100) / 100,
     blockQueryDurationMs: Math.round((details.blockQueryDurationMs || 0) * 100) / 100,
@@ -34,7 +41,9 @@ function logFeedDiagnostics(logger, details) {
     blockedRelationshipCount: details.blockedRelationshipCount
   };
 
-  logger.warn(fields, 'Slow feed request diagnostics');
+  // Serialize the allow-listed record as the message so it remains searchable
+  // even when staging uses Winston's simple (non-JSON) console format.
+  logger.warn(JSON.stringify(fields));
   return true;
 }
 

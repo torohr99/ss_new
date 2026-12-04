@@ -76,6 +76,22 @@ async function measureFeedOperation(operation) {
   };
 }
 
+// Log feed diagnostics after the response finishes so the measurement includes
+// middleware, route work, response serialization, and response delivery.
+function scheduleFeedDiagnostics(req, res, details, fallbackStartedAt) {
+  res.once('finish', () => {
+    const startedAt = req.requestStartedAt || fallbackStartedAt;
+    const requestDurationMs =
+      Number(process.hrtime.bigint() - startedAt) / 1e6;
+
+    logFeedDiagnostics(logger, {
+      ...details,
+      requestDurationMs
+    });
+  });
+}
+
+
 
 // @route   GET /api/posts
 // @desc    Get posts (global feed) ordered by newest, with cursor pagination
@@ -233,7 +249,7 @@ router.get('/', async (req, res) => {
     const feedRequestDurationMs =
       Number(process.hrtime.bigint() - feedRequestStartedAt) / 1e6;
 
-    logFeedDiagnostics(logger, {
+    scheduleFeedDiagnostics(req, res, {
       feedType: forum ? 'forum' : 'global',
       requestId: req.requestId,
       replicaId: process.env.RAILWAY_REPLICA_ID || 'local',
@@ -249,7 +265,7 @@ router.get('/', async (req, res) => {
       returnedPosts: posts.length,
       friendshipCount: friendships.length,
       blockedRelationshipCount: blockedUsers.length
-    });
+    }, feedRequestStartedAt);
 
     res.json({
       posts: formattedPosts,
@@ -425,7 +441,7 @@ router.get('/social', async (req, res) => {
     const feedRequestDurationMs =
       Number(process.hrtime.bigint() - feedRequestStartedAt) / 1e6;
 
-    logFeedDiagnostics(logger, {
+    scheduleFeedDiagnostics(req, res, {
       feedType: 'social',
       requestId: req.requestId,
       replicaId: process.env.RAILWAY_REPLICA_ID || 'local',
@@ -441,7 +457,7 @@ router.get('/social', async (req, res) => {
       returnedPosts: posts.length,
       friendshipCount: friendships.length,
       blockedRelationshipCount: blockedUsers.length
-    });
+    }, feedRequestStartedAt);
 
     return res.json({
       posts: formattedPosts,

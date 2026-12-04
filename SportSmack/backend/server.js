@@ -186,6 +186,7 @@ app.use((req, res, next) => {
     `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
   req.requestId = requestId;
+  req.requestStartedAt = requestMetricsStartedAt;
 
   const railwayRequestId = req.headers['x-railway-request-id'] || null;
   const railwayEdge = req.headers['x-railway-edge'] || null;
