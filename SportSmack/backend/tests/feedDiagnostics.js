@@ -18,6 +18,8 @@ test('logs only allow-listed timing and count fields for slow feeds', () => {
     replicaId: 'replica-1',
     durationMs: 300.123,
     socialGraphDurationMs: 40.123,
+    friendshipQueryDurationMs: 25,
+    blockQueryDurationMs: 15,
     postsQueryDurationMs: 250,
     postFetchDurationMs: 200,
     countAggregationDurationMs: 50,
@@ -34,6 +36,8 @@ test('logs only allow-listed timing and count fields for slow feeds', () => {
   assert.equal(calls.length, 1);
   assert.equal(calls[0][0].durationMs, 300.12);
   assert.equal(calls[0][0].feedType, 'social');
+  assert.equal(calls[0][0].friendshipQueryDurationMs, 25);
+  assert.equal(calls[0][0].blockQueryDurationMs, 15);
   assert.equal(calls[0][0].likeCountQueryDurationMs, 20);
   assert.equal(calls[0][0].commentCountQueryDurationMs, 30);
   assert.equal('userId' in calls[0][0], false);
