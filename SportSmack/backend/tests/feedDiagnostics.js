@@ -34,14 +34,15 @@ test('logs only allow-listed timing and count fields for slow feeds', () => {
 
   assert.equal(result, true);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0][0].durationMs, 300.12);
-  assert.equal(calls[0][0].feedType, 'social');
-  assert.equal(calls[0][0].friendshipQueryDurationMs, 25);
-  assert.equal(calls[0][0].blockQueryDurationMs, 15);
-  assert.equal(calls[0][0].likeCountQueryDurationMs, 20);
-  assert.equal(calls[0][0].commentCountQueryDurationMs, 30);
-  assert.equal('userId' in calls[0][0], false);
-  assert.equal('content' in calls[0][0], false);
+  const record = JSON.parse(calls[0][0]);
+  assert.equal(record.durationMs, 300.12);
+  assert.equal(record.feedType, 'social');
+  assert.equal(record.friendshipQueryDurationMs, 25);
+  assert.equal(record.blockQueryDurationMs, 15);
+  assert.equal(record.likeCountQueryDurationMs, 20);
+  assert.equal(record.commentCountQueryDurationMs, 30);
+  assert.equal('userId' in record, false);
+  assert.equal('content' in record, false);
 });
 
 test('rejects invalid or out-of-range threshold configuration', () => {
@@ -52,4 +53,23 @@ test('rejects invalid or out-of-range threshold configuration', () => {
   assert.equal(require('../lib/feedDiagnostics').getSlowFeedThresholdMs(), 500);
   if (original === undefined) delete process.env.FEED_DIAGNOSTICS_SLOW_MS;
   else process.env.FEED_DIAGNOSTICS_SLOW_MS = original;
+});
+
+
+test('logs when full request duration crosses the threshold even if feed work does not', () => {
+  const calls = [];
+  const logger = { warn: (...args) => calls.push(args) };
+  const result = logFeedDiagnostics(logger, {
+    feedType: 'social',
+    durationMs: 120,
+    requestDurationMs: 325.456,
+    returnedPosts: 15
+  });
+
+  assert.equal(result, true);
+  assert.equal(calls.length, 1);
+  const record = JSON.parse(calls[0][0]);
+  assert.equal(record.durationMs, 120);
+  assert.equal(record.requestDurationMs, 325.46);
+  assert.equal(record.event, 'feed_diagnostics');
 });
