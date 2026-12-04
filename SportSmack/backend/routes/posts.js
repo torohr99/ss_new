@@ -89,45 +89,31 @@ router.get('/', async (req, res) => {
     const socialGraphStartedAt =
       process.hrtime.bigint();
     
-    const [
-      blockedUsers,
-      friendships
-    ] = await Promise.all([
-      prisma.block.findMany({
+    const [blockResult, friendshipResult] = await Promise.all([
+      measureFeedOperation(() => prisma.block.findMany({
         where: {
           OR: [
-            {
-              blockerId: req.user.id
-            },
-            {
-              blockedId: req.user.id
-            }
+            { blockerId: req.user.id },
+            { blockedId: req.user.id }
           ]
         },
-        select: {
-          blockerId: true,
-          blockedId: true
-        }
-      }),
-    
-      prisma.friendship.findMany({
+        select: { blockerId: true, blockedId: true }
+      })),
+      measureFeedOperation(() => prisma.friendship.findMany({
         where: {
           status: 'ACCEPTED',
           OR: [
-            {
-              user_id: req.user.id
-            },
-            {
-              friend_id: req.user.id
-            }
+            { user_id: req.user.id },
+            { friend_id: req.user.id }
           ]
         },
-        select: {
-          user_id: true,
-          friend_id: true
-        }
-      })
+        select: { user_id: true, friend_id: true }
+      }))
     ]);
+    const blockedUsers = blockResult.value;
+    const friendships = friendshipResult.value;
+    const blockQueryDurationMs = blockResult.durationMs;
+    const friendshipQueryDurationMs = friendshipResult.durationMs;
     
     const socialGraphDurationMs =
       Number(
@@ -253,6 +239,8 @@ router.get('/', async (req, res) => {
       replicaId: process.env.RAILWAY_REPLICA_ID || 'local',
       durationMs: feedRequestDurationMs,
       socialGraphDurationMs,
+      friendshipQueryDurationMs,
+      blockQueryDurationMs,
       postsQueryDurationMs,
       postFetchDurationMs,
       countAggregationDurationMs,
@@ -287,45 +275,31 @@ router.get('/social', async (req, res) => {
         const socialGraphStartedAt =
           process.hrtime.bigint();
         
-        const [
-          friendships,
-          blockedUsers
-        ] = await Promise.all([
-          prisma.friendship.findMany({
+        const [friendshipResult, blockResult] = await Promise.all([
+          measureFeedOperation(() => prisma.friendship.findMany({
             where: {
               status: 'ACCEPTED',
               OR: [
-                {
-                  user_id: req.user.id
-                },
-                {
-                  friend_id: req.user.id
-                }
+                { user_id: req.user.id },
+                { friend_id: req.user.id }
               ]
             },
-            select: {
-              user_id: true,
-              friend_id: true
-            }
-          }),
-        
-          prisma.block.findMany({
+            select: { user_id: true, friend_id: true }
+          })),
+          measureFeedOperation(() => prisma.block.findMany({
             where: {
               OR: [
-                {
-                  blockerId: req.user.id
-                },
-                {
-                  blockedId: req.user.id
-                }
+                { blockerId: req.user.id },
+                { blockedId: req.user.id }
               ]
             },
-            select: {
-              blockerId: true,
-              blockedId: true
-            }
-          })
+            select: { blockerId: true, blockedId: true }
+          }))
         ]);
+        const friendships = friendshipResult.value;
+        const blockedUsers = blockResult.value;
+        const friendshipQueryDurationMs = friendshipResult.durationMs;
+        const blockQueryDurationMs = blockResult.durationMs;
         
         const socialGraphDurationMs =
           Number(
@@ -457,6 +431,8 @@ router.get('/social', async (req, res) => {
       replicaId: process.env.RAILWAY_REPLICA_ID || 'local',
       durationMs: feedRequestDurationMs,
       socialGraphDurationMs,
+      friendshipQueryDurationMs,
+      blockQueryDurationMs,
       postsQueryDurationMs,
       postFetchDurationMs,
       countAggregationDurationMs,
