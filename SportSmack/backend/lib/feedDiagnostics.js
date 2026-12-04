@@ -1,10 +1,19 @@
 const DEFAULT_SLOW_FEED_THRESHOLD_MS = 250;
+const DEFAULT_SAMPLE_EVERY = 0;
+let diagnosticRequestCount = 0;
 
 function getSlowFeedThresholdMs(value = process.env.FEED_DIAGNOSTICS_SLOW_MS) {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 50 && parsed <= 10000
     ? parsed
     : DEFAULT_SLOW_FEED_THRESHOLD_MS;
+}
+
+function getFeedDiagnosticsSampleEvery(value = process.env.FEED_DIAGNOSTICS_SAMPLE_EVERY) {
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= 100000
+    ? parsed
+    : DEFAULT_SAMPLE_EVERY;
 }
 
 function logFeedDiagnostics(logger, details) {
@@ -14,14 +23,23 @@ function logFeedDiagnostics(logger, details) {
   const requestDurationMs = Number.isFinite(details.requestDurationMs)
     ? details.requestDurationMs
     : 0;
+  const isSlow = Math.max(details.durationMs, requestDurationMs) >= thresholdMs;
+  const sampleEvery = getFeedDiagnosticsSampleEvery();
 
-  // Route duration measures feed work; request duration also captures
-  // middleware, serialization, and response delivery. Log if either is slow.
-  if (Math.max(details.durationMs, requestDurationMs) < thresholdMs) return false;
+  // Slow requests are always recorded. During a focused investigation,
+  // SAMPLE_EVERY also records one request per N feed responses so that fast
+  // app-side timings can be compared with end-to-end client latency.
+  diagnosticRequestCount += 1;
+  const isSampled = sampleEvery > 0 &&
+    diagnosticRequestCount % sampleEvery === 0;
+
+  if (!isSlow && !isSampled) return false;
 
   // Explicit allow-list: never log request payloads, user IDs, SQL, or content.
   const fields = {
     event: 'feed_diagnostics',
+    diagnosticReason: isSlow ? 'slow_threshold' : 'periodic_sample',
+    sampleEvery: sampleEvery || null,
     feedType: details.feedType,
     requestId: details.requestId || null,
     replicaId: details.replicaId || 'local',
@@ -49,3 +67,4 @@ function logFeedDiagnostics(logger, details) {
 
 module.exports = logFeedDiagnostics;
 module.exports.getSlowFeedThresholdMs = getSlowFeedThresholdMs;
+module.exports.getFeedDiagnosticsSampleEvery = getFeedDiagnosticsSampleEvery;
