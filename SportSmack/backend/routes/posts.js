@@ -427,8 +427,12 @@ router.get('/social', async (req, res) => {
         const postsQueryStartedAt = process.hrtime.bigint();
         const posts = await prisma.post.findMany(queryParams);
         const postFetchDurationMs = Number(process.hrtime.bigint() - postsQueryStartedAt) / 1e6;
-        const { counts: postCounts, durationMs: countAggregationDurationMs } =
-          await getPostCounts(posts);
+        const {
+          counts: postCounts,
+          durationMs: countAggregationDurationMs,
+          likeCountQueryDurationMs,
+          commentCountQueryDurationMs
+        } = await getPostCounts(posts);
         const postsQueryDurationMs = postFetchDurationMs + countAggregationDurationMs;
 
     const formattedPosts = posts.map((post, index) => ({
