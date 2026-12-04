@@ -25,6 +25,8 @@ function logFeedDiagnostics(logger, details) {
     postsQueryDurationMs: Math.round((details.postsQueryDurationMs || 0) * 100) / 100,
     postFetchDurationMs: Math.round((details.postFetchDurationMs || 0) * 100) / 100,
     countAggregationDurationMs: Math.round((details.countAggregationDurationMs || 0) * 100) / 100,
+    likeCountQueryDurationMs: Math.round((details.likeCountQueryDurationMs || 0) * 100) / 100,
+    commentCountQueryDurationMs: Math.round((details.commentCountQueryDurationMs || 0) * 100) / 100,
     returnedPosts: details.returnedPosts,
     friendshipCount: details.friendshipCount,
     blockedRelationshipCount: details.blockedRelationshipCount
