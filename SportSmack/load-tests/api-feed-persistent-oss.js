@@ -1,5 +1,9 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
+import { Trend } from 'k6/metrics';
+
+const appRequestDuration = new Trend('app_request_duration', true);
+const clientMinusAppDuration = new Trend('client_minus_app_duration', true);
 
 const VUS = Number(__ENV.VUS || 25);
 const DURATION = __ENV.DURATION || '5m';
@@ -51,6 +55,22 @@ if (!Number.isInteger(USER_COUNT) || USER_COUNT < 1 || USER_COUNT > 100) {
 
 if (!BASE_URL || !FRONTEND_URL) {
   throw new Error('BASE_URL and FRONTEND_URL are required.');
+}
+
+function recordAppTiming(response, feedType) {
+  const rawDuration = response.headers['X-App-Request-Duration-Ms'] ||
+    response.headers['x-app-request-duration-ms'];
+  const serverDurationMs = Number(rawDuration);
+
+  if (rawDuration !== undefined && Number.isFinite(serverDurationMs)) {
+    appRequestDuration.add(serverDurationMs, { feed: feedType });
+    const residualMs = response.timings.duration - serverDurationMs;
+    if (residualMs >= 0) {
+      clientMinusAppDuration.add(residualMs, { feed: feedType });
+    }
+  } else {
+    console.warn(`Missing X-App-Request-Duration-Ms response header for ${feedType} feed (HTTP ${response.status}).`);
+  }
 }
 
 export async function setup() {
@@ -137,6 +157,7 @@ export default function (data) {
     `${BASE_URL}/api/posts`,
     { headers }
   );
+  recordAppTiming(feedResponse, 'global');
 
   check(feedResponse, {
     'normal feed returns 200': (r) => r.status === 200,
@@ -158,6 +179,7 @@ export default function (data) {
     `${BASE_URL}/api/posts/social`,
     { headers }
   );
+  recordAppTiming(socialResponse, 'social');
 
   check(socialResponse, {
     'social feed returns 200': (r) => r.status === 200,
