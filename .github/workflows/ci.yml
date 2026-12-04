@@ -17,6 +17,7 @@ on:
   pull_request:
     branches:
       - main
+      - staging
 
 jobs:
   backend:
@@ -59,8 +60,15 @@ jobs:
       - name: Install backend dependencies
         run: npm ci
 
-      - name: Check server syntax
-        run: node --check server.js
+      - name: Check server and request timing syntax
+        run: |
+          node --check server.js
+          node --check lib/requestTiming.js
+
+      - name: Test request and feed diagnostics
+        run: |
+          npm run test:request-timing
+          npm run test:feed-diagnostics
 
       - name: Check process supervisor syntax and lifecycle tests
         run: |

@@ -23,8 +23,12 @@ const safeErrorMetadata = require('./lib/safeErrorMetadata');
 const metrics = require('./services/metrics');
 const setupSocketDiagnostics = require('./lib/socketDiagnostics');
 const redis = require('./lib/redis');
+const markRequestStarted = require('./lib/requestTiming');
 
 const app = express();
+// Start timing at the first Express middleware, before body parsing,
+// compression, security middleware, CSRF checks, authentication, or routes.
+app.use(markRequestStarted);
 const server = http.createServer(app);
 
 // Bound the lifetime of HTTP requests so a stalled
@@ -179,14 +183,13 @@ app.use('/api', csrfProtection);
 
 app.use((req, res, next) => {
   const requestMetricsStartedAt =
-    process.hrtime.bigint();
+    req.requestStartedAt || process.hrtime.bigint();
 
   const requestId =
     req.headers['x-request-id'] ||
     `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
   req.requestId = requestId;
-  req.requestStartedAt = requestMetricsStartedAt;
 
   const railwayRequestId = req.headers['x-railway-request-id'] || null;
   const railwayEdge = req.headers['x-railway-edge'] || null;
