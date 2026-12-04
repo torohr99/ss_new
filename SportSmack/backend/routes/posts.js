@@ -34,18 +34,20 @@ async function getPostCounts(posts) {
 
   const startedAt = process.hrtime.bigint();
   const postIds = posts.map(post => post.id);
-  const [likeCounts, commentCounts] = await Promise.all([
-    prisma.like.groupBy({
+  const [likeResult, commentResult] = await Promise.all([
+    measureFeedOperation(() => prisma.like.groupBy({
       by: ['post_id'],
       where: { post_id: { in: postIds } },
       _count: { _all: true }
-    }),
-    prisma.comment.groupBy({
+    })),
+    measureFeedOperation(() => prisma.comment.groupBy({
       by: ['post_id'],
       where: { post_id: { in: postIds } },
       _count: { _all: true }
-    })
+    }))
   ]);
+  const likeCounts = likeResult.value;
+  const commentCounts = commentResult.value;
 
   const likesByPost = new Map(
     likeCounts.map(row => [row.post_id, row._count._all])
@@ -59,6 +61,17 @@ async function getPostCounts(posts) {
       likes: likesByPost.get(post.id) || 0,
       comments: commentsByPost.get(post.id) || 0
     })),
+    durationMs: Number(process.hrtime.bigint() - startedAt) / 1e6,
+    likeCountQueryDurationMs: likeResult.durationMs,
+    commentCountQueryDurationMs: commentResult.durationMs
+  };
+}
+
+async function measureFeedOperation(operation) {
+  const startedAt = process.hrtime.bigint();
+  const value = await operation();
+  return {
+    value,
     durationMs: Number(process.hrtime.bigint() - startedAt) / 1e6
   };
 }
@@ -209,8 +222,12 @@ router.get('/', async (req, res) => {
     const postsQueryStartedAt = process.hrtime.bigint();
     const posts = await prisma.post.findMany(queryParams);
     const postFetchDurationMs = Number(process.hrtime.bigint() - postsQueryStartedAt) / 1e6;
-    const { counts: postCounts, durationMs: countAggregationDurationMs } =
-      await getPostCounts(posts);
+    const {
+      counts: postCounts,
+      durationMs: countAggregationDurationMs,
+      likeCountQueryDurationMs,
+      commentCountQueryDurationMs
+    } = await getPostCounts(posts);
     const postsQueryDurationMs = postFetchDurationMs + countAggregationDurationMs;
 
     const formattedPosts = posts.map((post, index) => ({
@@ -239,6 +256,8 @@ router.get('/', async (req, res) => {
       postsQueryDurationMs,
       postFetchDurationMs,
       countAggregationDurationMs,
+      likeCountQueryDurationMs,
+      commentCountQueryDurationMs,
       returnedPosts: posts.length,
       friendshipCount: friendships.length,
       blockedRelationshipCount: blockedUsers.length
@@ -437,6 +456,8 @@ router.get('/social', async (req, res) => {
       postsQueryDurationMs,
       postFetchDurationMs,
       countAggregationDurationMs,
+      likeCountQueryDurationMs,
+      commentCountQueryDurationMs,
       returnedPosts: posts.length,
       friendshipCount: friendships.length,
       blockedRelationshipCount: blockedUsers.length
