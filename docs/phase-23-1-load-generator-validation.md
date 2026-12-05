@@ -110,11 +110,12 @@ The host sampler is a whole-machine signal, not a per-process measurement. If pr
 
 ## Stage B — validate Grafana Cloud execution
 
-The existing project limit is 100 VUs. Use a 25-VU and then 100-VU cloud run only after Stage A confirms the script and reporting workflow.
+The existing project limit is 100 VUs. Use a 25-VU and then 100-VU cloud run only after Stage A confirms the script and reporting workflow **and** secure secret injection is available.
 
 - Use `k6 cloud run` without `--local-execution`.
-- Keep the existing Grafana secret names: `sportsmack.test.password` and `sportsmack.load.test.secret`.
-- Do not add credentials to CLI `-e` arguments or source files.
+- The existing script looks for Grafana secrets named `sportsmack.test.password` and `sportsmack.load.test.secret`.
+- The currently used Grafana Cloud cluster/project does not support Secrets Management. Therefore, cloud-authenticated feed runs are blocked unless an approved secure secret-injection mechanism becomes available.
+- Do not work around this limitation by putting credentials in CLI `-e` arguments, source files, test names, or screenshots. If secure injection is unavailable, skip the cloud run and record it as blocked; do not expose credentials.
 - Export/save the complete Grafana run summary and the same k6 metric set listed above.
 - Record that cloud-host CPU/RAM/network telemetry is unavailable unless the provider explicitly supplies it. Do not describe missing cloud generator telemetry as healthy or zero.
 - Confirm project quota and estimated VU-hours before every run.
@@ -137,7 +138,7 @@ If a provider cannot expose host metrics, record that limitation and use an inde
 
 - The local 25-VU run completes with no script errors, no unexpected HTTP failures, and complete k6 summary/JSON artifacts.
 - Host CPU and available-memory samples cover the complete local test window; process-level observations are recorded.
-- The 25-VU and 100-VU cloud runs (if quota permits) are confirmed to execute in the cloud, not locally.
+- A cloud run is completed only if secure secret injection is available; otherwise the cloud run is explicitly recorded as blocked by the current Secrets Management limitation.
 - All run records identify missing telemetry explicitly.
 - A documented, affordable, independently monitored generator path is selected before any test above 100 VUs.
 - No application/infrastructure changes are made based solely on a generator-unqualified run.
@@ -145,7 +146,7 @@ If a provider cannot expose host metrics, record that limitation and use an inde
 ## Deliverables
 
 1. A run record for the low-load local workflow.
-2. A run record for cloud execution up to the available 100-VU limit, if quota permits.
+2. A run record for cloud execution up to the available 100-VU limit, only if secure secret injection is available; otherwise document the blocker.
 3. A comparison of k6 metrics with generator and Railway metrics, including explicit telemetry gaps.
 4. A selected generator plan and cost/quota estimate for subsequent Phase 23.2–23.4 tests.
 5. A short closeout note stating whether the generator is qualified for each intended load tier.
