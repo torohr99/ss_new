@@ -2,6 +2,29 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const markRequestStarted = require('../lib/requestTiming');
 
+function createResponse() {
+  const headers = {};
+  const res = {
+    headers,
+    headersSent: false,
+    setHeader(name, value) {
+      headers[name] = value;
+    },
+    writeHead(statusCode) {
+      this.statusCode = statusCode;
+      this.headersSent = true;
+      return this;
+    },
+    end() {
+      if (!this.headersSent) {
+        this.writeHead(this.statusCode || 200);
+      }
+      return this;
+    }
+  };
+  return res;
+}
+
 test('records a high-resolution start timestamp before continuing', () => {
   const req = {};
   let nextCalled = false;
@@ -27,45 +50,55 @@ test('preserves an earlier request start timestamp', () => {
   assert.equal(nextCalled, true);
 });
 
-test('adds app duration response headers before the response is committed', () => {
+test('adds app duration response headers immediately before writeHead', () => {
   const req = {};
-  const headers = {};
-  let endCalled = false;
-  const res = {
-    headersSent: false,
-    setHeader(name, value) {
-      headers[name] = value;
-    },
-    end(...args) {
-      endCalled = true;
-      assert.equal(args[0], 'body');
-      return 'ended';
-    }
-  };
+  const res = createResponse();
 
   markRequestStarted(req, res, () => {});
-  const result = res.end('body');
+  res.writeHead(200);
 
-  assert.equal(endCalled, true);
-  assert.equal(result, 'ended');
-  assert.match(headers['X-App-Request-Duration-Ms'], /^\d+\.\d{2}$/);
-  assert.equal(headers['Server-Timing'], `app;dur=${headers['X-App-Request-Duration-Ms']}`);
+  assert.equal(res.statusCode, 200);
+  assert.match(res.headers['X-App-Request-Duration-Ms'], /^\d+\.\d{2}$/);
+  assert.equal(
+    res.headers['Server-Timing'],
+    `app;dur=${res.headers['X-App-Request-Duration-Ms']}`
+  );
 });
 
-test('does not overwrite response headers that have already been committed', () => {
+test('keeps app timing when downstream compression middleware wraps res.end', () => {
   const req = {};
-  const headers = {};
-  const res = {
-    headersSent: true,
-    setHeader(name, value) {
-      headers[name] = value;
-    },
-    end() {
-      return 'ended';
-    }
-  };
+  const res = createResponse();
 
   markRequestStarted(req, res, () => {});
-  assert.equal(res.end(), 'ended');
-  assert.deepEqual(headers, {});
+
+  // Simulate compression middleware installing its own end wrapper after
+  // the earliest request-timing middleware.
+  const compressionEnd = res.end;
+  res.end = function (...args) {
+    this.headers['Content-Encoding'] = 'gzip';
+    return compressionEnd.apply(this, args);
+  };
+
+  res.end();
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers['Content-Encoding'], 'gzip');
+  assert.match(res.headers['X-App-Request-Duration-Ms'], /^\d+\.\d{2}$/);
+  assert.equal(
+    res.headers['Server-Timing'],
+    `app;dur=${res.headers['X-App-Request-Duration-Ms']}`
+  );
+});
+
+test('does not attempt to change headers after they have been committed', () => {
+  const req = {};
+  const res = createResponse();
+
+  markRequestStarted(req, res, () => {});
+  res.writeHead(200);
+
+  const originalTiming = res.headers['X-App-Request-Duration-Ms'];
+  res.writeHead(201);
+
+  assert.equal(res.headers['X-App-Request-Duration-Ms'], originalTiming);
 });
