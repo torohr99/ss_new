@@ -154,3 +154,38 @@ If a provider cannot expose host metrics, record that limitation and use an inde
 ## Next phase dependency
 
 Phase 23.2 must not begin high-load baseline testing until the generator qualification gate above is satisfied. Historical 1,000-VU and 2,000-VU results remain valid historical observations, but they do not retroactively validate generator telemetry missing from the 1,500-VU large-fixture run.
+
+
+## Operator evidence — 2026-12-05
+
+### Local 25-VU workflow
+
+The local OSS feed run completed successfully:
+
+- Profile: 25 VUs; 1-minute ramp, 2-minute hold, 30-second ramp-down.
+- Runtime: 4m04.3s; 25 maximum VUs.
+- Requests: 1,933 total; 7.912 requests/second; 0% HTTP failures.
+- Checks: 4,820/4,820 passed.
+- HTTP duration: p50 137.05ms, p90 347.46ms, p95 463.96ms, p99 686.55ms, max 1.34s.
+- Express app duration: p95 22.55ms; client-minus-app residual p95 449.09ms.
+- No dropped/interrupted iterations were reported.
+
+Staging API observed peaks during the test were approximately 0.06 and 0.03 vCPU across its two replicas, with memory around 199 MB and 138 MB. PostgreSQL, Redis, and Worker were reported comfortably below their limits. These are low-load observations, not a capacity qualification.
+
+### Windows host sampler limitation
+
+The supplied host CSV contained 2,580 samples from 19:27:19Z through 20:12:54Z, approximately 45 minutes. Whole-machine CPU averaged 44.97%, peaked at 100%, and available memory averaged 502 MB with a minimum of 203 MB.
+
+The k6 run itself lasted only 4m04.3s, and the CSV was not restricted to that exact interval. Therefore these aggregate host statistics cannot be attributed specifically to the k6 process or to the k6 run. Process-level CPU/RSS and aligned host samples were not supplied.
+
+The measurements do, however, show that this 4 GB development PC has limited memory headroom and experiences CPU saturation during the broader sample window. Do not use it for tests above the already completed 25-VU workflow. Do not interpret its 25-VU latency as a high-capacity result.
+
+### Current qualification decision
+
+- Local script/workflow validation at 25 VUs: **passed**.
+- Local generator qualification above 25 VUs: **not established; do not increase local VUs**.
+- Grafana Cloud authenticated feed test: **blocked** until secure secret injection is available in the selected project/cluster.
+- Generator qualification for tests above 100 VUs: **pending** selection of an affordable, independently monitored host/provider.
+- Phase 23.2 high-load baseline: **blocked** until the generator qualification gate is met.
+
+No application or infrastructure changes are justified by this low-load run or by the unaligned host sampler data.
