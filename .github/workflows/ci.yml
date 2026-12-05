@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - main
+      - phase-22-3-socketio
       - phase-21-10-3-api-worker-deployment-recovery
       - phase-21-10-4-production-security-audit
       - phase-21-10-5-monitoring-alerting-runbooks
@@ -16,6 +17,7 @@ on:
   pull_request:
     branches:
       - main
+      - staging
 
 jobs:
   backend:
@@ -58,8 +60,15 @@ jobs:
       - name: Install backend dependencies
         run: npm ci
 
-      - name: Check server syntax
-        run: node --check server.js
+      - name: Check server and request timing syntax
+        run: |
+          node --check server.js
+          node --check lib/requestTiming.js
+
+      - name: Test request and feed diagnostics
+        run: |
+          npm run test:request-timing
+          npm run test:feed-diagnostics
 
       - name: Check process supervisor syntax and lifecycle tests
         run: |
@@ -121,8 +130,13 @@ jobs:
       - name: Check gamecast routes
         run: node --check routes/gamecast.js
 
-      - name: Check chat socket handler
-        run: node --check sockets/chatHandler.js
+      - name: Check Socket.IO implementation and diagnostics
+        run: |
+          node --check server.js
+          node --check sockets/chatHandler.js
+          node --check lib/socketDiagnostics.js
+          node --check scripts/phase22SocketLoad.js
+          npm run test:socket
 
       - name: Apply all migrations to disposable PostgreSQL
         run: npx prisma migrate deploy --schema prisma/schema.postgres.prisma

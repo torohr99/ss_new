@@ -20,7 +20,12 @@
     "test:post-privacy": "node --test tests/postPrivacy.js",
     "test:logging-security": "node --test tests/safeErrorMetadata.js tests/mailerSecurity.js",
     "test:feed-diagnostics": "node --test tests/feedDiagnostics.js",
-    "test:phase22-fixture": "node --test tests/phase22FeedFixture.js"
+    "test:request-timing": "node --test tests/requestTiming.js",
+    "test:phase22-fixture": "node --test tests/phase22FeedFixture.js",
+    "test:socket-diagnostics": "node --test tests/socketDiagnostics.js",
+    "test:socket-load": "node scripts/phase22SocketLoad.js",
+    "test:socket": "node --test tests/socketDiagnostics.js tests/chatRoomMembership.js",
+    "test:socket-integration": "node --check scripts/phase22SocketIntegration.js && node scripts/phase22SocketIntegration.js"
   },
   "engines": {
     "node": ">=22 <25"

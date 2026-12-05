@@ -21,9 +21,14 @@ const csrfProtection =
 const logger = require('./lib/logger');
 const safeErrorMetadata = require('./lib/safeErrorMetadata');
 const metrics = require('./services/metrics');
+const setupSocketDiagnostics = require('./lib/socketDiagnostics');
 const redis = require('./lib/redis');
+const markRequestStarted = require('./lib/requestTiming');
 
 const app = express();
+// Start timing at the first Express middleware, before body parsing,
+// compression, security middleware, CSRF checks, authentication, or routes.
+app.use(markRequestStarted);
 const server = http.createServer(app);
 
 // Bound the lifetime of HTTP requests so a stalled
@@ -102,6 +107,9 @@ const io = new Server(server, {
 
 io.adapter(createAdapter(pubClient, subClient));
 
+// Low-cardinality per-replica connection and event-loop diagnostics.
+setupSocketDiagnostics(io, logger);
+
 const PORT = process.env.PORT || 5000;
 
 if (
@@ -175,7 +183,7 @@ app.use('/api', csrfProtection);
 
 app.use((req, res, next) => {
   const requestMetricsStartedAt =
-    process.hrtime.bigint();
+    req.requestStartedAt || process.hrtime.bigint();
 
   const requestId =
     req.headers['x-request-id'] ||

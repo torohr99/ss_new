@@ -34,18 +34,20 @@ async function getPostCounts(posts) {
 
   const startedAt = process.hrtime.bigint();
   const postIds = posts.map(post => post.id);
-  const [likeCounts, commentCounts] = await Promise.all([
-    prisma.like.groupBy({
+  const [likeResult, commentResult] = await Promise.all([
+    measureFeedOperation(() => prisma.like.groupBy({
       by: ['post_id'],
       where: { post_id: { in: postIds } },
       _count: { _all: true }
-    }),
-    prisma.comment.groupBy({
+    })),
+    measureFeedOperation(() => prisma.comment.groupBy({
       by: ['post_id'],
       where: { post_id: { in: postIds } },
       _count: { _all: true }
-    })
+    }))
   ]);
+  const likeCounts = likeResult.value;
+  const commentCounts = commentResult.value;
 
   const likesByPost = new Map(
     likeCounts.map(row => [row.post_id, row._count._all])
@@ -59,9 +61,36 @@ async function getPostCounts(posts) {
       likes: likesByPost.get(post.id) || 0,
       comments: commentsByPost.get(post.id) || 0
     })),
+    durationMs: Number(process.hrtime.bigint() - startedAt) / 1e6,
+    likeCountQueryDurationMs: likeResult.durationMs,
+    commentCountQueryDurationMs: commentResult.durationMs
+  };
+}
+
+async function measureFeedOperation(operation) {
+  const startedAt = process.hrtime.bigint();
+  const value = await operation();
+  return {
+    value,
     durationMs: Number(process.hrtime.bigint() - startedAt) / 1e6
   };
 }
+
+// Log feed diagnostics after the response finishes so the measurement includes
+// middleware, route work, response serialization, and response delivery.
+function scheduleFeedDiagnostics(req, res, details, fallbackStartedAt) {
+  res.once('finish', () => {
+    const startedAt = req.requestStartedAt || fallbackStartedAt;
+    const requestDurationMs =
+      Number(process.hrtime.bigint() - startedAt) / 1e6;
+
+    logFeedDiagnostics(logger, {
+      ...details,
+      requestDurationMs
+    });
+  });
+}
+
 
 
 // @route   GET /api/posts
@@ -76,45 +105,31 @@ router.get('/', async (req, res) => {
     const socialGraphStartedAt =
       process.hrtime.bigint();
     
-    const [
-      blockedUsers,
-      friendships
-    ] = await Promise.all([
-      prisma.block.findMany({
+    const [blockResult, friendshipResult] = await Promise.all([
+      measureFeedOperation(() => prisma.block.findMany({
         where: {
           OR: [
-            {
-              blockerId: req.user.id
-            },
-            {
-              blockedId: req.user.id
-            }
+            { blockerId: req.user.id },
+            { blockedId: req.user.id }
           ]
         },
-        select: {
-          blockerId: true,
-          blockedId: true
-        }
-      }),
-    
-      prisma.friendship.findMany({
+        select: { blockerId: true, blockedId: true }
+      })),
+      measureFeedOperation(() => prisma.friendship.findMany({
         where: {
           status: 'ACCEPTED',
           OR: [
-            {
-              user_id: req.user.id
-            },
-            {
-              friend_id: req.user.id
-            }
+            { user_id: req.user.id },
+            { friend_id: req.user.id }
           ]
         },
-        select: {
-          user_id: true,
-          friend_id: true
-        }
-      })
+        select: { user_id: true, friend_id: true }
+      }))
     ]);
+    const blockedUsers = blockResult.value;
+    const friendships = friendshipResult.value;
+    const blockQueryDurationMs = blockResult.durationMs;
+    const friendshipQueryDurationMs = friendshipResult.durationMs;
     
     const socialGraphDurationMs =
       Number(
@@ -209,8 +224,12 @@ router.get('/', async (req, res) => {
     const postsQueryStartedAt = process.hrtime.bigint();
     const posts = await prisma.post.findMany(queryParams);
     const postFetchDurationMs = Number(process.hrtime.bigint() - postsQueryStartedAt) / 1e6;
-    const { counts: postCounts, durationMs: countAggregationDurationMs } =
-      await getPostCounts(posts);
+    const {
+      counts: postCounts,
+      durationMs: countAggregationDurationMs,
+      likeCountQueryDurationMs,
+      commentCountQueryDurationMs
+    } = await getPostCounts(posts);
     const postsQueryDurationMs = postFetchDurationMs + countAggregationDurationMs;
 
     const formattedPosts = posts.map((post, index) => ({
@@ -230,19 +249,23 @@ router.get('/', async (req, res) => {
     const feedRequestDurationMs =
       Number(process.hrtime.bigint() - feedRequestStartedAt) / 1e6;
 
-    logFeedDiagnostics(logger, {
+    scheduleFeedDiagnostics(req, res, {
       feedType: forum ? 'forum' : 'global',
       requestId: req.requestId,
       replicaId: process.env.RAILWAY_REPLICA_ID || 'local',
       durationMs: feedRequestDurationMs,
       socialGraphDurationMs,
+      friendshipQueryDurationMs,
+      blockQueryDurationMs,
       postsQueryDurationMs,
       postFetchDurationMs,
       countAggregationDurationMs,
+      likeCountQueryDurationMs,
+      commentCountQueryDurationMs,
       returnedPosts: posts.length,
       friendshipCount: friendships.length,
       blockedRelationshipCount: blockedUsers.length
-    });
+    }, feedRequestStartedAt);
 
     res.json({
       posts: formattedPosts,
@@ -268,45 +291,31 @@ router.get('/social', async (req, res) => {
         const socialGraphStartedAt =
           process.hrtime.bigint();
         
-        const [
-          friendships,
-          blockedUsers
-        ] = await Promise.all([
-          prisma.friendship.findMany({
+        const [friendshipResult, blockResult] = await Promise.all([
+          measureFeedOperation(() => prisma.friendship.findMany({
             where: {
               status: 'ACCEPTED',
               OR: [
-                {
-                  user_id: req.user.id
-                },
-                {
-                  friend_id: req.user.id
-                }
+                { user_id: req.user.id },
+                { friend_id: req.user.id }
               ]
             },
-            select: {
-              user_id: true,
-              friend_id: true
-            }
-          }),
-        
-          prisma.block.findMany({
+            select: { user_id: true, friend_id: true }
+          })),
+          measureFeedOperation(() => prisma.block.findMany({
             where: {
               OR: [
-                {
-                  blockerId: req.user.id
-                },
-                {
-                  blockedId: req.user.id
-                }
+                { blockerId: req.user.id },
+                { blockedId: req.user.id }
               ]
             },
-            select: {
-              blockerId: true,
-              blockedId: true
-            }
-          })
+            select: { blockerId: true, blockedId: true }
+          }))
         ]);
+        const friendships = friendshipResult.value;
+        const blockedUsers = blockResult.value;
+        const friendshipQueryDurationMs = friendshipResult.durationMs;
+        const blockQueryDurationMs = blockResult.durationMs;
         
         const socialGraphDurationMs =
           Number(
@@ -408,8 +417,12 @@ router.get('/social', async (req, res) => {
         const postsQueryStartedAt = process.hrtime.bigint();
         const posts = await prisma.post.findMany(queryParams);
         const postFetchDurationMs = Number(process.hrtime.bigint() - postsQueryStartedAt) / 1e6;
-        const { counts: postCounts, durationMs: countAggregationDurationMs } =
-          await getPostCounts(posts);
+        const {
+          counts: postCounts,
+          durationMs: countAggregationDurationMs,
+          likeCountQueryDurationMs,
+          commentCountQueryDurationMs
+        } = await getPostCounts(posts);
         const postsQueryDurationMs = postFetchDurationMs + countAggregationDurationMs;
 
     const formattedPosts = posts.map((post, index) => ({
@@ -428,19 +441,23 @@ router.get('/social', async (req, res) => {
     const feedRequestDurationMs =
       Number(process.hrtime.bigint() - feedRequestStartedAt) / 1e6;
 
-    logFeedDiagnostics(logger, {
+    scheduleFeedDiagnostics(req, res, {
       feedType: 'social',
       requestId: req.requestId,
       replicaId: process.env.RAILWAY_REPLICA_ID || 'local',
       durationMs: feedRequestDurationMs,
       socialGraphDurationMs,
+      friendshipQueryDurationMs,
+      blockQueryDurationMs,
       postsQueryDurationMs,
       postFetchDurationMs,
       countAggregationDurationMs,
+      likeCountQueryDurationMs,
+      commentCountQueryDurationMs,
       returnedPosts: posts.length,
       friendshipCount: friendships.length,
       blockedRelationshipCount: blockedUsers.length
-    });
+    }, feedRequestStartedAt);
 
     return res.json({
       posts: formattedPosts,

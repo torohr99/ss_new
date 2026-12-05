@@ -1,6 +1,6 @@
 # Phase 22 — Capacity Baseline and Horizontal Scaling
 
-**Status:** 22.1 in progress  
+**Status:** 22.1 and 22.2 complete; 22.3 in progress  
 **Working branch:** `phase-22-capacity-baseline`  
 **Baseline source commit:** `757fbc4c5693d4c7ac580afd418b2ffa31e35933`  
 **Scope:** Staging-first performance investigation and controlled optimization. No production infrastructure changes without separate validation.
@@ -103,7 +103,23 @@ Every change must have regression tests for privacy, blocking, friendship change
 
 ## 22.3 — Socket.IO scaling
 
-Measure connections per replica, event loop delay, room membership, publish/subscribe throughput, reconnect rates, fan-out, and duplicate delivery. Validate cross-replica delivery, reconnect recovery, and chat persistence before and after changes.
+### Source audit and implementation
+
+- The API uses WebSocket-only Socket.IO transport and the `@socket.io/redis-adapter` with dedicated Redis publisher/subscriber clients. Keep this topology unchanged until measurements identify a limitation.
+- Chat authentication middleware runs first and loads the user once. The fantasy middleware checks `socket.user` and skips its own authentication/database lookup when chat middleware has already authenticated the socket; there is not currently a duplicate per-connection user lookup.
+- The `join_game` handler previously joined the room before checking the league and loading game/history state. Room membership now occurs only after that processing succeeds, preventing rejected/failed joins from remaining in a broadcast room.
+- New `lib/socketDiagnostics.js` records active connections, cumulative connects/disconnects, replica identity, event-loop delay percentiles/max, RSS, and heap usage. It emits one low-cardinality operational summary per minute while connections or connection activity exist; it does not log user IDs, usernames, socket IDs, cookies, tokens, or message content.
+- Each socket receives a `server_info` event containing only its API replica ID. This is already exposed in the HTTP `X-Replica-ID` response header and allows the staging harness to count connected sockets per replica.
+- `tests/socketDiagnostics.js` covers active connection accounting, replica identity, and privacy-safe logging. `tests/chatRoomMembership.js` verifies unsupported leagues and failed game-history retrieval never add a socket to a room, while a successfully processed join does.
+- `scripts/phase22SocketLoad.js` is a Node/socket.io-client persistent-connection harness. It is hard-restricted to the exact staging API host and staging frontend origin, authenticates through the real `smack_auth` cookie, and reports connection success, unexpected disconnects, per-replica distribution, connect latency, generator event-loop delay, and generator memory. It does not join rooms or send messages.
+
+### Execution sequence
+
+Run persistent connections in stages: 100 (3-minute hold), 250 (3-minute hold), 500 (5-minute hold), 1,000 (5-minute hold), then a 1,000-connection / 30-minute soak. Increase only after inspecting the preceding result. The load generator's own RSS and event-loop delay must be reviewed so it is not mistaken for API capacity.
+
+After connection capacity is characterized, separately test authorized room joins, cross-replica message fan-out, reconnect recovery, and persistence. Room tests must identify clients on distinct replicas using `server_info`, verify exactly one broadcast per recipient, and compare the persisted message after reconnect. Do not mix expensive ESPN/game-join work into the pure connection-capacity run.
+
+Initial pass criteria: at least 99% connection success, no unexpected sustained disconnects, no API restarts or Redis/database errors, and successful cross-replica delivery with no missing/duplicate events. Capture each API replica separately, plus Redis Pub/Sub and generator metrics. No Railway pool, replica, Redis, or plan changes are justified until a measured bottleneck appears.
 
 ## 22.4 — Infrastructure scaling
 
@@ -249,3 +265,14 @@ After seeding, capture table counts and run representative `EXPLAIN (ANALYZE, BU
 5. grouped likes and comments for a 15-post page.
 
 Record plans before considering indexes or query rewrites. Run a 500–1,000 VU staging test against this larger dataset and compare p50/p95/p99, feed diagnostics, PostgreSQL CPU/latency/connections, API replica CPU/memory, and Redis metrics. Do not run 3k/5k/10k until the representative-data baseline is stable and the k6 generator is measured.
+
+
+## 22.2 — Completion record
+
+The staging fixture was seeded with 1,000 synthetic users, 50,000 posts, 10,000 accepted friendships, 500 blocks, 250,000 likes, and 50,000 comments. Twenty-five authenticated load-test accounts were connected to 500 fixture friendships and 50 fixture blocks to exercise representative social graphs without making fixture accounts login-capable.
+
+The 1,000-VU / 5-minute ramped staging feed test passed: 78,437 HTTP requests, 0% failures, 196,080 checks with 100% success, p95 1.29 seconds, p99 2.05 seconds, and max 3.86 seconds. API CPU peaked at 2.23 and 1.27 vCPU against 8-vCPU per-replica ceilings; API memory peaked at 289 and 286 MB. PostgreSQL peaked at 0.44 vCPU; Redis peaked at 0.01 vCPU. No resource saturation, connection exhaustion, or database/Redis errors were observed.
+
+Slow social-feed diagnostics showed most measured handler time in social-graph/Prisma round trips rather than raw PostgreSQL execution. Representative SQL plans were fast (sub-millisecond for the individual graph/count plans and approximately 2.24 ms for the inspected social-feed plan). The plan's join-filter behavior is retained as a future measurement candidate, not changed without more evidence.
+
+Conclusion: 22.2 is complete. No query/index, pool, Redis, replica, or Railway plan changes were warranted by the measured evidence. Preserve the fixture until the separate room-delivery tests are complete; remove it later only with the staging-only fixture cleanup command.
