@@ -21,10 +21,10 @@ Every result must include the exact script/commit, staging deployment SHA, fixtu
 
 | Workstream | Objective | Current status | Exit gate |
 |---|---|---|---|
-| 23.1 Generator qualification | Prove the load generator can deliver the workload and expose synchronized host/process telemetry | 25-VU local/GitHub, 100-VU, 250-VU, and 500-VU GitHub feed runs passed with substantial generator headroom. Sanitized 250- and 500-VU artifacts verified; staging credentials rotated and exposed artifact deleted. Provisionally qualified through 500 VUs for feed reads only. |
-| 23.2 Repeatable feed baseline | Establish a large-fixture staging baseline and progressive capacity curve | 250- and 500-VU large-fixture baselines passed. At 500 VUs: 204,137 requests, 178.72 req/s, p95 171.58ms, p99 257.79ms, zero HTTP failures, 510,330 checks passed. Runner had substantial headroom; reported Railway memory remained low, with API CPU mostly around 1.4 vCPU and PostgreSQL peak 0.4 vCPU. 1,000-VU profile added for next controlled run. | Run 500 VUs with synchronized generator/Railway metrics; review before 1,000 |
-| 23.3 High-load latency investigation | Explain any material latency rise or tail-latency regression using app timing, generator, ingress/network, DB/pool, and queue evidence | At 500 VUs, Express p95 increased to 112.21ms from 33.69ms at 250 VUs, while client-minus-app residual p95 decreased to 62.29ms from 88.26ms. The added latency is occurring more inside the Express lifecycle, but current timing does not isolate the handler/query/queue responsible. No clear saturation was reported. Historical 1,500-VU high-latency result remains unexplained. | Revisit only if a higher tier produces a measurable latency or saturation signal |
-| 23.4 Progressive HTTP capacity | Increase feed workload in controlled tiers | 250 and 500 VUs passed. Next: 1,000 VUs (12-minute ramp, 15-minute hold); inspect latency and per-replica resource headroom before any extended run. | Progress sequentially; then consider an extended 1,000-VU hold |
+| 23.1 Generator qualification | Prove the load generator can deliver the workload and expose synchronized host/process telemetry | 25-VU local/GitHub, 100-VU, 250-VU, 500-VU, and 1,000-VU GitHub feed runs completed with synchronized telemetry. The 1,000-VU runner sustained the full profile without host saturation; k6 CPU averaged 24.97% of one core and peaked at 81.99%, RSS peaked at 676.5 MB, and file descriptors reached 1,008. Provisionally qualified through 1,000 VUs for this feed scenario, pending confirmation of runner open-file limits before going higher. |
+| 23.2 Repeatable feed baseline | Establish a large-fixture staging baseline and progressive capacity curve | 250- and 500-VU large-fixture baselines passed. The 1,000-VU run completed 381,213 requests at 226.80 req/s with zero HTTP failures, 953,020 passing checks, and no interrupted iterations, but failed the p95 gate: 3,874ms against a 2,000ms limit (p99 4,110ms passed). The next action is diagnosis, not higher load. | Run 500 VUs with synchronized generator/Railway metrics; review before 1,000 |
+| 23.3 High-load latency investigation | Explain any material latency rise or tail-latency regression using app timing, generator, ingress/network, DB/pool, and queue evidence | The 1,000-VU run localizes the failure inside Express: application request p95 3,846ms, client-minus-app residual p95 32ms, HTTP waiting p95 3,873ms, response receiving p95 1.88ms. One-minute buckets show p95 rising from ~251ms at 546 VUs to ~518ms at 630, ~1,390ms at 713, ~1,770ms at 796, and ~2,853ms at 879; during the 1,000-VU hold it remains ~3,300–4,200ms. Operator-reported Railway peaks: API 449MB combined (individual peak readings 295/152MB) and 1.8 vCPU combined (individual peaks 0.96/0.95), PostgreSQL 144MB/0.5 vCPU, Redis 11MB/0.0 vCPU, Worker 72MB/0.0 vCPU. Generator host CPU averaged 6.47% and peaked 29.07%; available memory minimum 14.4GB; k6 CPU averaged 24.97% of one core and peaked 81.99%; RSS peaked 676.5MB; file descriptors peaked 1,008. This points to application-side queueing or time waiting for a downstream operation, but does not identify the exact handler, Prisma pool wait, query, or queue. The historic 1,500-VU result remains separately qualified. | Revisit only if a higher tier produces a measurable latency or saturation signal |
+| 23.4 Progressive HTTP capacity | Increase feed workload in controlled tiers | 250 and 500 VUs passed; 1,000 VUs failed the p95 threshold. Pause progression. Add a 750-VU diagnostic tier (10-minute ramp, 10-minute hold) and investigate the 1,000-VU run's existing feed diagnostics before rerunning 1,000 VUs. | Progress sequentially; then consider an extended 1,000-VU hold |
 | 23.5 Mixed workload and realtime | Combine feed, activity, authentication, chat, and Socket.IO connections/events | Not started | Report connected sockets separately from active senders and HTTP VUs; verify cross-replica delivery/reconnect behavior |
 | 23.6 Infrastructure scaling | Evaluate API replicas, PostgreSQL pooling/query behavior, Redis, Worker throughput, and cost | Not started | Scale only the measured bottleneck; retain before/after baselines and cost estimates |
 | 23.7 Failure and recovery | Test replica loss and controlled dependency interruptions under bounded load | Not started | Demonstrate recovery, reconnect behavior, error budgets, and no data corruption |
@@ -34,21 +34,24 @@ Every result must include the exact script/commit, staging deployment SHA, fixtu
 ## Current safeguards
 
 1. The staging load-test and JWT credentials exposed by the earlier 100-VU artifact were rotated; the exposed artifact was deleted.
-2. The workflow sanitizer is merged on `main`. The 500-VU artifact was inspected: `k6-summary.json` is valid JSON and contains no `setup_data`.
+2. The workflow sanitizer is merged on `main`. The 500- and 1,000-VU artifacts were inspected; their summaries are valid JSON and contain no `setup_data`.
 3. All Phase 23 load and failure testing remains staging-only.
 4. Preserve the Phase 22 synthetic fixture until all Phase 23 tests that depend on it are complete.
+5. Do not raise VUs above 1,000 or change pools, indexes, replicas, Redis, or Worker settings until the 1,000-VU application-side latency is diagnosed.
 
 ## Next execution sequence
 
-1. Run the manually dispatched 1,000-VU staging feed profile (12-minute ramp, 15-minute hold, 30-second ramp-down) using the existing 25-account pool.
-2. Capture synchronized Railway metrics for each API replica separately, PostgreSQL, Redis, and Worker. Record UTC start/end and any restarts.
-3. Review p50/p90/p95/p99, request rate, errors/checks, interrupted iterations, generator CPU/RSS/network/file descriptors, and app-duration trends before authorizing an extended 1,000-VU hold.
-4. If app-duration p95 rises materially above the 500-VU result or API/DB CPU becomes persistently high, pause progression and run a targeted diagnostic repeat with sampled feed diagnostics enabled on staging.
-5. Do not run mixed-workload or failure tests concurrently with the 1,000-VU baseline, and do not change replicas, pools, indexes, Redis, or Worker settings without evidence.
+1. Inspect Railway API logs for `feed_diagnostics` events during 2026-12-07 19:05:20–19:33:50 UTC. Sample both replicas and both feed types. Compare `socialGraphDurationMs`, `friendshipQueryDurationMs`, `blockQueryDurationMs`, `postFetchDurationMs`, `countAggregationDurationMs`, `likeCountQueryDurationMs`, `commentCountQueryDurationMs`, and `requestDurationMs`. These measurements include Prisma pool acquisition time; slow query execution versus pool wait still needs database-side correlation.
+2. Capture PostgreSQL active/idle sessions and wait events during a diagnostic run; take before/after `pg_stat_statements` snapshots so calls and execution time can be attributed to that run.
+3. If the original diagnostic logs are unavailable or too noisy, temporarily set staging API `FEED_DIAGNOSTICS_SLOW_MS=10000` and `FEED_DIAGNOSTICS_SAMPLE_EVERY=500`, redeploy staging, and run the new 750-VU diagnostic profile (10-minute ramp, 10-minute hold, 30-second ramp-down). This suppresses routine 250ms slow-event logging while sampling one feed response per 500 requests per process. Restore both variables to their prior/default state after the test.
+4. Confirm GitHub runner `ulimit -n` before testing above 1,000 VUs; the 1,000-VU process reached 1,008 open descriptors.
+5. Use the per-operation evidence to decide whether the bottleneck is Prisma pool wait, a particular query, CPU/event-loop work, or another Express middleware/queue. Make one narrowly scoped staging change only after the cause is supported.
+6. Re-run 1,000 VUs after the change. Do not progress to 1,250/1,500/2,000 until the 1,000-VU p95 gate passes and a repeat confirms it.
+7. Do not run mixed-workload or failure tests concurrently with feed diagnostics.
 
 ## Explicit limits of current evidence
 
-The 500-VU result is a feed-read workload using 25 shared staging accounts. It does not demonstrate 500 unique users, persistent connections, active senders, writes, mixed journeys, or production capacity. The prior Phase 22 results at 1,000/2,000 VUs remain historical observations with their original generator/fixture qualifications; they do not replace the forthcoming Phase 23 1,000-VU run. No available evidence proves 1M concurrent users.
+The 1,000-VU result is a feed-read workload using 25 shared staging accounts. It does not demonstrate 1,000 unique users, persistent connections, active senders, writes, mixed journeys, or production capacity. A VU test can complete with all HTTP requests and checks passing while still failing its latency SLO. The Phase 22 historical 1,000/2,000-VU results remain separate because their fixture, script, and generator conditions differ. No available evidence proves 1M concurrent users.
 
 
 ## 2026-12-07 — Phase 23.2 250-VU baseline
@@ -73,3 +76,44 @@ Operator-reported Railway peaks: API memory 254 MB combined (replica peaks 128/1
 Throughput increased about 1.89x from the 250-VU result while VUs doubled. Overall p95 rose from 118.99 to 171.58 ms. Express p95 rose from 33.69 to 112.21 ms, while the outside-Express residual fell from 88.26 to 62.29 ms. This warrants monitoring and possible route/query-level diagnostics at the next tier, but does not yet identify a bottleneck or justify scaling.
 
 **Decision:** 500-VU read-only feed baseline passed; generator qualification is provisionally extended through 500 VUs for this scenario. Next: manually run 1,000 VUs with a 12-minute ramp and 15-minute hold, then reassess before any longer hold or mixed workload.
+
+
+## 2026-12-07 — Phase 23.2 1,000-VU latency-gate failure
+
+**GitHub Actions run:** [47898237924](https://github.com/torohr99/ss_new/actions/runs/47898237924)  
+**Artifact:** `phase23-1-staging-1000vu-47898237924` (sanitized; summary JSON valid; no `setup_data`)  
+**Target:** staging API and frontend only  
+**Profile:** 1,000 VUs; 25 shared staging accounts; 12-minute ramp; 15-minute hold; 30-second ramp-down  
+**k6:** 2.2.0; `SportSmack/load-tests/api-feed-persistent-oss.js`
+
+| Metric | Result |
+|---|---:|
+| Requests | 381,213 |
+| Throughput | 226.80 req/s |
+| HTTP p50 / p90 / p95 / p99 | 196.43 / 3,699.92 / 3,874.22 / 4,110 ms |
+| Maximum HTTP duration | 5,142.90 ms |
+| HTTP failures | 0 / 381,213 |
+| Functional checks | 953,020 passed; 0 failed |
+| Interrupted iterations | 0 |
+| Express application p95 | 3,846.04 ms |
+| Client-minus-app residual p95 | 32.42 ms |
+| HTTP waiting p95 | 3,872.92 ms |
+| Response receiving p95 | 1.88 ms |
+
+Only `http_req_duration p(95)<2000` failed. The p99 threshold `p(99)<5000` passed at 4.11s, and the HTTP failure threshold passed at 0.00%. k6 exited 99 because of the p95 threshold. All feed requests returned HTTP 200 and every functional check passed.
+
+### Latency progression during ramp
+
+One-minute buckets from the raw k6 metric stream show p95 increasing with active VUs: about 251ms at 546 VUs, 518ms at 630, 1,390ms at 713, 1,770ms at 796, and 2,853ms at 879. At 1,000 VUs during the hold, p95 remained approximately 3,300–4,200ms. The application-duration p95 closely tracks HTTP p95; the client-minus-app residual remains about 31–34ms in the 1,000-VU hold. The bottleneck is therefore within the measured Express request lifecycle, not primarily the generator-to-service network or response download.
+
+### Generator and Railway observations
+
+Generator telemetry: 1,680 samples; host CPU average 6.47%, maximum 29.07%; available memory minimum 14,435MB; k6 process CPU average 24.97% of one core, maximum 81.99%; k6 RSS maximum 676.5MB; open file descriptors maximum 1,008. Network deltas: approximately 3.88GB received and 290MB sent. The generator did not show host CPU or memory saturation, but the open-file limit must be checked before going above 1,000 VUs.
+
+Operator-reported Railway observations: API memory 449MB combined (individual peak readings 295MB and 152MB); API CPU 1.8 vCPU combined peak (individual peak readings 0.96 and 0.95 vCPU); PostgreSQL 144MB/0.5 vCPU; Redis 11MB/0.0 vCPU; Worker 72MB/0.0 vCPU. Peak timestamps were not provided, so individual maxima should not be assumed simultaneous. These observations do not show obvious CPU or memory exhaustion, but do not rule out internal queueing or connection-pool waits.
+
+### Diagnosis status and decision
+
+**The 1,000-VU feed baseline failed its p95 latency gate.** Do not certify 1,000 VUs and do not increase load yet. The measured latency is inside the Express lifecycle. Candidate causes include Prisma pool acquisition/waiting, slow query execution under concurrency, and application-side/event-loop queueing. The existing feed diagnostics record per-stage elapsed times, including Prisma operation wall time, but the corresponding Railway log records have not yet been correlated with the test. No pool, query, index, replica, Redis, Worker, or Railway plan change is justified yet.
+
+Next: inspect the existing `feed_diagnostics` records for the test window. If those records cannot be used, use a bounded sampled diagnostic run at 750 VUs, with temporary staging-only diagnostic settings and before/after PostgreSQL snapshots. Fix only a measured bottleneck, then repeat 1,000 VUs before moving higher.
