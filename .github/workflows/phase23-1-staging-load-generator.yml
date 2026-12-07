@@ -205,16 +205,22 @@ jobs:
 
           path = Path("artifacts/k6-summary.json")
           if path.exists():
-              with path.open(encoding="utf-8") as f:
-                  summary = json.load(f)
-              # k6 exports setup() return data, which contains the load-test
-              # secret and authenticated session cookies for this workload.
-              # Never retain that material in downloadable workflow artifacts.
-              removed = summary.pop("setup_data", None) is not None
-              with path.open("w", encoding="utf-8") as f:
-                  json.dump(summary, f, indent=2)
-                  f.write("\\n")
-              print("Sanitized k6 summary; setup_data removed:", removed)
+              try:
+                  with path.open(encoding="utf-8") as f:
+                      summary = json.load(f)
+              except (json.JSONDecodeError, UnicodeDecodeError):
+                  # Fail closed: never upload a partial/unparseable summary.
+                  path.unlink(missing_ok=True)
+                  print("Removed unreadable k6 summary before artifact upload.")
+              else:
+                  # k6 exports setup() return data, which contains the load-test
+                  # secret and authenticated session cookies for this workload.
+                  # Never retain that material in downloadable workflow artifacts.
+                  removed = summary.pop("setup_data", None) is not None
+                  with path.open("w", encoding="utf-8") as f:
+                      json.dump(summary, f, indent=2)
+                      f.write("\\n")
+                  print("Sanitized k6 summary; setup_data removed:", removed)
           else:
               print("No k6 summary was produced; nothing to sanitize.")
           PY
