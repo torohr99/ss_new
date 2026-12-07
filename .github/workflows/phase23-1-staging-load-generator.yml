@@ -2,6 +2,16 @@ name: Phase 23.1 staging load-generator qualification
 
 on:
   workflow_dispatch:
+    inputs:
+      vus:
+        description: "Staging qualification tier (run tiers sequentially)"
+        required: true
+        type: choice
+        default: "25"
+        options:
+          - "25"
+          - "50"
+          - "100"
 
 permissions:
   contents: read
@@ -11,8 +21,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  staging-feed-25-vu:
-    name: Staging feed smoke test (25 VUs)
+  staging-feed-qualification:
+    name: Staging feed qualification (${{ inputs.vus }} VUs)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -20,11 +30,11 @@ jobs:
     env:
       BASE_URL: https://sportsmack-api-staging-production.up.railway.app
       FRONTEND_URL: https://ss-new-backendfromr-git-staging-sport-smack.vercel.app
-      VUS: "25"
-      USER_COUNT: "25"
+      VUS: ${{ inputs.vus }}
+      USER_COUNT: ${{ inputs.vus }}
       RAMP: "true"
-      RAMP_DURATION: 1m
-      HOLD_DURATION: 2m
+      RAMP_DURATION: ${{ inputs.vus == '25' && '1m' || inputs.vus == '50' && '2m' || '3m' }}
+      HOLD_DURATION: ${{ inputs.vus == '25' && '2m' || '5m' }}
       TEST_EMAIL_PREFIX: loadtest
 
     steps:
@@ -55,6 +65,7 @@ jobs:
           echo "Exact staging target verified."
 
       - name: Run k6 with synchronized runner telemetry
+        id: loadtest
         shell: bash
         env:
           TEST_PASSWORD: ${{ secrets.SPORTSMACK_TEST_PASSWORD }}
@@ -172,6 +183,9 @@ jobs:
 
                   exit_code = process.wait()
 
+          with open("artifacts/k6-exit-code.txt", "w", encoding="utf-8") as f:
+              f.write(str(exit_code))
+
           with open("artifacts/k6.log", "r", encoding="utf-8") as log:
               print(log.read())
 
@@ -180,11 +194,158 @@ jobs:
               sys.exit(exit_code)
           PY
 
+      - name: Build machine-readable run assessment
+        if: always()
+        shell: bash
+        env:
+          K6_STEP_OUTCOME: \${{ steps.loadtest.outcome }}
+        run: |
+          python3 - <<'PY'
+          import csv
+          import json
+          import os
+          import re
+          import statistics
+
+          root = "artifacts"
+          def read_json(path):
+              try:
+                  with open(path, encoding="utf-8") as f:
+                      return json.load(f)
+              except (FileNotFoundError, json.JSONDecodeError):
+                  return {}
+
+          summary = read_json(f"{root}/k6-summary.json")
+          log = ""
+          try:
+              with open(f"{root}/k6.log", encoding="utf-8") as f:
+                  log = f.read()
+          except FileNotFoundError:
+              pass
+
+          def match(pattern):
+              found = re.search(pattern, log)
+              return found.group(1) if found else None
+
+          def duration_ms(pattern):
+              found = re.search(pattern, log)
+              if not found:
+                  return None
+              value = float(found.group(1))
+              return value * (1000 if found.group(2) == "s" else 1)
+
+          p95 = duration_ms(r"✓\s+'p\(95\)<2000'\s+p\(95\)=([0-9.]+)(ms|s)")
+          p99 = duration_ms(r"✓\s+'p\(99\)<5000'\s+p\(99\)=([0-9.]+)(ms|s)")
+          failed_rate = match(r"✓\s+'rate<0\.01'\s+rate=([0-9.]+)%")
+          checks_total = match(r"checks_total\.+:\s+([0-9,]+)")
+          checks_failed = match(r"checks_failed\.+:\s+[0-9.]+%\s+([0-9,]+)\s+out of")
+
+          exit_code = None
+          try:
+              with open(f"{root}/k6-exit-code.txt", encoding="utf-8") as f:
+                  exit_code = int(f.read().strip())
+          except (FileNotFoundError, ValueError):
+              pass
+
+          telemetry = []
+          try:
+              with open(f"{root}/runner-host-metrics.csv", newline="", encoding="utf-8") as f:
+                  telemetry = list(csv.DictReader(f))
+          except FileNotFoundError:
+              pass
+
+          def numeric(column):
+              values = []
+              for row in telemetry:
+                  try:
+                      value = row.get(column, "")
+                      if value not in ("", None):
+                          values.append(float(value))
+                  except (TypeError, ValueError):
+                      pass
+              return values
+
+          def stats(column):
+              values = numeric(column)
+              if not values:
+                  return {"samples": 0}
+              return {
+                  "samples": len(values),
+                  "average": round(statistics.mean(values), 2),
+                  "maximum": round(max(values), 2),
+                  "minimum": round(min(values), 2)
+              }
+
+          def delta(column):
+              values = numeric(column)
+              return int(values[-1] - values[0]) if len(values) >= 2 else None
+
+          raw_thresholds = summary.get("metrics", {}).get("http_req_duration", {}).get("thresholds", {})
+          raw_failure_thresholds = summary.get("metrics", {}).get("http_req_failed", {}).get("thresholds", {})
+
+          checks_passed = (
+              checks_total is not None and checks_failed is not None
+              and int(checks_failed.replace(",", "")) == 0
+          )
+          threshold_log_passed = p95 is not None and p99 is not None and failed_rate is not None
+          threshold_values_passed = (
+              threshold_log_passed and p95 < 2000 and p99 < 5000 and float(failed_rate) < 1.0
+          )
+          complete = bool(summary and telemetry and exit_code is not None)
+          passed = complete and exit_code == 0 and checks_passed and threshold_values_passed
+
+          assessment = {
+              "status": "passed" if passed else ("failed" if exit_code not in (None, 0) else "incomplete_or_threshold_failure"),
+              "workflow_inputs": {
+                  "vus": int(os.environ.get("VUS", "0")),
+                  "user_count": int(os.environ.get("USER_COUNT", "0")),
+                  "ramp_duration": os.environ.get("RAMP_DURATION"),
+                  "hold_duration": os.environ.get("HOLD_DURATION"),
+                  "staging_api": os.environ.get("BASE_URL"),
+                  "staging_frontend": os.environ.get("FRONTEND_URL")
+              },
+              "k6": {
+                  "step_outcome": os.environ.get("K6_STEP_OUTCOME"),
+                  "exit_code": exit_code,
+                  "http_p95_ms_from_log": p95,
+                  "http_p99_ms_from_log": p99,
+                  "http_failure_rate_percent_from_log": float(failed_rate) if failed_rate is not None else None,
+                  "checks_total_from_log": int(checks_total.replace(",", "")) if checks_total else None,
+                  "checks_failed_from_log": int(checks_failed.replace(",", "")) if checks_failed else None,
+                  "thresholds_passed_from_log": threshold_values_passed,
+                  "http_requests": summary.get("metrics", {}).get("http_reqs", {}).get("count"),
+                  "iterations": summary.get("metrics", {}).get("iterations", {}).get("count"),
+                  "summary_export_threshold_flags": {
+                      "http_req_duration": raw_thresholds,
+                      "http_req_failed": raw_failure_thresholds
+                  }
+              },
+              "runner": {
+                  "telemetry_samples": len(telemetry),
+                  "host_cpu_percent": stats("host_cpu_percent"),
+                  "available_memory_mb": stats("available_memory_mb"),
+                  "k6_cpu_percent_one_core": stats("k6_cpu_percent_one_core"),
+                  "k6_rss_mb": stats("k6_rss_mb"),
+                  "k6_open_fds": stats("k6_open_fds"),
+                  "network_rx_bytes_delta": delta("network_rx_bytes_total"),
+                  "network_tx_bytes_delta": delta("network_tx_bytes_total")
+              },
+              "notes": [
+                  "Threshold results are parsed from the human-readable k6 log because the observed k6 summary export reported false threshold flags despite successful k6 exit and passing log output.",
+                  "Raw k6 summary, raw k6 metrics, k6 log, and runner CSV remain unmodified."
+              ]
+          }
+          with open(f"{root}/run-assessment.json", "w", encoding="utf-8") as f:
+              json.dump(assessment, f, indent=2)
+              f.write("\\n")
+          print(json.dumps(assessment, indent=2))
+          PY
+
       - name: Upload k6 and runner evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase23-1-staging-25vu-${{ github.run_id }}
+          name: phase23-1-staging-\${{ inputs.vus }}vu-\${{ github.run_id }}
           path: artifacts/
           if-no-files-found: warn
           retention-days: 30
