@@ -1,6 +1,6 @@
 # Phase 23.1 — load-generator validation
 
-Status: planned / operator validation required  
+Status: local 25-VU validation passed; GitHub-hosted 25-VU runner passed; 50/100-VU runner qualification pending  
 Environment: staging only  
 Production load tests: prohibited
 
@@ -189,3 +189,51 @@ The measurements do, however, show that this 4 GB development PC has limited mem
 - Phase 23.2 high-load baseline: **blocked** until the generator qualification gate is met.
 
 No application or infrastructure changes are justified by this low-load run or by the unaligned host sampler data.
+
+
+## Stage D — GitHub-hosted runner qualification evidence (2026-12-07)
+
+A manually dispatched GitHub Actions run on `ubuntu-latest` completed the staging-only 25-VU profile successfully. The run used the `staging-load-test` GitHub environment and its protected secrets; no credentials were included in the artifact.
+
+- Workflow run ID: `47864872980`
+- k6 version: `2.2.0`
+- Profile: 25 VUs, 25 existing staging test accounts, 1-minute ramp, 2-minute hold, 30-second ramp-down.
+- Runtime: approximately 4m02s including setup; 25 VUs achieved; 997 iterations; zero interrupted iterations.
+- Requests: 2,019; 8.33 requests/second; 0% HTTP failures.
+- Checks: 5,035/5,035 passed.
+- HTTP duration: average 101.77ms, median 99.24ms, p90 108.15ms, p95 112.91ms, p99 181.42ms, max 806.67ms.
+- Express application request duration: p95 22.57ms.
+- Client-minus-app residual: p95 92.14ms.
+- Data received: approximately 9.5 MB; sent: 234 kB.
+
+Synchronized runner telemetry (243 one-second samples, 16:19:01Z–16:23:03Z):
+
+| Metric | Average | Maximum / minimum |
+|---|---:|---:|
+| Whole-runner CPU | 0.67% | max 7.00% |
+| Available memory | 15,121 MB | min 15,063 MB |
+| k6 process CPU (one-core normalized) | 1.52% | max 5.00% |
+| k6 process RSS | 65.64 MB | max 68.80 MB |
+| k6 open file descriptors | 26.93 | max 33 |
+
+Network RX/TX counters are whole-runner interface counters, not process-attributed throughput. Their deltas are retained in the original CSV. No generator restart or dropped iteration was reported.
+
+### Interpretation and qualification decision
+
+The GitHub-hosted runner has substantial headroom at 25 VUs and is suitable to proceed to a controlled 50-VU qualification run. This does **not** qualify it for 100 VUs or higher. The next tier must be run separately and reviewed before proceeding.
+
+The existing staging pool contains 25 provisioned load-test accounts. The updated workflow deliberately reuses those 25 accounts at 50 and 100 VUs; VUs are not unique accounts or unique people. Do not increase the account count unless additional staging test accounts are actually provisioned and verified.
+
+The raw `k6-summary.json` records threshold flags as false even though `k6.log` reports the p95, p99, and failure-rate thresholds as passing and the k6 process exited successfully. The human-readable k6 output and raw measurements are internally consistent. This artifact discrepancy is being addressed by a separate machine-readable assessment in the updated workflow; raw artifacts remain unmodified.
+
+### Updated status
+
+- Local 25-VU validation: **passed**.
+- GitHub-hosted runner 25-VU validation: **passed**.
+- GitHub-hosted runner 50-VU validation: **pending**.
+- GitHub-hosted runner 100-VU validation: **pending**.
+- Generator qualification above 100 VUs: **not established**.
+- Grafana Cloud authenticated execution: **still blocked** by the selected project's lack of secure secret injection.
+- Phase 23.2 large-fixture capacity runs: **not started**; wait for 50/100-VU qualification and synchronized Railway evidence.
+
+This run does not justify application or infrastructure changes.
