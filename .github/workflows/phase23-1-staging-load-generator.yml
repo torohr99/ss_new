@@ -194,6 +194,30 @@ jobs:
               sys.exit(exit_code)
           PY
 
+      - name: Remove credentials and sessions from k6 summary
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("artifacts/k6-summary.json")
+          if path.exists():
+              with path.open(encoding="utf-8") as f:
+                  summary = json.load(f)
+              # k6 exports setup() return data, which contains the load-test
+              # secret and authenticated session cookies for this workload.
+              # Never retain that material in downloadable workflow artifacts.
+              removed = summary.pop("setup_data", None) is not None
+              with path.open("w", encoding="utf-8") as f:
+                  json.dump(summary, f, indent=2)
+                  f.write("\\n")
+              print("Sanitized k6 summary; setup_data removed:", removed)
+          else:
+              print("No k6 summary was produced; nothing to sanitize.")
+          PY
+
       - name: Build machine-readable run assessment
         if: always()
         shell: bash
@@ -332,7 +356,7 @@ jobs:
               },
               "notes": [
                   "Threshold results are parsed from the human-readable k6 log because the observed k6 summary export reported false threshold flags despite successful k6 exit and passing log output.",
-                  "Raw k6 summary, raw k6 metrics, k6 log, and runner CSV remain unmodified."
+                  "The downloadable k6 summary is sanitized: setup_data is removed because it contains credentials and session cookies. k6 metrics, k6 log, and runner CSV are retained without modification."
               ]
           }
           with open(f"{root}/run-assessment.json", "w", encoding="utf-8") as f:
