@@ -283,7 +283,7 @@ These service peaks show no apparent CPU or memory saturation at this workload. 
 
 - The human-readable k6 log reports p95, p99, and failure-rate thresholds passing, and the process exited with code 0.
 - The exported `k6-summary.json` again contains internally inconsistent threshold flags and an inconsistent `http_req_failed` pass/fail counter despite the zero failure rate and successful k6 log. Use the k6 log plus raw metric stream for the pass decision; retain this discrepancy as a tooling/export issue.
-- The uploaded summary's `setup_data` also contained the load-test secret and authenticated session cookies for the 25 test accounts. Treat those values as exposed. Rotate the staging load-test secret and staging JWT signing secret, invalidate existing staging sessions, and delete the affected GitHub Actions artifact. A workflow fix is being prepared to remove `setup_data` before future artifact uploads. Do not reuse the exposed credentials or cookies.
+- The uploaded summary's `setup_data` also contained the load-test secret and authenticated session cookies for the 25 test accounts. Treat those values as exposed. Rotate the staging load-test secret and staging JWT signing secret, invalidate existing staging sessions, and delete the affected GitHub Actions artifact. The artifact-sanitization fix has been merged to `main` in PR #51; future workflow artifacts remove `setup_data` before upload. Do not reuse the exposed credentials or cookies.
 
 ### Qualification decision
 
