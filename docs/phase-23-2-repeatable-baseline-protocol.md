@@ -1,6 +1,6 @@
 # Phase 23.2 — repeatable large-fixture capacity baseline
 
-**Status:** protocol prepared; GitHub-hosted feed generator provisionally qualified through 100 VUs; 250-VU baseline awaits a sanitized workflow, credential rotation, and an explicit tier run  
+**Status:** 250-VU large-fixture baseline passed on the GitHub-hosted runner; progression to 500 VUs is authorized after the updated workflow merges  
 **Environment:** staging only  
 **Production load tests:** prohibited  
 **Prerequisite:** a generator independently qualified for the selected VU tier, with synchronized host/process telemetry and approved secure secret injection.
@@ -43,16 +43,16 @@ For every run, record:
 
 ## Progressive execution — no skipped tiers
 
-After the 25-VU GitHub-hosted runner smoke test passes, qualify higher tiers on that same runner only through separate, manually initiated runs. A successful 100-VU run has now demonstrated runner headroom through 100 VUs for the feed-only workload, but does not qualify 250 VUs or a mixed workload. The 100-VU artifact exposed credentials in k6 setup data; rotate the affected staging credentials and require the sanitized artifact workflow before another run.
+After the 25-VU GitHub-hosted runner smoke test, higher tiers are qualified through separate, manually initiated runs with synchronized telemetry. The 100-VU and 250-VU runs demonstrate substantial runner headroom for this feed-only workload. They do not qualify mixed workloads or higher VU tiers. The 100-VU artifact exposed credentials in k6 setup data; the affected staging credentials were rotated, the artifact was deleted, and the sanitizer is now in place. The 250-VU sanitized artifact was inspected and contains no `setup_data`.
 
 | Tier | VUs | Accounts | Ramp | Hold | Decision |
 |---|---:|---:|---:|---:|---|
 | Generator smoke | 25 | 25 | 1 min | 2 min | Establish runner and artifact integrity |
 | Qualification 2 | 50 | 25 | 2 min | 5 min | Proceed only if 25-VU host metrics have headroom |
 | Qualification 3 | 100 | 25 | 3 min | 5 min | Proceed only if 50-VU run has headroom |
-| Baseline A | 250 | 25 initially | 3 min | 5 min | Requires separately qualified generator |
-| Baseline B | 500 | 25 initially | 5 min | 10 min | Requires Baseline A pass |
-| Baseline C | 1,000 | 25 initially | 5 min | 10 min | Requires Baseline B pass |
+| Baseline A | 250 | 25 | 5 min | 10 min | **Passed 2026-12-07; proceed to 500 after workflow update merges** |
+| Baseline B | 500 | 25 | 8 min | 10 min | Requires Baseline A pass and runner headroom review |
+| Baseline C | 1,000 | 25 initially | 10 min | 10 min | Requires Baseline B pass and renewed generator review |
 | Extended baseline | 1,000 | 25 initially | 5 min | 30 min | Requires short 1,000-VU pass |
 
 The table is a proposed progression, not permission to run every tier. Each tier must be reviewed against the previous tier's generator and service telemetry. The current staging workflow has 25 provisioned load-test accounts, and the 25/50/100-VU qualification tiers reuse that pool. At higher tiers, retain the 25-account pool unless a separately reviewed staging fixture change provisions more accounts; record the actual pool size. Multiple VUs may share an account, so this synthetic read-only feed workload does not represent unique users.
@@ -104,3 +104,59 @@ The GitHub-hosted runner completed a 100-VU staging feed run with 19,445 HTTP re
 This supports a provisional generator qualification through 100 VUs for this read-only feed scenario. It does not establish generator capacity at 250 VUs. The first Phase 23.2 run should therefore be a separately reviewed 250-VU qualification/baseline, not an extrapolation. The workflow sanitizer has been merged to `main` (PR #51) and removes k6 summary setup data before upload. The exposed staging load-test/JWT secrets must still be rotated before the next run. The current 100-VU run used 25 shared test accounts, not 100 unique users.
 
 The uploaded k6 summary export reported false threshold flags and inconsistent failure counters despite the successful k6 log and zero observed HTTP failures. The run assessment must use the human-readable threshold output and raw metrics, and preserve the export inconsistency as a known tooling issue. Do not use the unsanitized artifact as a shareable evidence package.
+
+
+## Phase 23.2 — 250-VU baseline result (2026-12-07)
+
+**GitHub Actions run:** [47878651794](https://github.com/torohr99/ss_new/actions/runs/47878651794)  
+**Artifact:** `phase23-1-staging-250vu-47878651794` (sanitized; no `setup_data`)  
+**Target:** staging API and frontend only  
+**Profile:** 250 VUs; 25 shared test accounts; 5-minute ramp; 10-minute hold; 30-second ramp-down  
+**k6:** 2.2.0; workload script `SportSmack/load-tests/api-feed-persistent-oss.js`
+
+### Results
+
+| Metric | Result |
+|---|---:|
+| Peak VUs | 250 |
+| HTTP requests | 91,207 |
+| Throughput | 94.68 requests/sec |
+| HTTP failures | 0 / 91,207 |
+| Checks | 228,005 passed; 0 failed |
+| Completed iterations | 45,591 |
+| Interrupted iterations | 0 |
+| HTTP p50 / p90 / p95 / p99 | 98.24 / 111.14 / 118.99 / 178.42 ms |
+| HTTP maximum | 1,378.70 ms |
+| Express application p95 | 33.69 ms |
+| Client-minus-app residual p95 | 88.26 ms |
+| Feed waiting p95 | 116.80 ms |
+| Response receiving p95 | 1.51 ms |
+
+All HTTP responses were status 200. The k6 log reports p95, p99, and failure-rate thresholds passing. The k6 process exited 0 and all checks passed.
+
+### Generator telemetry
+
+963 synchronized samples covered the complete run. Whole-runner CPU averaged 3.31% and peaked at 21.85%; available memory averaged 15,004.86 MB and never fell below 14,943.6 MB. k6 process CPU averaged 11.56% of one core and peaked at 24.98%; process RSS averaged 179.37 MB and peaked at 217.5 MB. Open file descriptors peaked at 258. These measurements show substantial generator headroom at 250 VUs for this scenario.
+
+### Railway observations supplied by operator
+
+| Service | Peak memory | Peak CPU |
+|---|---:|---:|
+| API replicas combined | 237 MB | 0.8 vCPU |
+| PostgreSQL | 144 MB | 0.2 vCPU |
+| Redis | 11 MB | 0.0 vCPU |
+| Worker | 71 MB | 0.0 vCPU |
+
+These are combined API replica observations, not per-replica measurements. Individual replica utilization and restarts remain a gap for future runs.
+
+### Comparison with 100 VUs
+
+The 100-VU run recorded 19,445 requests at 35.86 requests/sec, p95 105.99 ms, p99 159.76 ms, zero HTTP failures, and 48,600 passing checks. The 250-VU run increased throughput to 94.68 requests/sec (about 2.64x) while p95 increased only about 13 ms and p99 about 19 ms. The workload profile durations differ, so compare request rates and latency distributions rather than total request counts.
+
+### Reporting caveat
+
+The k6 human-readable log and raw metric stream agree on zero HTTP failures and passing thresholds. The summary export reports false threshold flags and inverted-looking `http_req_failed` pass/fail counters despite `value: 0`; the assessment status was also incorrectly marked incomplete because the sanitizer wrote a literal backslash-n suffix, making the sanitized JSON invalid. The artifact's setup data was removed successfully. The workflow patch corrects the newline serialization so the sanitized summary remains valid JSON. Continue to treat the k6 log and raw metric stream as authoritative until the corrected workflow is verified.
+
+### Decision
+
+**Pass for the 250-VU read-only feed workload on the GitHub-hosted runner.** This establishes a measured 250-VU staging result, not 250 unique users, not persistent Socket.IO capacity, and not production capacity. The next controlled tier is 500 VUs. No application or infrastructure optimization is justified by these results.
