@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       vus:
-        description: "Staging feed tier (run tiers sequentially; 250 VUs starts Phase 23.2)"
+        description: "Staging feed tier; dispatch each next tier only after reviewing the previous run"
         required: true
         type: choice
         default: "25"
@@ -14,6 +14,7 @@ on:
           - "100"
           - "250"
           - "500"
+          - "750"
           - "1000"
 
 permissions:
@@ -36,8 +37,8 @@ jobs:
       VUS: ${{ inputs.vus }}
       USER_COUNT: "25"
       RAMP: "true"
-      RAMP_DURATION: ${{ inputs.vus == '25' && '1m' || inputs.vus == '50' && '2m' || inputs.vus == '100' && '3m' || inputs.vus == '250' && '5m' || inputs.vus == '500' && '8m' || '12m' }}
-      HOLD_DURATION: ${{ inputs.vus == '25' && '2m' || inputs.vus == '250' && '10m' || inputs.vus == '500' && '10m' || inputs.vus == '1000' && '15m' || '5m' }}
+      RAMP_DURATION: ${{ inputs.vus == '25' && '1m' || inputs.vus == '50' && '2m' || inputs.vus == '100' && '3m' || inputs.vus == '250' && '5m' || inputs.vus == '500' && '8m' || inputs.vus == '750' && '10m' || '12m' }}
+      HOLD_DURATION: ${{ inputs.vus == '25' && '2m' || inputs.vus == '250' && '10m' || inputs.vus == '500' && '10m' || inputs.vus == '750' && '10m' || inputs.vus == '1000' && '15m' || '5m' }}
       TEST_EMAIL_PREFIX: loadtest
 
     steps:
@@ -76,6 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts
+          { echo "ulimit_n=$(ulimit -n)"; echo "open_max=$(getconf OPEN_MAX || true)"; echo "nproc=$(nproc)"; } > artifacts/runner-limits.txt
           python3 - <<'PY'
           import csv
           import datetime
@@ -266,16 +268,19 @@ jobs:
               found = re.search(pattern, log)
               return found.group(1) if found else None
 
-          def duration_ms(pattern):
+          def duration_result(pattern):
               found = re.search(pattern, log)
               if not found:
                   return None
-              value = float(found.group(1))
-              return value * (1000 if found.group(2) == "s" else 1)
+              value = float(found.group(2))
+              return {"mark": found.group(1), "value_ms": value * (1000 if found.group(3) == "s" else 1)}
 
-          p95 = duration_ms(r"✓\s+'p\(95\)<2000'\s+p\(95\)=([0-9.]+)(ms|s)")
-          p99 = duration_ms(r"✓\s+'p\(99\)<5000'\s+p\(99\)=([0-9.]+)(ms|s)")
-          failed_rate = match(r"✓\s+'rate<0\.01'\s+rate=([0-9.]+)%")
+          p95_result = duration_result(r"([✓✗])\s+'p\(95\)<2000'\s+p\(95\)=([0-9.]+)(ms|s)")
+          p99_result = duration_result(r"([✓✗])\s+'p\(99\)<5000'\s+p\(99\)=([0-9.]+)(ms|s)")
+          failed_result = re.search(r"([✓✗])\s+'rate<0\.01'\s+rate=([0-9.]+)%", log)
+          p95 = p95_result["value_ms"] if p95_result else None
+          p99 = p99_result["value_ms"] if p99_result else None
+          failed_rate = failed_result.group(2) if failed_result else None
           checks_total = match(r"checks_total\.+:\s+([0-9,]+)")
           checks_failed = match(r"checks_failed\.+:\s+[0-9.]+%\s+([0-9,]+)\s+out of")
 
@@ -326,12 +331,19 @@ jobs:
               checks_total is not None and checks_failed is not None
               and int(checks_failed.replace(",", "")) == 0
           )
-          threshold_log_passed = p95 is not None and p99 is not None and failed_rate is not None
+          threshold_log_passed = p95_result is not None and p99_result is not None and failed_result is not None
           threshold_values_passed = (
-              threshold_log_passed and p95 < 2000 and p99 < 5000 and float(failed_rate) < 1.0
+              threshold_log_passed and p95_result["mark"] == "✓" and p99_result["mark"] == "✓" and failed_result.group(1) == "✓" and p95 < 2000 and p99 < 5000 and float(failed_rate) < 1.0
           )
           complete = bool(summary and telemetry and exit_code is not None)
           passed = complete and exit_code == 0 and checks_passed and threshold_values_passed
+
+          runner_limits = {}
+          try:
+              with open(f"{root}/runner-limits.txt", encoding="utf-8") as f:
+                  runner_limits = dict(line.strip().split("=", 1) for line in f if "=" in line)
+          except FileNotFoundError:
+              pass
 
           assessment = {
               "status": "passed" if passed else ("failed" if exit_code not in (None, 0) else "incomplete_or_threshold_failure"),
@@ -347,19 +359,26 @@ jobs:
                   "step_outcome": os.environ.get("K6_STEP_OUTCOME"),
                   "exit_code": exit_code,
                   "http_p95_ms_from_log": p95,
+                  "http_p95_threshold_mark": p95_result["mark"] if p95_result else None,
                   "http_p99_ms_from_log": p99,
+                  "http_p99_threshold_mark": p99_result["mark"] if p99_result else None,
                   "http_failure_rate_percent_from_log": float(failed_rate) if failed_rate is not None else None,
+                  "http_failure_threshold_mark": failed_result.group(1) if failed_result else None,
                   "checks_total_from_log": int(checks_total.replace(",", "")) if checks_total else None,
                   "checks_failed_from_log": int(checks_failed.replace(",", "")) if checks_failed else None,
                   "thresholds_passed_from_log": threshold_values_passed,
                   "http_requests": summary.get("metrics", {}).get("http_reqs", {}).get("count"),
                   "iterations": summary.get("metrics", {}).get("iterations", {}).get("count"),
+                  "app_request_duration_p95_ms": summary.get("metrics", {}).get("app_request_duration", {}).get("p(95)"),
+                  "client_minus_app_duration_p95_ms": summary.get("metrics", {}).get("client_minus_app_duration", {}).get("p(95)"),
+                  "feed_waiting_time_p95_ms": summary.get("metrics", {}).get("feed_waiting_time", {}).get("p(95)"),
                   "summary_export_threshold_flags": {
                       "http_req_duration": raw_thresholds,
                       "http_req_failed": raw_failure_thresholds
                   }
               },
               "runner": {
+                  "limits": runner_limits,
                   "telemetry_samples": len(telemetry),
                   "host_cpu_percent": stats("host_cpu_percent"),
                   "available_memory_mb": stats("available_memory_mb"),
