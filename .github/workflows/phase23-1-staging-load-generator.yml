@@ -221,7 +221,13 @@ jobs:
                   with path.open("w", encoding="utf-8") as f:
                       json.dump(summary, f, indent=2)
                       f.write("\n")
-                  print("Sanitized k6 summary; setup_data removed:", removed)
+                  # Re-open the artifact to verify valid JSON and confirm no
+                  # credential-bearing setup payload survived sanitization.
+                  with path.open(encoding="utf-8") as f:
+                      verified = json.load(f)
+                  if "setup_data" in verified:
+                      raise RuntimeError("Sanitized k6 summary still contains setup_data.")
+                  print("Sanitized and verified k6 summary; setup_data removed:", removed)
           else:
               print("No k6 summary was produced; nothing to sanitize.")
           PY
