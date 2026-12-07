@@ -26,8 +26,6 @@ jobs:
       RAMP_DURATION: 1m
       HOLD_DURATION: 2m
       TEST_EMAIL_PREFIX: loadtest
-      TEST_PASSWORD: ${{ secrets.SPORTSMACK_TEST_PASSWORD }}
-      LOAD_TEST_SECRET: ${{ secrets.SPORTSMACK_LOAD_TEST_SECRET }}
 
     steps:
       - name: Check out repository
@@ -48,18 +46,19 @@ jobs:
           sudo install "$K6_BINARY" /usr/local/bin/k6
           k6 version
 
-      - name: Verify staging-only target and required secrets
+      - name: Verify staging-only target
         shell: bash
         run: |
           set -euo pipefail
           test "$BASE_URL" = "https://sportsmack-api-staging-production.up.railway.app"
           test "$FRONTEND_URL" = "https://ss-new-backendfromr-git-staging-sport-smack.vercel.app"
-          test -n "$TEST_PASSWORD"
-          test -n "$LOAD_TEST_SECRET"
-          echo "Staging target and required secret presence verified; values are not displayed."
+          echo "Exact staging target verified."
 
       - name: Run k6 with synchronized runner telemetry
         shell: bash
+        env:
+          TEST_PASSWORD: ${{ secrets.SPORTSMACK_TEST_PASSWORD }}
+          LOAD_TEST_SECRET: ${{ secrets.SPORTSMACK_LOAD_TEST_SECRET }}
         run: |
           set -euo pipefail
           mkdir -p artifacts
