@@ -53,7 +53,8 @@ After the 25-VU GitHub-hosted runner smoke test, higher tiers are qualified thro
 | Baseline A | 250 | 25 | 5 min | 10 min | **Passed 2026-12-07** |
 | Baseline B | 500 | 25 | 8 min | 10 min | **Passed 2026-12-07; see results below** |
 | Baseline C | 1,000 | 25 | 12 min | 15 min | **Run 2026-12-07; failed p95 threshold. Do not certify; diagnose before rerun** |
-| Diagnostic tier | 750 | 25 | 10 min | 10 min | Added to locate the concurrency knee and collect bounded per-operation timings |\n| Extended baseline | 1,000 | 25 | 5 min | 30 min | Requires a passing short 1,000-VU run and repeatability evidence |
+| Diagnostic tier | 750 | 25 | 10 min | 10 min | Added to locate the concurrency knee and collect bounded per-operation timings |
+| Extended baseline | 1,000 | 25 | 5 min | 30 min | Requires a passing short 1,000-VU run and repeatability evidence |
 
 The table is a controlled progression, not permission to run every tier automatically. Each tier must be reviewed against the previous tier's generator and service telemetry. The 50-VU tier was intentionally skipped and is not represented as a completed test. The 1,000-VU run did reach its target VUs and completed all iterations, but it failed the p95 latency threshold; it is not a passing application-capacity result. The current staging workflow has 25 provisioned load-test accounts, and all tiers reuse that pool. At higher tiers, retain the 25-account pool unless a separately reviewed staging fixture change provisions more accounts; record the actual pool size. Multiple VUs may share an account, so this synthetic read-only feed workload does not represent unique users.
 
