@@ -48,14 +48,14 @@ After the 25-VU GitHub-hosted runner smoke test passes, qualify higher tiers on 
 | Tier | VUs | Accounts | Ramp | Hold | Decision |
 |---|---:|---:|---:|---:|---|
 | Generator smoke | 25 | 25 | 1 min | 2 min | Establish runner and artifact integrity |
-| Qualification 2 | 50 | 50 | 2 min | 5 min | Proceed only if 25-VU host metrics have headroom |
-| Qualification 3 | 100 | 100 | 3 min | 5 min | Proceed only if 50-VU run has headroom |
-| Baseline A | 250 | 100 | 3 min | 5 min | Requires separately qualified generator |
-| Baseline B | 500 | 100 | 5 min | 10 min | Requires Baseline A pass |
-| Baseline C | 1,000 | 100 | 5 min | 10 min | Requires Baseline B pass |
-| Extended baseline | 1,000 | 100 | 5 min | 30 min | Requires short 1,000-VU pass |
+| Qualification 2 | 50 | 25 | 2 min | 5 min | Proceed only if 25-VU host metrics have headroom |
+| Qualification 3 | 100 | 25 | 3 min | 5 min | Proceed only if 50-VU run has headroom |
+| Baseline A | 250 | 25 initially | 3 min | 5 min | Requires separately qualified generator |
+| Baseline B | 500 | 25 initially | 5 min | 10 min | Requires Baseline A pass |
+| Baseline C | 1,000 | 25 initially | 5 min | 10 min | Requires Baseline B pass |
+| Extended baseline | 1,000 | 25 initially | 5 min | 30 min | Requires short 1,000-VU pass |
 
-The table is a proposed progression, not permission to run every tier. Each tier must be reviewed against the previous tier's generator and service telemetry. A 100-account pool is reused by VUs; it does not represent unique users.
+The table is a proposed progression, not permission to run every tier. Each tier must be reviewed against the previous tier's generator and service telemetry. The current staging workflow has 25 provisioned load-test accounts, and the 25/50/100-VU qualification tiers reuse that pool. At higher tiers, retain the 25-account pool unless a separately reviewed staging fixture change provisions more accounts; record the actual pool size. Multiple VUs may share an account, so this synthetic read-only feed workload does not represent unique users.
 
 ## Pass, hold, and stop criteria
 
