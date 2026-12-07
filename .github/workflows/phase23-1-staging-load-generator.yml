@@ -1,0 +1,190 @@
+name: Phase 23.1 staging load-generator qualification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase23-staging-load-generator
+  cancel-in-progress: false
+
+jobs:
+  staging-feed-25-vu:
+    name: Staging feed smoke test (25 VUs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging-load-test
+    env:
+      BASE_URL: https://sportsmack-api-staging-production.up.railway.app
+      FRONTEND_URL: https://ss-new-backendfromr-git-staging-sport-smack.vercel.app
+      VUS: "25"
+      USER_COUNT: "25"
+      RAMP: "true"
+      RAMP_DURATION: 1m
+      HOLD_DURATION: 2m
+      TEST_EMAIL_PREFIX: loadtest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned k6
+        shell: bash
+        run: |
+          set -euo pipefail
+          K6_VERSION="2.2.0"
+          curl --fail --silent --show-error --location \
+            "https://github.com/grafana/k6/releases/download/v${K6_VERSION}/k6-v${K6_VERSION}-linux-amd64.tar.gz" \
+            --output /tmp/k6.tar.gz
+          mkdir -p /tmp/k6-extract
+          tar -xzf /tmp/k6.tar.gz -C /tmp/k6-extract
+          K6_BINARY="$(find /tmp/k6-extract -type f -name k6 -print -quit)"
+          test -n "$K6_BINARY"
+          sudo install "$K6_BINARY" /usr/local/bin/k6
+          k6 version
+
+      - name: Verify staging-only target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$BASE_URL" = "https://sportsmack-api-staging-production.up.railway.app"
+          test "$FRONTEND_URL" = "https://ss-new-backendfromr-git-staging-sport-smack.vercel.app"
+          echo "Exact staging target verified."
+
+      - name: Run k6 with synchronized runner telemetry
+        shell: bash
+        env:
+          TEST_PASSWORD: ${{ secrets.SPORTSMACK_TEST_PASSWORD }}
+          LOAD_TEST_SECRET: ${{ secrets.SPORTSMACK_LOAD_TEST_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          python3 - <<'PY'
+          import csv
+          import datetime
+          import os
+          import subprocess
+          import sys
+          import time
+
+          def read_system_cpu():
+              with open("/proc/stat", "r", encoding="utf-8") as f:
+                  fields = f.readline().split()[1:]
+              values = [int(x) for x in fields]
+              idle = values[3] + (values[4] if len(values) > 4 else 0)
+              return sum(values), idle
+
+          def read_available_memory_mb():
+              with open("/proc/meminfo", "r", encoding="utf-8") as f:
+                  for line in f:
+                      if line.startswith("MemAvailable:"):
+                          return int(line.split()[1]) / 1024
+              return 0
+
+          def read_network_bytes():
+              rx = tx = 0
+              with open("/proc/net/dev", "r", encoding="utf-8") as f:
+                  for line in f.readlines()[2:]:
+                      if ":" not in line:
+                          continue
+                      values = line.split(":", 1)[1].split()
+                      if len(values) >= 9:
+                          rx += int(values[0])
+                          tx += int(values[8])
+              return rx, tx
+
+          def read_process(pid):
+              try:
+                  with open(f"/proc/{pid}/stat", "r", encoding="utf-8") as f:
+                      raw = f.read()
+                  fields = raw[raw.rfind(")") + 2:].split()
+                  ticks = int(fields[11]) + int(fields[12])
+                  with open(f"/proc/{pid}/status", "r", encoding="utf-8") as f:
+                      status = f.read().splitlines()
+                  rss_kb = 0
+                  for line in status:
+                      if line.startswith("VmRSS:"):
+                          rss_kb = int(line.split()[1])
+                          break
+                  fd_count = len(os.listdir(f"/proc/{pid}/fd"))
+                  return ticks, rss_kb / 1024, fd_count
+              except (FileNotFoundError, ProcessLookupError, PermissionError, IndexError, ValueError):
+                  return None
+
+          command = [
+              "k6", "run",
+              "--summary-export", "artifacts/k6-summary.json",
+              "--out", "json=artifacts/k6-metrics.json",
+              "SportSmack/load-tests/api-feed-persistent-oss.js",
+          ]
+
+          with open("artifacts/k6.log", "w", encoding="utf-8") as log:
+              process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=os.environ.copy())
+
+              with open("artifacts/runner-host-metrics.csv", "w", newline="", encoding="utf-8") as out:
+                  writer = csv.writer(out)
+                  writer.writerow([
+                      "timestamp_utc", "host_cpu_percent", "available_memory_mb",
+                      "k6_cpu_percent_one_core", "k6_rss_mb", "k6_open_fds",
+                      "network_rx_bytes_total", "network_tx_bytes_total"
+                  ])
+
+                  previous_total, previous_idle = read_system_cpu()
+                  previous_process = read_process(process.pid)
+                  previous_time = time.monotonic()
+                  previous_network = read_network_bytes()
+
+                  while process.poll() is None:
+                      time.sleep(1)
+                      now = time.monotonic()
+                      total, idle = read_system_cpu()
+                      elapsed = max(now - previous_time, 0.001)
+                      total_delta = total - previous_total
+                      idle_delta = idle - previous_idle
+                      host_cpu = 100 * (total_delta - idle_delta) / total_delta if total_delta > 0 else 0
+
+                      current_process = read_process(process.pid)
+                      process_cpu = ""
+                      rss_mb = ""
+                      open_fds = ""
+                      if current_process is not None:
+                          ticks, rss_mb, open_fds = current_process
+                          if previous_process is not None:
+                              tick_delta = ticks - previous_process[0]
+                              process_cpu = 100 * tick_delta / os.sysconf("SC_CLK_TCK") / elapsed
+                          previous_process = current_process
+
+                      rx, tx = read_network_bytes()
+                      writer.writerow([
+                          datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                          round(host_cpu, 2), round(read_available_memory_mb(), 1),
+                          round(process_cpu, 2) if process_cpu != "" else "",
+                          round(rss_mb, 1) if rss_mb != "" else "",
+                          open_fds,
+                          rx, tx
+                      ])
+                      out.flush()
+                      previous_total, previous_idle = total, idle
+                      previous_time, previous_network = now, (rx, tx)
+
+                  exit_code = process.wait()
+
+          with open("artifacts/k6.log", "r", encoding="utf-8") as log:
+              print(log.read())
+
+          if exit_code != 0:
+              print(f"k6 exited with status {exit_code}", file=sys.stderr)
+              sys.exit(exit_code)
+          PY
+
+      - name: Upload k6 and runner evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase23-1-staging-25vu-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30
