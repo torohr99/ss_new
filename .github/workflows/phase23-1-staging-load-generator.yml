@@ -13,6 +13,7 @@ on:
           - "50"
           - "100"
           - "250"
+          - "500"
 
 permissions:
   contents: read
@@ -25,7 +26,7 @@ jobs:
   staging-feed-qualification:
     name: Staging feed capacity qualification (${{ inputs.vus }} VUs)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     environment:
       name: staging-load-test
     env:
@@ -34,8 +35,8 @@ jobs:
       VUS: ${{ inputs.vus }}
       USER_COUNT: "25"
       RAMP: "true"
-      RAMP_DURATION: ${{ inputs.vus == '25' && '1m' || inputs.vus == '50' && '2m' || inputs.vus == '100' && '3m' || '5m' }}
-      HOLD_DURATION: ${{ inputs.vus == '25' && '2m' || inputs.vus == '250' && '10m' || '5m' }}
+      RAMP_DURATION: ${{ inputs.vus == '25' && '1m' || inputs.vus == '50' && '2m' || inputs.vus == '100' && '3m' || inputs.vus == '250' && '5m' || '8m' }}
+      HOLD_DURATION: ${{ inputs.vus == '25' && '2m' || inputs.vus == '250' && '10m' || inputs.vus == '500' && '10m' || '5m' }}
       TEST_EMAIL_PREFIX: loadtest
 
     steps:
@@ -219,8 +220,14 @@ jobs:
                   removed = summary.pop("setup_data", None) is not None
                   with path.open("w", encoding="utf-8") as f:
                       json.dump(summary, f, indent=2)
-                      f.write("\\n")
-                  print("Sanitized k6 summary; setup_data removed:", removed)
+                      f.write("\n")
+                  # Re-open the artifact to verify valid JSON and confirm no
+                  # credential-bearing setup payload survived sanitization.
+                  with path.open(encoding="utf-8") as f:
+                      verified = json.load(f)
+                  if "setup_data" in verified:
+                      raise RuntimeError("Sanitized k6 summary still contains setup_data.")
+                  print("Sanitized and verified k6 summary; setup_data removed:", removed)
           else:
               print("No k6 summary was produced; nothing to sanitize.")
           PY
