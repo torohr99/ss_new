@@ -1,6 +1,6 @@
 # Phase 23.2 — repeatable large-fixture capacity baseline
 
-**Status:** 500-VU large-fixture baseline passed on the GitHub-hosted runner; the next controlled tier is 1,000 VUs  
+**Status:** 250- and 500-VU baselines passed; 1,000-VU run failed the p95 latency gate; diagnose before further progression  
 **Environment:** staging only  
 **Production load tests:** prohibited  
 **Prerequisite:** a generator independently qualified for the selected VU tier, with synchronized host/process telemetry and approved secure secret injection.
@@ -43,7 +43,7 @@ For every run, record:
 
 ## Progressive execution — no skipped tiers
 
-After the 25-VU GitHub-hosted runner smoke test, higher tiers are qualified through separate, manually initiated runs with synchronized telemetry. The 100-VU, 250-VU, and 500-VU runs demonstrate substantial runner headroom for this feed-only workload. They do not qualify mixed workloads or higher VU tiers. The 100-VU artifact exposed credentials in k6 setup data; the affected staging credentials were rotated, the artifact was deleted, and the sanitizer is now in place. The 250-VU and 500-VU sanitized artifacts were inspected and contain no `setup_data`; the 500-VU summary is valid JSON.
+After the 25-VU GitHub-hosted runner smoke test, higher tiers are qualified through separate, manually initiated runs with synchronized telemetry. The 100-VU, 250-VU, 500-VU, and 1,000-VU runs demonstrate that the GitHub runner can generate this feed-only workload through 1,000 VUs without host CPU or memory saturation. The 1,000-VU application latency gate failed; generator qualification does not equal application capacity qualification. The 1,000-VU artifact was inspected and contains no `setup_data`. The 100-VU artifact exposed credentials in k6 setup data; the affected staging credentials were rotated, the artifact was deleted, and the sanitizer is now in place. The 250-VU and 500-VU sanitized artifacts were inspected and contain no `setup_data`; the 500-VU summary is valid JSON.
 
 | Tier | VUs | Accounts | Ramp | Hold | Decision |
 |---|---:|---:|---:|---:|---|
@@ -52,10 +52,10 @@ After the 25-VU GitHub-hosted runner smoke test, higher tiers are qualified thro
 | Qualification 3 | 100 | 25 | 3 min | 5 min | Proceed only if 50-VU run has headroom |
 | Baseline A | 250 | 25 | 5 min | 10 min | **Passed 2026-12-07** |
 | Baseline B | 500 | 25 | 8 min | 10 min | **Passed 2026-12-07; see results below** |
-| Baseline C | 1,000 | 25 | 12 min | 15 min | Authorized as the next manually dispatched staging tier after reviewing 500-VU evidence |
-| Extended baseline | 1,000 | 25 initially | 5 min | 30 min | Requires short 1,000-VU pass |
+| Baseline C | 1,000 | 25 | 12 min | 15 min | **Run 2026-12-07; failed p95 threshold. Do not certify; diagnose before rerun** |
+| Diagnostic tier | 750 | 25 | 10 min | 10 min | Added to locate the concurrency knee and collect bounded per-operation timings |\n| Extended baseline | 1,000 | 25 | 5 min | 30 min | Requires a passing short 1,000-VU run and repeatability evidence |
 
-The table is a controlled progression, not permission to run every tier automatically. Each tier must be reviewed against the previous tier's generator and service telemetry. The 50-VU tier was intentionally skipped and is not represented as a completed test. The current staging workflow has 25 provisioned load-test accounts, and all tiers reuse that pool. At higher tiers, retain the 25-account pool unless a separately reviewed staging fixture change provisions more accounts; record the actual pool size. Multiple VUs may share an account, so this synthetic read-only feed workload does not represent unique users.
+The table is a controlled progression, not permission to run every tier automatically. Each tier must be reviewed against the previous tier's generator and service telemetry. The 50-VU tier was intentionally skipped and is not represented as a completed test. The 1,000-VU run did reach its target VUs and completed all iterations, but it failed the p95 latency threshold; it is not a passing application-capacity result. The current staging workflow has 25 provisioned load-test accounts, and all tiers reuse that pool. At higher tiers, retain the 25-account pool unless a separately reviewed staging fixture change provisions more accounts; record the actual pool size. Multiple VUs may share an account, so this synthetic read-only feed workload does not represent unique users.
 
 ## Pass, hold, and stop criteria
 
@@ -214,3 +214,14 @@ The generator remained far from saturation. Reported Railway memory remained low
 ### Decision
 
 **Pass for the 500-VU read-only feed workload on the GitHub-hosted runner.** This is 500 concurrent k6 VUs over 25 shared staging accounts, not 500 unique users, persistent Socket.IO connections, active senders, or production users. Phase 23.1 generator qualification is provisionally extended through 500 VUs for this feed scenario. Phase 23.2 has measured 250- and 500-VU baselines. The next tier is 1,000 VUs with a 12-minute ramp and 15-minute hold, subject to staging-only execution and synchronized per-replica metrics.
+
+
+## Phase 23.2 — 1,000-VU result (2026-12-07)
+
+Run [47898237924](https://github.com/torohr99/ss_new/actions/runs/47898237924) reached 1,000 VUs with 25 shared accounts, 12-minute ramp, 15-minute hold, and 30-second ramp-down. It completed 381,213 requests at 226.80 req/s, with 0 HTTP failures, 953,020/953,020 checks passing, and no interrupted iterations. HTTP p50/p90/p95/p99 were 196.43/3,699.92/3,874.22/4,110ms. The p95 <2s threshold failed; p99 <5s and error-rate <1% passed. k6 exit code was 99.
+
+Application request p95 was 3,846.04ms; client-minus-app residual p95 32.42ms; response receiving p95 1.88ms. Minute buckets show latency rising steeply between roughly 550 and 900 VUs, then remaining elevated through the hold. This places the delay inside the Express request lifecycle.
+
+Runner: host CPU avg6.47%/max29.07%; available memory min14.4GB; k6 CPU avg24.97% of one core/max81.99%; k6 RSS max676.5MB; open FDs max1,008. Operator Railway observations: API 449MB/1.8 vCPU combined (individual peaks 295/152MB and 0.96/0.95 vCPU), PostgreSQL144MB/0.5vCPU, Redis11MB/0vCPU, Worker72MB/0vCPU. These metrics do not establish CPU/memory saturation, but pool waits and internal queueing remain possible.
+
+**Decision:** application capacity at 1,000 VUs is not certified. Inspect existing per-feed diagnostic logs and database connection/query evidence before changing infrastructure or rerunning at higher load. The new 750-VU diagnostic tier is intended to collect bounded per-operation timing evidence; it is not a substitute for a passing 1,000-VU baseline.
