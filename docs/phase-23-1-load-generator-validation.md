@@ -1,6 +1,6 @@
 # Phase 23.1 — load-generator validation
 
-Status: local 25-VU validation passed; GitHub-hosted 25-VU runner passed; 50/100-VU runner qualification pending  
+Status: local 25-VU validation passed; GitHub-hosted 25-VU and 100-VU runs passed; 50-VU run evidence not yet available for review; runner demonstrated headroom through 100 VUs  
 Environment: staging only  
 Production load tests: prohibited
 
@@ -237,3 +237,63 @@ The raw `k6-summary.json` records threshold flags as false even though `k6.log` 
 - Phase 23.2 large-fixture capacity runs: **not started**; wait for 50/100-VU qualification and synchronized Railway evidence.
 
 This run does not justify application or infrastructure changes.
+
+
+## Stage E — GitHub-hosted runner 100-VU evidence (2026-12-07)
+
+A manually dispatched staging-only GitHub Actions run completed the 100-VU profile successfully.
+
+- Workflow run ID: `47870374245`
+- k6 version: `2.2.0`
+- Profile: 100 VUs, 25 existing staging load-test accounts reused, 3-minute ramp, 5-minute hold, 30-second ramp-down.
+- Runtime: approximately 9 minutes; 100 VUs achieved; 9,710 iterations; zero interrupted iterations.
+- Requests: 19,445; 35.86 requests/second; zero HTTP failures (all 19,445 responses were HTTP 200).
+- Checks: 48,600/48,600 passed.
+- HTTP duration: average 95.82ms, median 93.19ms, p90 101.82ms, p95 105.99ms, p99 159.76ms, max 1.24s.
+- Express application request duration: p95 22.53ms.
+- Client-minus-app residual: p95 86.83ms.
+- Feed waiting time: p95 104.66ms.
+- Connection, TLS, and blocked time were effectively zero at p95.
+- Data received: approximately 91.1 MB; sent: approximately 1.9 MB.
+
+Synchronized GitHub runner telemetry (543 one-second samples, 16:45:39Z–16:54:41Z):
+
+| Metric | Average | Maximum / minimum |
+|---|---:|---:|
+| Whole-runner CPU | 1.28% | max 13.35% |
+| Available memory | 15,076.56 MB | min 15,045.10 MB |
+| k6 process CPU (one-core normalized) | 3.86% | max 9.00% |
+| k6 process RSS | 100.81 MB | max 112.10 MB |
+| k6 open file descriptors | 86.15 | max 109 |
+
+Aggregate runner network-counter deltas were approximately 198.7 MB received and 16.2 MB sent. These are whole-runner interface counters, not process-attributed throughput.
+
+Railway observations supplied for the same test window:
+
+| Service | Peak memory | Peak CPU |
+|---|---:|---:|
+| API replicas (combined, as reported) | 354 MB | 0.4 vCPU |
+| PostgreSQL | 144 MB | 0.1 vCPU |
+| Redis | 11 MB | 0 vCPU |
+| Worker | 60 MB | 0 vCPU |
+
+These service peaks show no apparent CPU or memory saturation at this workload. Connection counts, restart counts, and service error totals were not included in the supplied Railway observations and remain unverified.
+
+### Artifact and measurement caveats
+
+- The human-readable k6 log reports p95, p99, and failure-rate thresholds passing, and the process exited with code 0.
+- The exported `k6-summary.json` again contains internally inconsistent threshold flags and an inconsistent `http_req_failed` pass/fail counter despite the zero failure rate and successful k6 log. Use the k6 log plus raw metric stream for the pass decision; retain this discrepancy as a tooling/export issue.
+- The uploaded summary's `setup_data` also contained the load-test secret and authenticated session cookies for the 25 test accounts. Treat those values as exposed. Rotate the staging load-test secret and staging JWT signing secret, invalidate existing staging sessions, and delete the affected GitHub Actions artifact. A workflow fix is being prepared to remove `setup_data` before future artifact uploads. Do not reuse the exposed credentials or cookies.
+
+### Qualification decision
+
+The GitHub-hosted runner demonstrated substantial headroom at 100 VUs: host CPU peaked at 13.35%, k6 process CPU at 9% of one core, and k6 RSS at 112.1 MB. The supplied Railway CPU/memory peaks were also low. This is sufficient evidence to treat this runner as **provisionally qualified through 100 VUs for this feed-only workload**, subject to a clean rerun after credential rotation and artifact sanitization.
+
+This workload uses 25 accounts shared among 100 VUs; it does not represent 100 unique people. It exercises global and social feed reads, not Socket.IO, chat, writes, or a mixed user journey. Do not extrapolate this result to 250+ VUs, persistent connections, active senders, or total users.
+
+- Local 25-VU validation: **passed**.
+- GitHub-hosted 25-VU validation: **passed**.
+- GitHub-hosted 100-VU validation: **passed; runner headroom demonstrated**.
+- GitHub-hosted 50-VU run: **not independently reviewed in the current evidence set**. If it was run, retain and provide its artifact for the sequential qualification record; otherwise, it can be run after the workflow security fix.
+- Generator qualification above 100 VUs: **not established**.
+- Phase 23.2 250-VU baseline: **not yet started**.
