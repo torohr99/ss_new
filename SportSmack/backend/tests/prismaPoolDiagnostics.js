@@ -10,8 +10,8 @@ const {
 
 const stagingEnv = {
   PRISMA_POOL_DIAGNOSTICS_ENABLED: 'true',
-  RAILWAY_PROJECT_NAME: 'SportSmack-Staging',
-  NODE_ENV: 'staging',
+  SPORTSMACK_DEPLOYMENT_ENV: 'staging',
+  NODE_ENV: 'production',
   RAILWAY_REPLICA_ID: 'replica-test'
 };
 
@@ -20,15 +20,15 @@ test('enables diagnostics only with all exact staging guards', () => {
   assert.deepEqual(getUnmetGuards(stagingEnv), []);
   assert.equal(isPrismaPoolDiagnosticsEnabled({
     ...stagingEnv,
-    NODE_ENV: 'production'
+    SPORTSMACK_DEPLOYMENT_ENV: 'production'
   }), false);
   assert.deepEqual(getUnmetGuards({
     ...stagingEnv,
-    NODE_ENV: 'production'
-  }), ['NODE_ENV']);
+    SPORTSMACK_DEPLOYMENT_ENV: 'production'
+  }), ['SPORTSMACK_DEPLOYMENT_ENV']);
   assert.equal(isPrismaPoolDiagnosticsEnabled({
     ...stagingEnv,
-    RAILWAY_PROJECT_NAME: 'SportSmack'
+    SPORTSMACK_DEPLOYMENT_ENV: undefined
   }), false);
   assert.equal(isPrismaPoolDiagnosticsEnabled({
     ...stagingEnv,
@@ -124,14 +124,14 @@ test('logs exactly which staging guards prevent diagnostics from starting', () =
   const stop = startPrismaPoolDiagnostics(
     { $metrics: { json: async () => ({}) } },
     { info: message => calls.push(message), warn: message => calls.push(message) },
-    { ...stagingEnv, RAILWAY_PROJECT_NAME: 'production' }
+    { ...stagingEnv, SPORTSMACK_DEPLOYMENT_ENV: 'production' }
   );
   assert.equal(stop, null);
   assert.equal(calls.length, 1);
   assert.deepEqual(JSON.parse(calls[0]), {
     event: 'prisma_pool_diagnostics_status',
     status: 'disabled',
-    unmetGuards: ['RAILWAY_PROJECT_NAME']
+    unmetGuards: ['SPORTSMACK_DEPLOYMENT_ENV']
   });
 });
 
