@@ -1,0 +1,136 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  isPrismaPoolDiagnosticsEnabled,
+  compactPrismaMetrics,
+  diffPrismaMetrics,
+  startPrismaPoolDiagnostics
+} = require('../lib/prismaPoolDiagnostics');
+
+const stagingEnv = {
+  PRISMA_POOL_DIAGNOSTICS_ENABLED: 'true',
+  RAILWAY_PROJECT_NAME: 'SportSmack-Staging',
+  NODE_ENV: 'staging',
+  RAILWAY_REPLICA_ID: 'replica-test'
+};
+
+test('enables diagnostics only with all exact staging guards', () => {
+  assert.equal(isPrismaPoolDiagnosticsEnabled(stagingEnv), true);
+  assert.equal(isPrismaPoolDiagnosticsEnabled({
+    ...stagingEnv,
+    NODE_ENV: 'production'
+  }), false);
+  assert.equal(isPrismaPoolDiagnosticsEnabled({
+    ...stagingEnv,
+    RAILWAY_PROJECT_NAME: 'SportSmack'
+  }), false);
+  assert.equal(isPrismaPoolDiagnosticsEnabled({
+    ...stagingEnv,
+    PRISMA_POOL_DIAGNOSTICS_ENABLED: 'false'
+  }), false);
+  assert.equal(isPrismaPoolDiagnosticsEnabled({}), false);
+});
+
+test('compacts only allow-listed Prisma pool metrics', () => {
+  const compact = compactPrismaMetrics({
+    counters: [
+      { key: 'prisma_client_queries_total', value: 10 },
+      { key: 'database_password', value: 'must-not-appear' }
+    ],
+    gauges: [
+      { key: 'prisma_client_queries_wait', value: 3 },
+      { key: 'prisma_pool_connections_busy', value: 2 },
+      { key: 'unexpected_metric', value: 99 }
+    ],
+    histograms: [
+      {
+        key: 'prisma_client_queries_wait_histogram_ms',
+        value: {
+          count: 4,
+          sum: 12.5,
+          buckets: [[0, 1], [1, 2], [10, 1]]
+        },
+        labels: { user: 'must-not-appear' }
+      },
+      {
+        key: 'unapproved_histogram',
+        value: { count: 1, sum: 1, buckets: [[1, 1]] }
+      }
+    ]
+  });
+
+  assert.deepEqual(compact, {
+    counters: { prisma_client_queries_total: 10 },
+    gauges: {
+      prisma_client_queries_wait: 3,
+      prisma_pool_connections_busy: 2
+    },
+    histograms: {
+      prisma_client_queries_wait_histogram_ms: {
+        count: 4,
+        sum: 12.5,
+        buckets: [[0, 1], [1, 2], [10, 1]]
+      }
+    }
+  });
+  assert.equal(JSON.stringify(compact).includes('must-not-appear'), false);
+});
+
+test('computes per-interval counter and histogram deltas while retaining current gauges', () => {
+  const previous = {
+    counters: { prisma_client_queries_total: 100 },
+    gauges: { prisma_client_queries_wait: 0 },
+    histograms: {
+      prisma_client_queries_wait_histogram_ms: {
+        count: 10,
+        sum: 20,
+        buckets: [[0, 5], [1, 3], [10, 2]]
+      }
+    }
+  };
+  const current = {
+    counters: { prisma_client_queries_total: 145 },
+    gauges: { prisma_client_queries_wait: 4 },
+    histograms: {
+      prisma_client_queries_wait_histogram_ms: {
+        count: 16,
+        sum: 32,
+        buckets: [[0, 7], [1, 5], [10, 4]]
+      }
+    }
+  };
+
+  assert.deepEqual(diffPrismaMetrics(current, previous), {
+    counters: { prisma_client_queries_total: 45 },
+    gauges: { prisma_client_queries_wait: 4 },
+    histograms: {
+      prisma_client_queries_wait_histogram_ms: {
+        count: 6,
+        sum: 12,
+        buckets: [[0, 2], [1, 2], [10, 2]]
+      }
+    }
+  });
+});
+
+test('does not create a timer when staging guards are not satisfied', () => {
+  const calls = [];
+  const stop = startPrismaPoolDiagnostics(
+    { $metrics: { json: async () => ({}) } },
+    { info: message => calls.push(message), warn: message => calls.push(message) },
+    { ...stagingEnv, RAILWAY_PROJECT_NAME: 'production' }
+  );
+  assert.equal(stop, null);
+  assert.equal(calls.length, 0);
+});
+
+test('fails closed when metrics API is unavailable', () => {
+  const calls = [];
+  const stop = startPrismaPoolDiagnostics(
+    {},
+    { info: message => calls.push(message), warn: message => calls.push(message) },
+    stagingEnv
+  );
+  assert.equal(stop, null);
+  assert.equal(calls.length, 1);
+});
