@@ -186,3 +186,12 @@ In `backend/sockets/chatHandler.js`, `join_game` previously marked the join succ
 The Colts schedule UI also had two navigation defects: `TeamCalendar` initialized to the month of the last completed game, which can hide current upcoming games after a month boundary, and every calendar cell click navigated to the NBA Game Hub regardless of the team's league. PR #70 fixes both, makes unavailable ESPN game summaries an explicit failed join, stores the final read-only authorization state in the socket context, enforces read-only state in `send_message`, and adds a regression test.
 
 **Decision:** HTTP + passive Socket.IO portion passed; active Game Hub portion did not pass and is not capacity evidence. Do not repeat the same workflow until PR #70 is merged/deployed to staging and the Colts game summary and team schedule are confirmed visible. No application scaling, database tuning, or Redis changes are indicated by this run. The Prisma pool diagnostic opt-in was disabled as intended; the startup log reporting `status=disabled` is expected and not an error.
+
+
+## 2026-12-08 — ESPN Railway egress hostname correction
+
+Railway staging returned HTTP 403 from `site.api.espn.com` while the same ESPN requests succeeded from a local Windows connection. From the Railway staging shell, the alternate `site.web.api.espn.com` hostname was verified with HTTP 200 for all three representative requests: NFL scoreboard (14 events), game summary `401873114` (valid header), and Colts schedule (17 events). This isolates the failure to hostname/egress handling rather than application capacity or the Game Hub membership guard.
+
+The staging fix changes every ESPN request in `backend/services/sportsApi.js` to the verified `site.web.api.espn.com` hostname, including scoreboards, standings, team details, schedules, league/team news, and game summaries. The team schedule cache key advances from `teamSchedule_v3` to `teamSchedule_v4` so previously cached empty schedules cannot mask recovered provider access for another hour. The production environment remains untouched until staging verification succeeds.
+
+**Next gate:** deploy this branch to staging, verify the Colts schedule and `nfl/401873114` summary/Game Hub join, then rerun Phase 23.5B. This hostname is empirically verified from the current Railway staging egress path; continue monitoring provider responses because ESPN does not guarantee this unofficial endpoint hostname.
