@@ -75,7 +75,7 @@ jobs:
                   p.unlink(missing_ok=True)
               else:
                   d.pop("setup_data", None)
-                  p.write_text(json.dumps(d, indent=2) + "\\n", encoding="utf-8")
+                  p.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
                   json.loads(p.read_text(encoding="utf-8"))
           PY
       - name: Upload HTTP evidence
