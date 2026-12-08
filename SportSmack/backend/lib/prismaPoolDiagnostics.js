@@ -1,8 +1,7 @@
 const INTERVAL_MS = 10000;
 const REQUIRED_ENV = {
   PRISMA_POOL_DIAGNOSTICS_ENABLED: 'true',
-  RAILWAY_PROJECT_NAME: 'SportSmack-Staging',
-  NODE_ENV: 'staging'
+  SPORTSMACK_DEPLOYMENT_ENV: 'staging'
 };
 
 const COUNTER_KEYS = [
