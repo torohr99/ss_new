@@ -192,7 +192,7 @@ export default function TeamPage({ params }) {
             {renderGameCard("Next Game", team.schedule.nextGame)}
           </div>
           
-          <TeamCalendar allGames={team.schedule.allGames} />
+          <TeamCalendar allGames={team.schedule.allGames} league={team.leagueKey} />
         </>
       )}
 
