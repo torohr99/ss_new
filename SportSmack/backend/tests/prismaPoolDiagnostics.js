@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   isPrismaPoolDiagnosticsEnabled,
+  getUnmetGuards,
   compactPrismaMetrics,
   diffPrismaMetrics,
   startPrismaPoolDiagnostics
@@ -9,20 +10,25 @@ const {
 
 const stagingEnv = {
   PRISMA_POOL_DIAGNOSTICS_ENABLED: 'true',
-  RAILWAY_PROJECT_NAME: 'SportSmack-Staging',
-  NODE_ENV: 'staging',
+  SPORTSMACK_DEPLOYMENT_ENV: 'staging',
+  NODE_ENV: 'production',
   RAILWAY_REPLICA_ID: 'replica-test'
 };
 
 test('enables diagnostics only with all exact staging guards', () => {
   assert.equal(isPrismaPoolDiagnosticsEnabled(stagingEnv), true);
+  assert.deepEqual(getUnmetGuards(stagingEnv), []);
   assert.equal(isPrismaPoolDiagnosticsEnabled({
     ...stagingEnv,
-    NODE_ENV: 'production'
+    SPORTSMACK_DEPLOYMENT_ENV: 'production'
   }), false);
+  assert.deepEqual(getUnmetGuards({
+    ...stagingEnv,
+    SPORTSMACK_DEPLOYMENT_ENV: 'production'
+  }), ['SPORTSMACK_DEPLOYMENT_ENV']);
   assert.equal(isPrismaPoolDiagnosticsEnabled({
     ...stagingEnv,
-    RAILWAY_PROJECT_NAME: 'SportSmack'
+    SPORTSMACK_DEPLOYMENT_ENV: undefined
   }), false);
   assert.equal(isPrismaPoolDiagnosticsEnabled({
     ...stagingEnv,
@@ -113,18 +119,23 @@ test('computes per-interval counter and histogram deltas while retaining current
   });
 });
 
-test('does not create a timer when staging guards are not satisfied', () => {
+test('logs exactly which staging guards prevent diagnostics from starting', () => {
   const calls = [];
   const stop = startPrismaPoolDiagnostics(
     { $metrics: { json: async () => ({}) } },
     { info: message => calls.push(message), warn: message => calls.push(message) },
-    { ...stagingEnv, RAILWAY_PROJECT_NAME: 'production' }
+    { ...stagingEnv, SPORTSMACK_DEPLOYMENT_ENV: 'production' }
   );
   assert.equal(stop, null);
-  assert.equal(calls.length, 0);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(JSON.parse(calls[0]), {
+    event: 'prisma_pool_diagnostics_status',
+    status: 'disabled',
+    unmetGuards: ['SPORTSMACK_DEPLOYMENT_ENV']
+  });
 });
 
-test('fails closed when metrics API is unavailable', () => {
+test('fails closed and reports when metrics API is unavailable', () => {
   const calls = [];
   const stop = startPrismaPoolDiagnostics(
     {},
@@ -133,4 +144,27 @@ test('fails closed when metrics API is unavailable', () => {
   );
   assert.equal(stop, null);
   assert.equal(calls.length, 1);
+  assert.deepEqual(JSON.parse(calls[0]), {
+    event: 'prisma_pool_diagnostics_status',
+    status: 'unavailable',
+    reason: 'prisma_metrics_api_unavailable'
+  });
+});
+
+test('starts with an immediate metrics sample and can be stopped', async () => {
+  const calls = [];
+  const stop = startPrismaPoolDiagnostics(
+    { $metrics: { json: async () => ({ gauges: [{ key: 'prisma_client_queries_wait', value: 0 }] }) } },
+    { info: message => calls.push(message), warn: message => calls.push(message) },
+    stagingEnv
+  );
+
+  await new Promise(resolve => setImmediate(resolve));
+  stop();
+
+  const records = calls.map(message => JSON.parse(message));
+  assert.equal(records[0].event, 'prisma_pool_diagnostics_status');
+  assert.equal(records[0].status, 'started');
+  assert.equal(records[1].event, 'prisma_pool_diagnostics');
+  assert.equal(records[1].gauges.prisma_client_queries_wait, 0);
 });
