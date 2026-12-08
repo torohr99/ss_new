@@ -146,8 +146,19 @@ async function connectRoomMember(authCookie, index) {
   if (!joined?.success) {
     throw new Error(`Game Hub join failed for room member ${index + 1}: ${String(joined?.message || 'unknown').slice(0, 160)}`);
   }
+  if (joined.readOnly) {
+    throw new Error(
+      `Game Hub room is read-only for room member ${index + 1}: ${String(joined.readOnlyReason || 'no reason supplied').slice(0, 160)}`
+    );
+  }
 
-  return { socket, replicaId: info.replicaId, history: joined.messages || [] };
+  return {
+    socket,
+    replicaId: info.replicaId,
+    history: joined.messages || [],
+    readOnly: Boolean(joined.readOnly),
+    readOnlyReason: joined.readOnlyReason || null
+  };
 }
 
 async function waitForFanout(marker, timeoutMs = 5000) {
