@@ -69,6 +69,7 @@ jobs:
         run: |
           npm run test:request-timing
           npm run test:feed-diagnostics
+          npm run test:prisma-pool-diagnostics
 
       - name: Check process supervisor syntax and lifecycle tests
         run: |
