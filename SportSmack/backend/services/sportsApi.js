@@ -23,9 +23,9 @@ const LEAGUE_MAP = {
 
 const getBaseUrl = (type, sport, league) => {
   if (type === 'scoreboard') {
-    return `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/scoreboard`;
+    return `https://site.web.api.espn.com/apis/site/v2/sports/${sport}/${league}/scoreboard`;
   }
-  return `https://site.api.espn.com/apis/v2/sports/${sport}/${league}/standings`;
+  return `https://site.web.api.espn.com/apis/v2/sports/${sport}/${league}/standings`;
 };
 
 async function getScoreboard(leagueKey) {
@@ -185,7 +185,7 @@ async function getStandings(leagueKey) {
   if (cached) return cached;
 
   try {
-    const response = await espnClient.get(`https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/teams?limit=400`);
+    const response = await espnClient.get(`https://site.web.api.espn.com/apis/site/v2/sports/${sport}/${league}/teams?limit=400`);
     const teamsList = response.data.sports[0].leagues[0].teams;
     
     // Find the team by partial name match
@@ -211,7 +211,7 @@ async function getStandings(leagueKey) {
     // If baseball and no real color, try falling back to mens-college-basketball for the same school
     if (league === 'college-baseball' && (!espnTeam.team.color || details.color === '121212')) {
       try {
-        const fallbackRes = await espnClient.get(`https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams?limit=400`);
+        const fallbackRes = await espnClient.get(`https://site.web.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams?limit=400`);
         const fallbackList = fallbackRes.data.sports[0].leagues[0].teams;
         const fallbackTeam = fallbackList.find(t => {
           const matchName = (t.team.displayName && t.team.displayName.toLowerCase().includes(teamName.toLowerCase())) || 
@@ -244,14 +244,15 @@ async function getTeamSchedule(
   espnId
 ) {
   /*
-   * v2 forces a refresh of the schedule logic after
-   * adding explicit postseason support.
+   * v4 invalidates schedules cached while the previous ESPN
+   * hostname was blocked from Railway egress. The alternate
+   * site.web.api.espn.com host is verified from Railway staging.
    *
    * The existing one-hour Redis TTL is retained so
    * this remains scalable for millions of users.
    */
   const cacheKey =
-    `teamSchedule_v3_${sport}_${league}_${espnId}`;
+    `teamSchedule_v4_${sport}_${league}_${espnId}`;
 
   const cached =
     await cache.getJson(
@@ -264,7 +265,7 @@ async function getTeamSchedule(
 
   try {
     const baseUrl =
-      `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/teams/${espnId}/schedule`;
+      `https://site.web.api.espn.com/apis/site/v2/sports/${sport}/${league}/teams/${espnId}/schedule`;
 
     /*
      * ESPN separates schedules by season type:
@@ -800,7 +801,7 @@ async function getLeagueNews(
       try {
         const response =
           await espnClient.get(
-            `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/news`
+            `https://site.web.api.espn.com/apis/site/v2/sports/${sport}/${league}/news`
           );
 
         return response.data.articles || [];
@@ -831,7 +832,7 @@ async function getTeamNews(
       try {
         const response =
           await espnClient.get(
-            `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/news`,
+            `https://site.web.api.espn.com/apis/site/v2/sports/${sport}/${league}/news`,
             {
               params: {
                 team: teamId
@@ -869,7 +870,7 @@ async function getGameSummary(sport, league, gameId) {
   }
 
   const url =
-    `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/summary?event=${encodeURIComponent(gameId)}`;
+    `https://site.web.api.espn.com/apis/site/v2/sports/${sport}/${league}/summary?event=${encodeURIComponent(gameId)}`;
 
   try {
     const response =
