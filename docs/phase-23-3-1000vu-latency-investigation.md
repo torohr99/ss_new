@@ -6,7 +6,7 @@
 
 ## Observed failure
 
-GitHub Actions run [47898237924](https://github.com/torohr99/ss_new/actions/runs/47898237924), commit `317fe33e56498fae35125853859e856e32fd7ad3`, reached 1,000 VUs with 25 shared staging accounts, a 12-minute ramp, 15-minute hold, and 30-second ramp-down.
+GitHub Actions run [47949344077](https://github.com/torohr99/ss_new/actions/runs/47898237924), commit `317fe33e56498fae35125853859e856e32fd7ad3`, reached 1,000 VUs with 25 shared staging accounts, a 12-minute ramp, 15-minute hold, and 30-second ramp-down.
 
 - 381,213 HTTP requests; 226.80 req/s.
 - HTTP p50/p90/p95/p99: 196.43 / 3,699.92 / 3,874.22 / 4,110 ms.
@@ -101,3 +101,42 @@ Only then make a narrowly scoped staging change with regression tests. Do not in
 5. The 1,000-VU result is repeated before it is certified.
 
 Do not progress to 1,250/1,500/2,000 VUs until the 1,000-VU gate passes. No production load tests and no 1M-user capacity claim.
+
+
+## Additional evidence from run 47949344077
+
+The operator supplied sampled feed diagnostics from both API replicas and confirmed the staging API Prisma URL parameters (values only; no URL or credentials were shared):
+
+- `connection_limit=3`
+- `pool_timeout=20`
+
+The run had the bounded diagnostic settings active: `FEED_DIAGNOSTICS_SLOW_MS=10000` and `FEED_DIAGNOSTICS_SAMPLE_EVERY=500`. Thus the supplied `feed_diagnostics` records are periodic samples, not ordinary 250ms slow-threshold events.
+
+Representative samples show a strong per-replica contrast:
+
+| Replica | Feed | Total feed duration | Friendship/block stage | Post fetch | Count aggregation |
+|---|---|---:|---:|---:|---:|
+| `c1bcdfb8…` | social | 13.9ms | 3.8ms | 5.4ms | 4.6ms |
+| `b8667885…` | social | 1,277.67ms | 478.27ms | 426.26ms | 373.12ms |
+| `c1bcdfb8…` | global | 30.25ms | 7.98ms | 19.55ms | 2.70ms |
+| `b8667885…` | social | 1,206.48ms | 402.59ms | 417.20ms | 386.67ms |
+| `b8667885…` | global | 990.28ms | 317.96ms | 339.21ms | 333.09ms |
+| `c1bcdfb8…` | global | 8.30ms | 2.59ms | 4.25ms | 1.44ms |
+
+Other supplied samples from replica `b8667885…` show approximately 550–1,035ms feed duration, while samples from `c1bcdfb8…` are mostly single-digit to tens of milliseconds. The slow samples affect both global and social feeds, and the time is distributed across multiple Prisma operations rather than isolated to one feed query.
+
+This is strong evidence of database-call latency/queuing associated with one API replica, but it does **not yet prove** Prisma pool exhaustion. The per-operation timers wrap Prisma calls, so they include more than server-side SQL execution. A low `connection_limit` makes pool contention a leading hypothesis: with two API replicas, the configured API-side pool ceiling is six connections total, excluding the worker and other database clients. However, we need to distinguish pool acquisition delay from PostgreSQL execution/lock/I/O waits and uneven request distribution before changing that limit.
+
+The API also already has a Prisma query event listener in `backend/lib/prisma.js` that emits a `Slow Prisma query` warning when Prisma reports a query duration of at least 500ms. The current warning contains the duration but does not explicitly add a replica identifier. Inspect those warnings for the same run window and correlate them with Railway's per-replica log source. Absence of a warning is not conclusive because several slow feed-stage measurements are below 500ms and Prisma's query-event duration is not the same measurement as the outer feed-operation timer.
+
+### Revised next diagnostic step
+
+The bounded feed sampling was already active during this run, so do **not** repeat the 750-VU test merely to enable those same settings. First inspect the existing `Slow Prisma query` warnings in the run window and, if available, obtain the database-side session/wait evidence captured during the run. The critical comparison is whether replica `b8667885…` had a materially higher rate of slow Prisma query events or whether its requests were queued before PostgreSQL execution.
+
+For a controlled follow-up, collect these database snapshots during a 750-VU staging diagnostic run only if the existing evidence cannot distinguish the wait:
+
+1. Sample `pg_stat_activity` during the hold, grouped by `state`, `wait_event_type`, and `wait_event`, with a separate total connection count.
+2. Capture `pg_stat_statements` before and after the run and compare deltas for the feed-related statements; do not reset the extension.
+3. Capture the same metrics per API replica and retain the runner's `runner-limits.txt`.
+
+Do not change `connection_limit`, `pool_timeout`, API replica count, or PostgreSQL limits until these measurements identify the constrained resource. In particular, do not raise the pool limit simply because it is currently 3: that can transfer queueing to PostgreSQL and increase total database concurrency without fixing the underlying bottleneck.
