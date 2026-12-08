@@ -69,6 +69,7 @@ jobs:
         run: |
           npm run test:request-timing
           npm run test:feed-diagnostics
+          npm run test:prisma-pool-diagnostics
 
       - name: Check process supervisor syntax and lifecycle tests
         run: |
@@ -143,6 +144,13 @@ jobs:
 
       - name: Generate Prisma client
         run: npx prisma generate --schema prisma/schema.postgres.prisma
+
+      - name: Verify generated Prisma pool metrics API
+        run: >-
+          node -e 'const { PrismaClient } = require("@prisma/client");
+          const prisma = new PrismaClient();
+          if (!prisma.$metrics || typeof prisma.$metrics.json !== "function")
+          throw new Error("Prisma metrics API was not generated");'
 
       - name: Test auth token backfill against PostgreSQL
         run: npm run test:auth-token-db
