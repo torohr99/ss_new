@@ -48,4 +48,8 @@ prisma.$on('error', event => {
   );
 });
 
+const { startPrismaPoolDiagnostics } = require('./prismaPoolDiagnostics');
+const logger = require('./logger');
+startPrismaPoolDiagnostics(prisma, logger);
+
 module.exports = prisma;
