@@ -255,110 +255,119 @@ module.exports = function(io) {
             leagueMapping.league,
             gameId
           );
-                
+
+        // Do not report a successful room join when ESPN game data is
+        // unavailable. send_message requires the game context built below.
+        if (
+          !gameSummary ||
+          !Array.isArray(gameSummary.header?.competitions) ||
+          gameSummary.header.competitions.length === 0
+        ) {
+          return callback({
+            success: false,
+            message: 'Game data is temporarily unavailable. Please try again shortly.'
+          });
+        }
+
+        const comp = gameSummary.header.competitions[0];
+        const competitors = Array.isArray(comp.competitors)
+          ? comp.competitors
+          : [];
+
+        if (competitors.length < 2) {
+          return callback({
+            success: false,
+            message: 'Game data is incomplete. Please try again shortly.'
+          });
+        }
+
+        const state = comp.status?.type?.state || null;
         let readOnly = false;
         let readOnlyReason = '';
-        
-        if (
-              !gameSummary ||
-              !gameSummary.header ||
-              !Array.isArray(gameSummary.header.competitions) ||
-              gameSummary.header.competitions.length === 0
-          ) {
-              readOnly = true;
-              readOnlyReason = 'Game data unavailable';
-          } else {
-          const comp = gameSummary.header.competitions[0];
-          const state = comp.status.type.state; // 'pre', 'in', 'post'
-          
-          // Map user's followed teams to this game to see if they belong
-          const followResult = await userFollowsGameTeam(
-            socket.user.id,
-            comp.competitors
-          );
-          
-          const supportsHome = followResult.team
-            ? String(comp.competitors.find(c =>
-                c.homeAway === 'home'
-              )?.team?.id || '') === followResult.competitorId
-            : false;
-          
-          const supportsAway = followResult.team
-            ? String(comp.competitors.find(c =>
-                c.homeAway === 'away'
-              )?.team?.id || '') === followResult.competitorId
-            : false;
-          
-          const isNeutral = !followResult.follows;
-          const followsGameTeam = supportsHome || supportsAway;
-          // Get centralized AI analysis for this game.
-          // AI failure must NEVER prevent joining the chatroom.
-          try {
-            if (gameSummary) {
-              aiAnalysis = await gameAI.getPregameAnalysis(
-                gameSummary,
-                league,
-                gameId
-              );
-            }
-          } catch (error) {
-            console.error(
-              `Could not obtain shared AI analysis for ${league}/${gameId}:`,
-              error.message
-            );
-          
-            aiAnalysis = null;
-          }
-          // Save competitors array so send_message can use it
-          socket.gameContext = {
+
+        // Map the user's followed teams to this game.
+        const followResult = await userFollowsGameTeam(
+          socket.user.id,
+          competitors
+        );
+
+        const supportsHome = followResult.team
+          ? String(competitors.find(c =>
+              c.homeAway === 'home'
+            )?.team?.id || '') === followResult.competitorId
+          : false;
+
+        const supportsAway = followResult.team
+          ? String(competitors.find(c =>
+              c.homeAway === 'away'
+            )?.team?.id || '') === followResult.competitorId
+          : false;
+
+        const isNeutral = !followResult.follows;
+        const followsGameTeam = supportsHome || supportsAway;
+
+        // AI analysis is optional; it must never prevent a valid room join.
+        try {
+          aiAnalysis = await gameAI.getPregameAnalysis(
+            gameSummary,
             league,
-            gameId,
-            supportsHome,
-            supportsAway,
-            isNeutral,
-            followsGameTeam,
-            competitors: comp.competitors,
-            readOnly: false
-          };
+            gameId
+          );
+        } catch (error) {
+          console.error(
+            `Could not obtain shared AI analysis for ${league}/${gameId}:`,
+            error.message
+          );
+          aiAnalysis = null;
+        }
 
-          // Make sure the game gets an AI-generated poll when a user
-          // enters the room, rather than waiting for the background
-          // polling cycle.
-          /*
-           * LiveGameEngine runs in the single authoritative
-           * background worker. Do not run the engine from an
-           * API replica when a user joins a room.
-           *
-           * The worker checks live games every 30 seconds and
-           * persists polls to GameMessage, so users joining
-           * afterward still receive the latest persisted polls.
-           */
+        /*
+         * LiveGameEngine runs in the single authoritative background
+         * worker. API replicas only join rooms and serve persisted state.
+         */
 
-          if (state === 'post') {
-            const homeWinner = comp.competitors.find(c => c.homeAway === 'home').winner;
-            const awayWinner = comp.competitors.find(c => c.homeAway === 'away').winner;
-            
-            // Check 24 hour rule
-            // game.date is usually start time, but ESPN status might not have end time easily accessible.
-            // We can just use the current time compared to game start time + ~3 hours, or if it's "post" and start date > 24h ago
-            const gameStart = new Date(gameSummary.header.season.year ? comp.date : Date.now()); // Fallback
-            const hoursSinceStart = (Date.now() - gameStart.getTime()) / (1000 * 60 * 60);
+        if (state === 'post') {
+          const homeWinner = competitors.find(
+            c => c.homeAway === 'home'
+          )?.winner;
+          const awayWinner = competitors.find(
+            c => c.homeAway === 'away'
+          )?.winner;
 
-            if (hoursSinceStart > 30) { // Approx 24h after game ends (assuming 6h game duration buffer)
-              readOnly = true;
-              readOnlyReason = 'Chat has been closed (24 hours passed).';
-            } else if (isNeutral) {
-              readOnly = true;
-              readOnlyReason = 'Read-Only: You do not follow either team.';
-            } else if ((supportsHome && homeWinner) || (supportsAway && awayWinner)) {
-              readOnly = false;
-              readOnlyReason = 'Your team won! Smack talk enabled.';
-            } else {
-              readOnly = true;
-              readOnlyReason = 'Read-Only: Your team lost.';
-            }
+          const gameStart = new Date(comp.date || Date.now());
+          const hoursSinceStart =
+            (Date.now() - gameStart.getTime()) / (1000 * 60 * 60);
+
+          if (Number.isFinite(hoursSinceStart) && hoursSinceStart > 30) {
+            readOnly = true;
+            readOnlyReason = 'Chat has been closed (24 hours passed).';
+          } else if (isNeutral) {
+            readOnly = true;
+            readOnlyReason = 'Read-Only: You do not follow either team.';
+          } else if (
+            (supportsHome && homeWinner) ||
+            (supportsAway && awayWinner)
+          ) {
+            readOnly = false;
+            readOnlyReason = 'Your team won! Smack talk enabled.';
+          } else {
+            readOnly = true;
+            readOnlyReason = 'Read-Only: Your team lost.';
           }
         }
+
+        // Save the final authorization state for send_message.
+        socket.gameContext = {
+          league,
+          gameId,
+          supportsHome,
+          supportsAway,
+          isNeutral,
+          followsGameTeam,
+          competitors,
+          readOnly,
+          readOnlyReason
+        };
 
         // Fetch recent messages
         let messages = await prisma.gameMessage.findMany({
@@ -467,6 +476,13 @@ module.exports = function(io) {
         });
       }
       
+      if (socket.gameContext.readOnly) {
+        return callback({
+          success: false,
+          message: socket.gameContext.readOnlyReason || 'This game chat is read-only.'
+        });
+      }
+
       if (!socket.gameContext.followsGameTeam) {
         return callback({
           success: false,

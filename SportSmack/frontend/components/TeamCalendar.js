@@ -5,17 +5,10 @@ import { useRouter } from 'next/navigation';
 
 const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export default function TeamCalendar({ allGames = [] }) {
-  // Try to set initial month to the month of the last completed game, or today's month
-  const initialDate = useMemo(() => {
-    if (allGames.length === 0) return new Date();
-    
-    // Find the last completed game, or the first upcoming game
-    const lastGame = [...allGames].reverse().find(g => g.result);
-    if (lastGame) return new Date(lastGame.date);
-
-    return new Date(allGames[0].date);
-  }, [allGames]);
+export default function TeamCalendar({ allGames = [], league = 'nfl' }) {
+  // Always open the calendar to the current month. Starting at the last
+  // completed game can hide the upcoming schedule after a month boundary.
+  const initialDate = useMemo(() => new Date(), []);
 
   const [currentMonth, setCurrentMonth] = useState(new Date(initialDate.getFullYear(), initialDate.getMonth(), 1));
 
@@ -51,7 +44,7 @@ export default function TeamCalendar({ allGames = [] }) {
 
   const handleCellClick = (dayGames) => {
     if (dayGames && dayGames.length > 0) {
-      router.push(`/game/nba/${dayGames[0].id}`);
+      router.push(`/game/${league}/${dayGames[0].id}`);
     }
   };
 
