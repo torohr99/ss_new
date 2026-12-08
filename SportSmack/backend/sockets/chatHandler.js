@@ -255,7 +255,20 @@ module.exports = function(io) {
             leagueMapping.league,
             gameId
           );
-                
+
+        // Do not report a successful room join when ESPN game data is
+        // unavailable. send_message requires the game context built below.
+        if (
+          !gameSummary ||
+          !Array.isArray(gameSummary.header?.competitions) ||
+          gameSummary.header.competitions.length === 0
+        ) {
+          return callback({
+            success: false,
+            message: 'Game data is temporarily unavailable. Please try again shortly.'
+          });
+        }
+
         let readOnly = false;
         let readOnlyReason = '';
         
@@ -309,18 +322,6 @@ module.exports = function(io) {
           
             aiAnalysis = null;
           }
-          // Save competitors array so send_message can use it
-          socket.gameContext = {
-            league,
-            gameId,
-            supportsHome,
-            supportsAway,
-            isNeutral,
-            followsGameTeam,
-            competitors: comp.competitors,
-            readOnly: false
-          };
-
           // Make sure the game gets an AI-generated poll when a user
           // enters the room, rather than waiting for the background
           // polling cycle.
@@ -359,6 +360,20 @@ module.exports = function(io) {
             }
           }
         }
+
+        // Store the final authorization state, including any post-game
+        // read-only decision, for send_message to enforce.
+        socket.gameContext = {
+          league,
+          gameId,
+          supportsHome,
+          supportsAway,
+          isNeutral,
+          followsGameTeam,
+          competitors: comp.competitors,
+          readOnly,
+          readOnlyReason
+        };
 
         // Fetch recent messages
         let messages = await prisma.gameMessage.findMany({
@@ -467,6 +482,13 @@ module.exports = function(io) {
         });
       }
       
+      if (socket.gameContext.readOnly) {
+        return callback({
+          success: false,
+          message: socket.gameContext.readOnlyReason || 'This game chat is read-only.'
+        });
+      }
+
       if (!socket.gameContext.followsGameTeam) {
         return callback({
           success: false,
