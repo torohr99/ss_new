@@ -23,9 +23,9 @@ Every result must include the exact script/commit, staging deployment SHA, fixtu
 |---|---|---|---|
 | 23.1 Generator qualification | Prove the load generator can deliver the workload and expose synchronized host/process telemetry | 25-VU local/GitHub and 100-, 250-, 500-, and 1,000-VU GitHub feed runs completed with synchronized telemetry. Latest 1,000-VU runner: host CPU average 10.53% / max 41.13%; available RAM minimum 14,330MB; k6 CPU average 40.75% / max 97.87% of one core; RSS max 780MB; open FDs max 1,008 with a 65,536 limit. Qualified for the 1,000-VU feed profile; process CPU is the next generator constraint to watch. |
 | 23.2 Repeatable feed baseline | Establish a large-fixture staging baseline and progressive capacity curve | 250-, 500-, and one 1,000-VU run passed all latency and functional gates. A prior 1,000-VU run failed p95 at 3,874ms; the newer instrumented run did not reproduce it (p95 109.14ms, p99 180.20ms). | Record one passing 1,000-VU feed result; establish repeatability before any higher HTTP-only tier |
-| 23.3 High-load latency investigation | Explain the 1,000-VU latency rise with per-stage and database evidence | The newer 1,000-VU run passed (p95 109.14ms); both replicas supplied low feed-diagnostic samples, but no Prisma pool sampler records appeared. Pool-wait status is inconclusive, not zero. PR #66 adds startup status reporting and an immediate first sample. | Merge/deploy the self-reporting fix; inspect startup status if useful, then leave diagnostics disabled. No repeat 1,000-VU run solely for missing telemetry |
+| 23.3 High-load latency investigation | Explain the 1,000-VU latency rise with per-stage and database evidence | PR #66 merged to staging and deployed at `a76407e82e96a8a7dad55b602ffd79c683875f1a`. During Phase 23.5 run #48066445732, both replicas emitted pool metrics. Pools periodically reached 3/3 busy, with occasional query waits; sampled mean wait was generally about 0.1–3.4ms, with a few observations in the 50–500ms buckets. PostgreSQL stayed at 0.2 vCPU / 144MB. Evidence supports intermittent pool contention, not sustained saturation. | No pool-size or infrastructure tuning. Remove the temporary sampler opt-in after this bounded diagnostic window; no repeat 1,000-VU run solely for telemetry |
 | 23.4 Progressive HTTP capacity | Increase feed workload in controlled tiers | 250 and 500 VUs passed; 1,000 VUs has one full passing run. Do not increase above 1,000 until the pass is repeatable and the next mixed-workload gate is understood. | Resume at 1,000 VUs after a targeted fix; require a pass and repeat before 1,250/1,500/2,000 |
-| 23.5 Mixed workload and realtime | Combine feed, activity, authentication, chat, and Socket.IO connections/events | Manual-only staging workflow merged to main in PR #65. Stage A runs 250 feed VUs plus 250 authenticated passive sockets concurrently on separate GitHub-hosted runners; it does not join game rooms or send chat. | Run Stage A and capture synchronized Railway metrics; report connected sockets separately from active senders and HTTP VUs |
+| 23.5 Mixed workload and realtime | Combine feed, activity, authentication, chat, and Socket.IO connections/events | Stage A passed in run #48066445732: 250 HTTP VUs plus 250 authenticated passive sockets concurrently. 91,149 HTTP requests at 94.66 req/s; p95 129.32ms / p99 206.31ms; zero HTTP failures and zero failed checks. All 250 sockets remained connected for the 10-minute hold with zero unexpected disconnects/reconnects. Stage B (active Game Hub senders and message fanout) remains gated on a valid staging game and confirmed team-following test accounts. | Run a bounded active-sender stage with explicit game/account prerequisites; verify delivery, persistence, rate limits, and cleanup |
 | 23.6 Infrastructure scaling | Evaluate API replicas, PostgreSQL pooling/query behavior, Redis, Worker throughput, and cost | Not started | Scale only the measured bottleneck; retain before/after baselines and cost estimates |
 | 23.7 Failure and recovery | Test replica loss and controlled dependency interruptions under bounded load | Not started | Demonstrate recovery, reconnect behavior, error budgets, and no data corruption |
 | 23.8 Higher-scale architecture | Design for 25k–50k, 100k+, and an eventual 1M-connection architecture | Not started | Architecture and cost model only; projections must be labeled as projections, not measured capacity |
@@ -43,8 +43,8 @@ Every result must include the exact script/commit, staging deployment SHA, fixtu
 
 1. Treat the missing Prisma pool records from run #47967817318 as inconclusive. PR #66 adds explicit sampler startup status and an immediate first sample; do not repeat the 1,000-VU run solely to recover missing telemetry. After the fix is deployed, inspect the startup status briefly if desired, then disable the temporary flag.
 2. The 1,000-VU read-only feed profile passed once (run #47967817318). Do not run a higher HTTP-only tier yet; the earlier 1,000-VU p95 failure remains in the record and repeatability is not established.
-3. Run the merged Phase 23.5 workflow on `main`: 250 HTTP feed VUs plus 250 authenticated persistent Socket.IO connections, no room joins and no chat senders. Capture host and per-process generator telemetry for both processes plus synchronized Railway metrics.
-4. If Stage A passes, perform the separately gated low-rate active Game Hub sender stage. First confirm a valid staging event and that sender accounts follow a team; do not mass-trigger ESPN/AI game joins.
+3. Stage A passed in run #48066445732. Preserve the result as a 250-HTTP-VU + 250-passive-socket mixed baseline; do not repeat it without a new question.
+4. Prepare Stage B as a separate, low-rate active Game Hub workload. Before dispatch, confirm a valid staging game and the exact load-test account indexes that follow one of its teams. Limit room joins to the sender/receiver cohort; do not mass-trigger ESPN/AI game joins.
 5. Run targeted failure/recovery tests under a bounded mixed workload: API replica restart/loss, client reconnection, Redis adapter recovery, and database/Redis dependency interruption only where safely controllable in staging. Verify no message duplication/loss and no data corruption.
 6. Only after the mixed and recovery evidence, decide whether a repeat 1,000-VU feed run or a higher HTTP-only tier provides meaningful new information. Do not run an automatic VU ladder.
 7. Build architecture/cost projections for 25k–50k, 100k+, and eventual million-scale connections. Keep projections distinct from measured capacity.
@@ -124,3 +124,42 @@ Next: inspect the existing `feed_diagnostics` records for the test window. If th
 PR #65 was merged to `main` (merge commit `f2b7cd2b2ea8bfdf0ecb8f8940d67a7eb6b36e9c`). The manual workflow is `.github/workflows/phase23-5-staging-mixed-load.yml`. Dispatch it from the `main` branch in GitHub Actions. It runs 250 HTTP feed VUs and 250 authenticated passive Socket.IO connections concurrently against staging, each on its own hosted runner, with separate evidence artifacts. No active chat or Game Hub traffic is included in Stage A.
 
 The workflow is staging-locked and shares a concurrency group with the existing Phase 23 feed workflow. Do not overlap capacity runs. During the 15-minute mixed test, record per-replica API CPU/memory and PostgreSQL, Redis, and Worker peaks from Railway. Compare the time windows in both artifacts; the jobs start independently, so treat the overlap as approximate rather than assuming perfectly synchronized starts.
+
+
+## 2026-12-08 — Phase 23.5 Stage A mixed HTTP + passive Socket.IO pass
+
+**GitHub Actions run:** [#48066445732](https://github.com/torohr99/ss_new/actions/runs/48066445732)  
+**Workflow commit:** `f2b7cd2b2ea8bfdf0ecb8f8940d67a7eb6b36e9c`  
+**Staging API deployment:** `a76407e82e96a8a7dad55b602ffd79c683875f1a`  
+**Window:** 2026-12-08 13:05:48–13:22:05 UTC  
+**Workload:** 250 HTTP feed VUs (5-minute ramp, 10-minute hold, 30-second ramp-down) plus 250 authenticated passive Socket.IO connections (5-minute ramp, 15-second settle, 10-minute hold), on separate GitHub-hosted runners. The socket clients did not join game rooms or send messages.
+
+| HTTP metric | Result |
+|---|---:|
+| Requests / throughput | 91,149 / 94.66 req/s |
+| HTTP p50 / p90 / p95 / p99 | 99.53 / 117.00 / 129.32 / 206.31 ms |
+| HTTP failures | 0 / 91,149 |
+| Checks | 227,860 passed; 0 failed |
+| Completed / interrupted iterations | 45,562 / 0 |
+| Express application p95 | 39.02 ms |
+| Client-minus-app residual p95 | 89.92 ms |
+| Feed waiting p95 | 126.55 ms |
+
+The HTTP job exited 0. The human-readable k6 log confirms both latency thresholds and the HTTP-failure threshold passed. The JSON summary has the known inconsistent threshold/counter fields; use the log and exit code as authoritative.
+
+| Socket metric | Result |
+|---|---:|
+| Successful / target connections | 250 / 250 |
+| Active after settle / at hold end | 250 / 250 |
+| Unexpected disconnects / reconnect attempts | 0 / 0 |
+| Connection errors / reconnect errors | 0 / 0 |
+| Connect p50 / p95 / max | 203 / 236 / 270 ms |
+| Connections by API replica | 129 / 121 |
+| Socket runner Node RSS max | 111,828,992 bytes (~106.6 MiB) |
+| Socket runner Node CPU average / max | 0.66% / 13% of one core |
+
+HTTP runner telemetry (963 samples): host CPU average 3.09% / max 13.32%; available RAM minimum 14,936.9MB; k6 CPU average 11.17% / max 24.98% of one core; k6 RSS max 218.2MB; open FDs max 258 (limit 65,536). Socket runner telemetry (942 samples): host CPU average 0.51% / max 37.16% (brief peak); available RAM minimum 14,781.2MB; Node CPU average 0.66% / max 13% of one core; open FDs max 271 (limit 65,536). Neither runner showed sustained host CPU or memory pressure.
+
+Operator-reported Railway peaks during the test: API replica A 0.51 vCPU / 217MB; API replica B 0.38 vCPU / 161MB; PostgreSQL 0.2 vCPU / 144MB; Redis 0.0 vCPU / 10MB; Worker 0.0 vCPU / 187MB. These are reported peak values; exact simultaneity was not provided.
+
+**Decision:** Stage A passes. This establishes one bounded mixed workload of 250 HTTP VUs plus 250 passive authenticated sockets on the reported two-replica topology. It is not 500 HTTP VUs, 500 unique users, active chat load, or a general concurrent-user capacity certification. No infrastructure scaling or pool tuning is justified. Proceed to a separately gated, low-rate active Game Hub sender stage only after confirming a valid staging game and follower accounts.

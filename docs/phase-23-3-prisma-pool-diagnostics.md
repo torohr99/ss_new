@@ -42,3 +42,14 @@ For run #47967817318, the operator found neither sampler records nor sampler err
 The original guard incorrectly assumed `NODE_ENV=staging` and a `RAILWAY_PROJECT_NAME` environment variable. The actual staging service correctly uses `NODE_ENV=production`, and the Railway project name is configured at project level rather than exposed as that environment variable. The sampler now uses an explicit app-level deployment marker, `SPORTSMACK_DEPLOYMENT_ENV=staging`, alongside the temporary opt-in flag. Tests cover the actual staging configuration with `NODE_ENV=production`.
 
 No repeat 1,000-VU run is planned solely to recover missing telemetry. Do not change pool size, API replicas, PostgreSQL, Redis, or Worker resources without evidence.
+
+
+## 2026-12-08 — Phase 23.5 run #48066445732 pool observations
+
+The PR #66 startup-status fix was deployed to staging at `a76407e82e96a8a7dad55b602ffd79c683875f1a`. The sampler emitted records from both API replicas during the mixed HTTP + passive-socket test. Each replica reported three open Prisma pool connections.
+
+Across the supplied 10-second samples, the pool periodically reached 3 busy / 0 idle connections. Instantaneous `prisma_client_queries_wait` was usually zero, with brief samples of 1, 2, 4, and 8 waiting queries. The sampled query-wait histogram means were generally approximately 0.1–3.4ms. Most observations fell in the 0–1ms and 1–5ms buckets; some windows had observations in the 10–50ms bucket, and a small number in the 50–100ms and 100–500ms buckets. No supplied sample had any observation above 500ms; the 1,000ms-and-higher buckets were zero. Three observations in one window fell in the 100–500ms bucket. This is intermittent pool contention, not evidence of a sustained queue.
+
+Prisma client and datasource query-duration histogram means in the supplied samples were generally a few milliseconds. Operator-reported PostgreSQL peak utilization was 0.2 vCPU / 144MB; Redis was 0.0 vCPU / 10MB. The pool data therefore does not justify increasing `connection_limit`, changing `pool_timeout`, adding API replicas, or scaling PostgreSQL. Keep the current pool configuration and revisit only if a repeatable latency regression coincides with sustained wait counts or materially elevated wait histograms.
+
+**Operational cleanup:** remove `PRISMA_POOL_DIAGNOSTICS_ENABLED` from the staging API service and redeploy after this bounded capture. Keep `SPORTSMACK_DEPLOYMENT_ENV=staging` only as the non-secret staging identity marker if desired; the sampler remains disabled unless the explicit opt-in flag is also present. Do not set the marker or opt-in flag in production.
