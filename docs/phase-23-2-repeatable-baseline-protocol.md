@@ -1,6 +1,6 @@
 # Phase 23.2 — repeatable large-fixture capacity baseline
 
-**Status:** 250- and 500-VU baselines passed; 1,000-VU run failed the p95 latency gate; diagnose before further progression  
+**Status:** 250-, 500-, and 1,000-VU feed baselines passed; earlier 1,000-VU p95 failure was not reproduced in the instrumented 2026-12-08 run  
 **Environment:** staging only  
 **Production load tests:** prohibited  
 **Prerequisite:** a generator independently qualified for the selected VU tier, with synchronized host/process telemetry and approved secure secret injection.
@@ -52,11 +52,11 @@ After the 25-VU GitHub-hosted runner smoke test, higher tiers are qualified thro
 | Qualification 3 | 100 | 25 | 3 min | 5 min | Proceed only if 50-VU run has headroom |
 | Baseline A | 250 | 25 | 5 min | 10 min | **Passed 2026-12-07** |
 | Baseline B | 500 | 25 | 8 min | 10 min | **Passed 2026-12-07; see results below** |
-| Baseline C | 1,000 | 25 | 12 min | 15 min | **Run 2026-12-07; failed p95 threshold. Do not certify; diagnose before rerun** |
+| Baseline C | 1,000 | 25 | 12 min | 15 min | **Passed 2026-12-08; see run #47967817318 below** |
 | Diagnostic tier | 750 | 25 | 10 min | 10 min | Added to locate the concurrency knee and collect bounded per-operation timings |
 | Extended baseline | 1,000 | 25 | 5 min | 30 min | Requires a passing short 1,000-VU run and repeatability evidence |
 
-The table is a controlled progression, not permission to run every tier automatically. Each tier must be reviewed against the previous tier's generator and service telemetry. The 50-VU tier was intentionally skipped and is not represented as a completed test. The 1,000-VU run did reach its target VUs and completed all iterations, but it failed the p95 latency threshold; it is not a passing application-capacity result. The current staging workflow has 25 provisioned load-test accounts, and all tiers reuse that pool. At higher tiers, retain the 25-account pool unless a separately reviewed staging fixture change provisions more accounts; record the actual pool size. Multiple VUs may share an account, so this synthetic read-only feed workload does not represent unique users.
+The table is a controlled progression, not permission to run every tier automatically. Each tier must be reviewed against the previous tier's generator and service telemetry. The 50-VU tier was intentionally skipped and is not represented as a completed test. The first 1,000-VU run (#47898237924) reached its target but failed the p95 latency threshold. A later instrumented 1,000-VU run (#47967817318) passed all thresholds and completed the full hold; the earlier failure was not reproduced. The current staging workflow has 25 provisioned load-test accounts, and all tiers reuse that pool. At higher tiers, retain the 25-account pool unless a separately reviewed staging fixture change provisions more accounts; record the actual pool size. Multiple VUs may share an account, so this synthetic read-only feed workload does not represent unique users.
 
 ## Pass, hold, and stop criteria
 
@@ -226,3 +226,42 @@ Application request p95 was 3,846.04ms; client-minus-app residual p95 32.42ms; r
 Runner: host CPU avg6.47%/max29.07%; available memory min14.4GB; k6 CPU avg24.97% of one core/max81.99%; k6 RSS max676.5MB; open FDs max1,008. Operator Railway observations: API 449MB/1.8 vCPU combined (individual peaks 295/152MB and 0.96/0.95 vCPU), PostgreSQL144MB/0.5vCPU, Redis11MB/0vCPU, Worker72MB/0vCPU. These metrics do not establish CPU/memory saturation, but pool waits and internal queueing remain possible.
 
 **Decision:** application capacity at 1,000 VUs is not certified. Inspect existing per-feed diagnostic logs and database connection/query evidence before changing infrastructure or rerunning at higher load. The new 750-VU diagnostic tier is intended to collect bounded per-operation timing evidence; it is not a substitute for a passing 1,000-VU baseline.
+
+
+## Phase 23.2 — instrumented 1,000-VU baseline (2026-12-08)
+
+**GitHub Actions run:** [47967817318](https://github.com/torohr99/ss_new/actions/runs/47967817318)  
+**Profile:** 1,000 VUs; 25 shared accounts; 12-minute ramp; 15-minute hold; 30-second rampdown  
+**Result:** PASS; k6 exit code 0; all configured thresholds passed.
+
+- 610,899 HTTP requests; 363.03 requests/second.
+- 305,437 iterations; zero interrupted iterations.
+- Zero HTTP failures.
+- 1,527,235 checks passed; zero failed.
+- HTTP p50 85.19ms; p90 98.43ms; p95 109.14ms; p99 180.20ms; max 1.54s.
+- Express request-duration p95 25.02ms.
+- Feed waiting-time p95 106.95ms.
+- Client-minus-app residual p95 84.00ms.
+
+### Synchronized runner telemetry
+
+1,682 telemetry samples covered the test:
+
+- Host CPU average 10.53%, maximum 41.13%.
+- Available memory average 14,580MB, minimum 14,330MB.
+- k6 process CPU average 40.75%, maximum 97.87% of one core.
+- k6 RSS maximum 780MB.
+- k6 open file descriptors maximum 1,008; limit 65,536.
+- Four host CPU cores.
+
+No host-wide CPU or memory saturation was observed. The k6 process approached one core at peak, so generator CPU is a relevant constraint for higher tiers. No additional 1,000-VU retest is warranted solely to reconfirm this result.
+
+### Interpretation
+
+The successful run is a 1,000-VU read-only feed baseline using 25 reused accounts. It is not 1,000 unique users, not a mixed HTTP/Socket.IO workload, and not evidence of million-user capacity. The earlier 1,000-VU latency failure (#47898237924) remains part of the historical record but was not reproduced.
+
+The Railway excerpts supplied with this run show `feed_diagnostics` from both API replicas, not `prisma_pool_diagnostics`. Feed timings in the supplied samples are generally single-digit to low-tens of milliseconds. They support the healthy feed timings observed by k6, but they do not establish whether Prisma pool waits occurred. Pool conclusions require the actual per-replica Prisma metrics records.
+
+### Revised progression
+
+Do not run 1,500-, 2,000-, or higher-VU feed-only tests just to build a VU ladder. The next meaningful capacity gate is a controlled mixed workload with separately stated HTTP VUs, persistent Socket.IO connections, active chat senders, and measured event rates. Then run targeted failure/recovery tests. Keep all tests staging-only and retain the fixture until those tests are complete.
