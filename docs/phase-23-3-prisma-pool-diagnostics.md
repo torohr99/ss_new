@@ -94,3 +94,12 @@ The earlier 1,000-VU latency failure is not reproduced in this run. Do not chang
 3. If the pool data is inconclusive, do one targeted diagnostic run only if the missing data materially blocks the pool decision. Otherwise proceed without pool tuning.
 4. Move to a mixed workload that combines feed requests with a measured number of persistent Socket.IO connections and active chat senders. Do not simply increase HTTP VUs and call that a general user-capacity test.
 5. After mixed-workload and failure/recovery gates, perform cost and architecture modelling for larger connection populations.
+
+
+## 2026-12-08 — no Prisma sampler records found
+
+The operator checked the staging API logs for both `prisma_pool_diagnostics` and `prisma_pool_diagnostics_error`; neither event was present. The supplied records from the run were feed diagnostics only. The Prisma-pool result is therefore **inconclusive**, not evidence of zero pool waiting.
+
+Code review found that the sampler returned silently whenever any of its three staging guards did not match. It also waited for the first 10-second interval before emitting a sample. A follow-up change now emits a low-risk startup status record that identifies only the names of unmet guards (never their values), reports an unavailable Prisma metrics API explicitly, and takes its first sample immediately when enabled.
+
+No repeat 1,000-VU run is planned solely to recover this missing telemetry. Keep the current passing 1,000-VU feed result and proceed to the mixed-workload test. If a later pool-specific decision genuinely requires the missing evidence, first verify the startup status event on both replicas; only then consider a short, bounded staging diagnostic.
