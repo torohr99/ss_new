@@ -26,10 +26,14 @@ const HISTOGRAM_KEYS = [
   'prisma_datasource_queries_duration_histogram_ms'
 ];
 
+function getUnmetGuards(env = process.env) {
+  return Object.entries(REQUIRED_ENV)
+    .filter(([key, value]) => env[key] !== value)
+    .map(([key]) => key);
+}
+
 function isPrismaPoolDiagnosticsEnabled(env = process.env) {
-  return Object.entries(REQUIRED_ENV).every(
-    ([key, value]) => env[key] === value
-  );
+  return getUnmetGuards(env).length === 0;
 }
 
 function pickValues(entries, keys) {
@@ -122,18 +126,37 @@ function diffPrismaMetrics(current, previous) {
 }
 
 function startPrismaPoolDiagnostics(prisma, logger, env = process.env) {
-  if (!isPrismaPoolDiagnosticsEnabled(env)) return null;
-
-  if (!prisma || !prisma.$metrics || typeof prisma.$metrics.json !== 'function') {
-    logger.warn('Prisma pool diagnostics requested but Prisma metrics are unavailable');
+  const unmetGuards = getUnmetGuards(env);
+  if (unmetGuards.length > 0) {
+    logger.info(JSON.stringify({
+      event: 'prisma_pool_diagnostics_status',
+      status: 'disabled',
+      unmetGuards
+    }));
     return null;
   }
+
+  if (!prisma || !prisma.$metrics || typeof prisma.$metrics.json !== 'function') {
+    logger.warn(JSON.stringify({
+      event: 'prisma_pool_diagnostics_status',
+      status: 'unavailable',
+      reason: 'prisma_metrics_api_unavailable'
+    }));
+    return null;
+  }
+
+  logger.info(JSON.stringify({
+    event: 'prisma_pool_diagnostics_status',
+    status: 'started',
+    intervalMs: INTERVAL_MS,
+    replicaId: env.RAILWAY_REPLICA_ID || 'unknown'
+  }));
 
   let previous = null;
   let previousTimestamp = null;
   let sampleInProgress = false;
 
-  const timer = setInterval(async () => {
+  const sample = async () => {
     if (sampleInProgress) return;
     sampleInProgress = true;
 
@@ -163,14 +186,18 @@ function startPrismaPoolDiagnostics(prisma, logger, env = process.env) {
     } finally {
       sampleInProgress = false;
     }
-  }, INTERVAL_MS);
+  };
 
+  // Emit immediately so a short diagnostic window still has a first sample.
+  void sample();
+  const timer = setInterval(sample, INTERVAL_MS);
   if (typeof timer.unref === 'function') timer.unref();
   return () => clearInterval(timer);
 }
 
 module.exports = {
   INTERVAL_MS,
+  getUnmetGuards,
   isPrismaPoolDiagnosticsEnabled,
   compactPrismaMetrics,
   diffPrismaMetrics,
