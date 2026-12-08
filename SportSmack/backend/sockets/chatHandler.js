@@ -269,6 +269,7 @@ module.exports = function(io) {
           });
         }
 
+        const comp = gameSummary.header.competitions[0];
         let readOnly = false;
         let readOnlyReason = '';
         
@@ -281,7 +282,6 @@ module.exports = function(io) {
               readOnly = true;
               readOnlyReason = 'Game data unavailable';
           } else {
-          const comp = gameSummary.header.competitions[0];
           const state = comp.status.type.state; // 'pre', 'in', 'post'
           
           // Map user's followed teams to this game to see if they belong
