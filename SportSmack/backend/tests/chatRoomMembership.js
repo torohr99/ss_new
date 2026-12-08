@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const Module = require('node:module');
 const path = require('node:path');
 
-function loadChatHandler(prismaOverrides = {}) {
+function loadChatHandler(prismaOverrides = {}, sportsApiOverrides = {}) {
   const handlerPath = path.resolve(
     __dirname,
     '../sockets/chatHandler.js'
@@ -64,7 +64,8 @@ function loadChatHandler(prismaOverrides = {}) {
           }
         ]
       }
-    })
+    }),
+    ...sportsApiOverrides
   };
 
   const mocks = {
@@ -166,6 +167,32 @@ test('unsupported league does not add the socket to a game room', async () => {
 
   assert.equal(response.success, false);
   assert.deepEqual(socket.joinedRooms, []);
+});
+
+test('unavailable game summary rejects the join without adding room membership', async () => {
+  const { setupChatSockets } = loadChatHandler(
+    {},
+    { getGameSummary: async () => null }
+  );
+  const io = createIo();
+  const socket = createConnectedSocket();
+  setupChatSockets(io);
+  io.connect(socket);
+
+  const response = await new Promise(resolve => {
+    socket.handlers.get('join_game')(
+      {
+        league: 'testleague',
+        gameId: 'game-unavailable'
+      },
+      resolve
+    );
+  });
+
+  assert.equal(response.success, false);
+  assert.match(response.message, /temporarily unavailable/i);
+  assert.deepEqual(socket.joinedRooms, []);
+  assert.equal(socket.gameContext, undefined);
 });
 
 test('game room membership is added only after game history loads successfully', async () => {
