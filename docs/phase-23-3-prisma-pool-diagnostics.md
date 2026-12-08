@@ -1,6 +1,6 @@
 # Phase 23.3 — Direct Prisma connection-pool diagnostics
 
-**Status:** staging implementation proposed; run only after the PR is merged and the staging API deploys it  
+**Status:** implemented on staging; 1,000-VU diagnostic feed run passed; per-replica Prisma metric records still need confirmation  
 **Scope:** staging API only; no production changes  
 **Purpose:** directly determine whether Prisma is queueing feed queries while waiting for a pool connection
 
@@ -54,3 +54,43 @@ After this PR is merged into `staging` and the staging API is deployed:
 ## Phase 23 efficiency rule
 
 Do not repeat the 25-, 100-, 250-, or 750-VU tests merely to reconfirm already-passing results. Do not run every intermediate tier. The next test is the single instrumented 1,000-VU diagnostic because that is the tier with the unresolved p95 failure. Once its cause is isolated and the fix (if any) is validated, repeat only the highest relevant passing tier and the 1,000-VU gate. Keep all tests staging-only and retain the synthetic fixture until Phase 23 is complete.
+
+
+## 2026-12-08 — 1,000-VU diagnostic outcome
+
+The instrumented staging run completed successfully:
+
+- GitHub Actions run: [#47967817318](https://github.com/torohr99/ss_new/actions/runs/47967817318)
+- Profile: 1,000 VUs, 12-minute ramp, 15-minute hold, 30-second rampdown
+- Accounts: 25 staging load-test accounts reused by the VUs
+- HTTP requests: 610,899; average 363.03 requests/second
+- Iterations: 305,437; zero interrupted
+- HTTP failures: zero
+- Checks: 1,527,235 passed; zero failed
+- HTTP p95: 109.14 ms; p99: 180.20 ms
+- Express request-duration p95: 25.02 ms
+- Feed waiting-time p95: 106.95 ms
+- Client-minus-app residual p95: 84.00 ms
+- k6 exit code: 0; all configured thresholds passed
+
+Runner telemetry (1,682 samples) showed host CPU averaging 10.53% and peaking at 41.13%; available memory averaged 14,580 MB and bottomed at 14,330 MB. The k6 process averaged 40.75% of one core and peaked at 97.87% of one core; RSS peaked at 780 MB and open file descriptors peaked at 1,008 (runner limit 65,536). Host-wide CPU and memory saturation were not observed. The k6 process itself is becoming a more relevant limit to monitor as load increases.
+
+This is a successful 1,000-VU **read-only feed workload** result, not a 1,000-unique-user result, not a mixed workload, and not proof of million-user capacity.
+
+### Important log distinction
+
+The Railway snippets supplied for this run contain `event: "feed_diagnostics"`, not `event: "prisma_pool_diagnostics"`. They demonstrate that both API replicas handled sampled feed requests with low application timings (the supplied samples are mostly approximately 3–20 ms, with one at 33.93 ms). They do **not** expose Prisma pool gauges or wait histograms.
+
+To complete the pool investigation, capture at least one `prisma_pool_diagnostics` JSON record from each replica during the test. Each record should contain `counters`, `gauges`, and `histograms`; compare `prisma_client_queries_wait` and `prisma_client_queries_wait_histogram_ms` specifically. If those records were not emitted, the sampler result is inconclusive and must not be described as zero pool waiting.
+
+### Revised decision
+
+The earlier 1,000-VU latency failure is not reproduced in this run. Do not change pool size, API replicas, PostgreSQL, Redis, or Worker resources based on the earlier failure alone. First inspect the per-replica Prisma metric records. If pool waiting is negligible, close this investigation without tuning the pool and proceed to the next representative workload gate. If waiting is material, perform one controlled pool experiment with an explicit PostgreSQL connection budget.
+
+### Efficient next steps
+
+1. Preserve this passing 1,000-VU result as the current staging feed capacity baseline.
+2. Confirm both per-replica `prisma_pool_diagnostics` records from the run; do not repeat the 1,000-VU test just to obtain them if the existing Railway log retention still contains them.
+3. If the pool data is inconclusive, do one targeted diagnostic run only if the missing data materially blocks the pool decision. Otherwise proceed without pool tuning.
+4. Move to a mixed workload that combines feed requests with a measured number of persistent Socket.IO connections and active chat senders. Do not simply increase HTTP VUs and call that a general user-capacity test.
+5. After mixed-workload and failure/recovery gates, perform cost and architecture modelling for larger connection populations.
