@@ -1,0 +1,191 @@
+name: Phase 23.5B staging mixed HTTP, Socket.IO, and Game Hub messages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Do not overlap the feed-only or Stage A capacity workflows.
+concurrency:
+  group: phase23-staging-load-generator
+  cancel-in-progress: false
+
+jobs:
+  http-feed:
+    name: HTTP feed workload (250 VUs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment:
+      name: staging-load-test
+    env:
+      BASE_URL: https://sportsmack-api-staging-production.up.railway.app
+      FRONTEND_URL: https://ss-new-backendfromr-git-staging-sport-smack.vercel.app
+      VUS: "250"
+      USER_COUNT: "25"
+      RAMP: "true"
+      RAMP_DURATION: "5m"
+      HOLD_DURATION: "10m"
+      TEST_EMAIL_PREFIX: loadtest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned k6
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            "https://github.com/grafana/k6/releases/download/v2.2.0/k6-v2.2.0-linux-amd64.tar.gz" \
+            --output /tmp/k6.tar.gz
+          mkdir -p /tmp/k6-extract
+          tar -xzf /tmp/k6.tar.gz -C /tmp/k6-extract
+          K6_BINARY="$(find /tmp/k6-extract -type f -name k6 -print -quit)"
+          test -n "$K6_BINARY"
+          sudo install "$K6_BINARY" /usr/local/bin/k6
+          k6 version
+      - name: Verify exact staging destination
+        run: |
+          test "$BASE_URL" = "https://sportsmack-api-staging-production.up.railway.app"
+          test "$FRONTEND_URL" = "https://ss-new-backendfromr-git-staging-sport-smack.vercel.app"
+      - name: Run HTTP feed profile
+        shell: bash
+        env:
+          TEST_PASSWORD: ${{ secrets.SPORTSMACK_TEST_PASSWORD }}
+          LOAD_TEST_SECRET: ${{ secrets.SPORTSMACK_LOAD_TEST_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          { echo "ulimit_n=$(ulimit -n)"; echo "nproc=$(nproc)"; } > artifacts/runner-limits.txt
+          set +e
+          k6 run --summary-export artifacts/k6-summary.json --out json=artifacts/k6-metrics.json SportSmack/load-tests/api-feed-persistent-oss.js 2>&1 | tee artifacts/k6.log
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "$code" > artifacts/k6-exit-code.txt
+          exit "$code"
+      - name: Sanitize k6 summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("artifacts/k6-summary.json")
+          if p.exists():
+              try:
+                  d = json.loads(p.read_text(encoding="utf-8"))
+              except Exception:
+                  p.unlink(missing_ok=True)
+              else:
+                  d.pop("setup_data", None)
+                  p.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+                  json.loads(p.read_text(encoding="utf-8"))
+          PY
+      - name: Upload HTTP evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase23-5b-http-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30
+
+  passive-sockets:
+    name: Passive authenticated sockets (250 connections)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment:
+      name: staging-load-test
+    env:
+      BASE_URL: https://sportsmack-api-staging-production.up.railway.app
+      FRONTEND_URL: https://ss-new-backendfromr-git-staging-sport-smack.vercel.app
+      TARGET_CONNECTIONS: "250"
+      USER_COUNT: "25"
+      RAMP_SECONDS: "300"
+      HOLD_SECONDS: "600"
+      LOGIN_DELAY_MS: "1000"
+      TEST_EMAIL_PREFIX: loadtest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: SportSmack/backend/package-lock.json
+      - name: Install backend runtime dependencies
+        working-directory: SportSmack/backend
+        run: npm ci --omit=dev
+      - name: Verify exact staging destination
+        run: |
+          test "$BASE_URL" = "https://sportsmack-api-staging-production.up.railway.app"
+          test "$FRONTEND_URL" = "https://ss-new-backendfromr-git-staging-sport-smack.vercel.app"
+      - name: Run passive socket profile
+        working-directory: SportSmack/backend
+        env:
+          TEST_PASSWORD: ${{ secrets.SPORTSMACK_TEST_PASSWORD }}
+          LOAD_TEST_SECRET: ${{ secrets.SPORTSMACK_LOAD_TEST_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          { echo "ulimit_n=$(ulimit -n)"; echo "nproc=$(nproc)"; } > artifacts/runner-limits.txt
+          node scripts/phase22SocketLoad.js 2>&1 | tee artifacts/socket-load.log
+      - name: Upload passive socket evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase23-5b-passive-sockets-${{ github.run_id }}
+          path: SportSmack/backend/artifacts/
+          if-no-files-found: warn
+          retention-days: 30
+
+  gamehub-active:
+    name: Game Hub room (10 sockets, 1 sender)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: staging-load-test
+    env:
+      BASE_URL: https://sportsmack-api-staging-production.up.railway.app
+      FRONTEND_URL: https://ss-new-backendfromr-git-staging-sport-smack.vercel.app
+      GAME_LEAGUE: nfl
+      GAME_ID: "401873114"
+      TEST_ACCOUNT_INDEX: "1"
+      TARGET_CONNECTIONS: "10"
+      RAMP_SECONDS: "60"
+      HOLD_SECONDS: "600"
+      MESSAGE_INTERVAL_SECONDS: "30"
+      TEST_EMAIL_PREFIX: loadtest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: SportSmack/backend/package-lock.json
+      - name: Install backend runtime dependencies
+        working-directory: SportSmack/backend
+        run: npm ci --omit=dev
+      - name: Verify exact staging-only Game Hub target
+        run: |
+          set -euo pipefail
+          test "$BASE_URL" = "https://sportsmack-api-staging-production.up.railway.app"
+          test "$FRONTEND_URL" = "https://ss-new-backendfromr-git-staging-sport-smack.vercel.app"
+          test "$GAME_LEAGUE" = "nfl"
+          test "$GAME_ID" = "401873114"
+          test "$TEST_ACCOUNT_INDEX" = "1"
+      - name: Validate and run Game Hub workload
+        working-directory: SportSmack/backend
+        env:
+          TEST_PASSWORD: ${{ secrets.SPORTSMACK_TEST_PASSWORD }}
+          LOAD_TEST_SECRET: ${{ secrets.SPORTSMACK_LOAD_TEST_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          node --check scripts/phase23GameHubLoad.js
+          { echo "ulimit_n=$(ulimit -n)"; echo "nproc=$(nproc)"; } > artifacts/runner-limits.txt
+          node scripts/phase23GameHubLoad.js 2>&1 | tee artifacts/gamehub-load.log
+      - name: Upload Game Hub evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase23-5b-gamehub-${{ github.run_id }}
+          path: SportSmack/backend/artifacts/
+          if-no-files-found: warn
+          retention-days: 30
