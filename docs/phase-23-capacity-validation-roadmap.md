@@ -358,4 +358,38 @@ Railway returned 359 ten-second Prisma pool samples (180/179 across the two API 
 
 Post-run PostgreSQL stats showed 23/100 connections (22 idle, 1 active), 100% cache hit, no blocked queries, deadlocks, or temp files. The three-hour service metrics window peaked at approximately 0.707 vCPU / 185MB for PostgreSQL, 5.62 vCPU / 585MB for the API service (combined service metric), 0.0069 vCPU / 14.6MB for Redis, and 0.039 vCPU / 174MB for the Worker. These are window maxima, not necessarily simultaneous. No API error-level logs were returned for the test window. Generator telemetry remained healthy: host CPU averaged 7.97% (max 22.11%); k6 CPU averaged 30.98% of one core (max 76.9%); RSS peaked at 767MB; file descriptors peaked at 1,008.
 
-**Decision:** the 10-connection staging API pool adjustment has strong first-pass evidence of resolving the prior pool-acquisition bottleneck for this 1,000-VU feed profile. The API pools did reach their 10-connection ceiling, but queue depth and acquisition wait remained very low and PostgreSQL retained substantial connection headroom. The feed-stage replica disparity also disappeared in this run. Do not increase the VU tier yet: repeat the identical profile once more to establish repeatability, then proceed to the controlled staging recovery exercise. Production and Worker remain unchanged.
+**Decision:** this is the second comparable post-pool 1,000-VU pass. Together with #48378754977, it establishes repeatability for this exact read-only feed profile. The API pools reached 10 connections, but measured acquisition wait remained low and feed/runtime samples were balanced across replicas. Do not increase the VU tier yet: complete the controlled staging one-replica recovery exercise first. Production and Worker remain unchanged.
+
+
+## 2026-12-09 — Second post-pool 1,000-VU pass and repeatability gate
+
+**GitHub Actions run:** [#48394610999](https://github.com/torohr99/ss_new/actions/runs/48394610999)  
+**Workflow commit:** `3911fc9e9c6f87935971386db5539359ecdf4569`  
+**Profile:** 1,000 VUs, 25 shared staging accounts, 12-minute ramp, 15-minute hold, 30-second ramp-down.
+
+| Metric | Result |
+|---|---:|
+| HTTP requests | 606,269 |
+| Throughput | 360.21 req/s |
+| HTTP p50 / p90 / p95 / p99 | 93.72 / 124.30 / 160.21 / 312.20 ms |
+| Maximum HTTP duration | 3.42 s |
+| HTTP failures | 0 / 606,269 |
+| Functional checks | 1,515,660 passed; 0 failed |
+| Interrupted iterations | 0 |
+| Express application p95 | 42.35 ms |
+| Client-minus-app residual p95 | 115.95 ms |
+| Feed waiting p95 | 147.39 ms |
+
+The second pass is comparable to #48378754977: request volume and throughput were nearly identical; p95/p99 remained well below the 2s/5s thresholds. The two runs establish repeatability only for this exact read-only feed workload and 25 shared staging accounts.
+
+### Railway correlation
+
+Across the 20:05–20:40 UTC diagnostic window, Railway returned 420 ten-second Prisma pool samples (210 per replica), 501 feed samples (250/251 across replicas), 52 runtime samples, and no API error-level log entries. Both pools reached 10 open / 10 busy connections; maximum waiting-query gauges were 31 and 19. The aggregated wait histogram mean was approximately 0.52ms and 0.53ms per replica. Feed sample medians were 14.73ms and 15.62ms; maximum sampled feed durations were approximately 219ms on each replica. Runtime samples showed active HTTP request maxima of 29 and 22, event-loop delay p95 maxima of 30–34ms, and RSS maxima around 311MB/308MB.
+
+Three-hour Railway service metrics window maxima: API ~5.11 vCPU / 0.695GB RAM; PostgreSQL ~0.734 vCPU / 0.186GB; Worker ~0.039 vCPU / 0.172GB; Redis ~0.0068 vCPU / 0.0146GB. These are window maxima, not simultaneous readings. Post-run PostgreSQL snapshot: 23/100 connections (1 active, 22 idle), 100% cache hit, no blocked queries, deadlocks, or temp files.
+
+### Evidence handling note
+
+The sanitized `k6-summary.json` has internally inconsistent threshold booleans and `http_req_failed` pass/fail counters despite k6 exiting 0 and the human-readable log showing passing p95/p99 threshold marks, 0.00% HTTP failures, and all checks passing. The workflow's `run-assessment.json` correctly parses the human-readable log and records the run as passed. Retain the full artifact and use the raw k6 log, exit code, request metrics, and assessment together; repair summary interpretation separately rather than treating its inconsistent flags as a test failure.
+
+**Decision:** the 1,000-VU post-pool repeatability gate is met. Next is the controlled, staging-only one-replica restart/reconnect exercise. Do not advance to 1,250 VUs until recovery passes.

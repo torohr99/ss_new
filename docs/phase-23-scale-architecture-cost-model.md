@@ -13,7 +13,7 @@ Validated workload evidence:
 - Feed: 250 VUs, 25 shared test accounts; Stage B passed 91,313 requests at 94.83 req/s, p95 114.94ms, p99 174.81ms, zero HTTP failures.
 - Passive realtime: 250 authenticated sockets, 250 stable through a 10-minute hold, zero disconnects/reconnects.
 - Active Game Hub: 10 room sockets, one sender account, 20 messages/10 minutes; all 20 delivered exactly once to all room sockets and persisted exactly once.
-- Feed-only 1,000-VU: two passes (p95 109.14ms / p99 180.20ms and p95 1.07s / p99 2.03s) and two p95 failures (3.874s and 3.610s); repeatability under one consistent post-adjustment configuration is not established.
+- Feed-only 1,000-VU: two post-pool-adjustment passes (#48378754977: p95 120.95ms / p99 188.93ms; #48394610999: p95 160.21ms / p99 312.20ms), each with zero HTTP failures and zero failed checks. Two earlier pre-adjustment p95 failures (3.874s and 3.610s) remain documented; repeatability is now established for the post-adjustment 1,000-VU read-only feed profile.
 - Run #48355714751 confirmed pool contention with both API replicas at 3/3 busy connections, waiting-query gauges peaking at 790/399, average Prisma acquisition waits of 110ms/31ms, and datasource execution averages of 1.21ms/1.07ms. The staging API-only pool adjustment to 10 was then tested in run #48378754977: 608,099 requests at 361.26 req/s, p95 120.95ms / p99 188.93ms, zero HTTP failures/check failures. Both pools reached 10/10 busy, but waiting-query gauges peaked at only 3/6 and mean acquisition waits fell to ~0.144ms/0.113ms. Feed diagnostic p95 was 25.36ms / 20.65ms across replicas, and active request maxima were 22/17. PostgreSQL's post-run snapshot was 23/100 connections, 100% cache hit, no blocked queries/deadlocks/temp files; three-hour CPU peak was ~0.707 vCPU and RAM peak ~185MB. The first post-adjustment pass strongly supports the pool change; a second comparable pass is required.
 
 These are bounded synthetic workloads. They are not a measured capacity curve for 25k–1M concurrent connections.
@@ -63,7 +63,7 @@ Do not multiply a 10-minute peak snapshot by 30 days. Capture average usage and 
 
 ## 5. Scale decision gates
 
-- **Before 1,250 VUs:** apply and validate the bounded staging-only API pool adjustment (3 to 10 connections per API process, Worker remains 3), then obtain two comparable 1,000-VU passes; inspect per-replica request balance and runner/Railway metrics.
+- **Before 1,250 VUs:** the staging-only API pool adjustment (10 connections per API process; Worker remains 3) has passed two comparable 1,000-VU runs. Complete the controlled one-replica restart/reconnect/rejoin recovery drill first; only then consider 1,250 VUs.
 - **Before increasing persistent sockets:** demonstrate a controlled replica restart, client reconnect, room rejoin, and exactly-once message behavior under bounded load.
 - **Before separating API/realtime fleets:** show event-loop or CPU contention in the shared deployment.
 - **Before increasing Redis topology:** show pub/sub throughput, latency, or memory limits under active fanout.
@@ -73,7 +73,7 @@ Do not multiply a 10-minute peak snapshot by 30 days. Capture average usage and 
 
 ## 6. Known gaps to close
 
-- Repeatability remains open: two 1,000-VU passes and two p95 failures (3.874s and 3.610s); the latest run confirms pool contention and a residual replica request imbalance. A staging-only pool increase is the next experiment.
+- Repeatability at 1,000 VUs is established by two post-adjustment passes; the two pre-adjustment p95 failures remain historical evidence. Pool contention is resolved for this workload, with low acquisition waits and balanced feed/runtime samples.
 - Complete a staging-only API replica restart/reconnect exercise.
 - Capture exact Stage B Railway per-service peak CPU/RAM and runner host telemetry in future artifacts.
 - Capture actual billing-period averages and egress before publishing monthly cost scenarios.
@@ -103,3 +103,12 @@ The first identical 1,000-VU feed run after the staging API pool change (10 conn
 Both API pools reached 10 open/busy connections, but maximum waiting-query gauges were only 3/6 and mean acquisition waits were ~0.144ms/0.113ms. The 501 feed samples showed p95 feed duration of 25.36ms and 20.65ms across replicas; sampled active HTTP request maxima were 22 and 17. PostgreSQL post-run stats showed 23/100 connections, 100% cache hit, and no blocked queries/deadlocks/temp files. This is strong first-pass validation of the pool change, not yet repeatability certification.
 
 **Next gate:** repeat the same 1,000-VU profile once more under the unchanged staging configuration. If it passes, proceed to the bounded staging replica-restart/reconnect exercise. Do not move to 1,250 VUs or change production/Worker/database/Redis topology before those gates.
+
+
+## Dec 9, 2026 — second post-pool 1,000-VU pass
+
+Run [#48394610999](https://github.com/torohr99/ss_new/actions/runs/48394610999) passed the identical 1,000-VU profile: 606,269 requests at 360.21 req/s, p95 160.21ms / p99 312.20ms, zero HTTP failures, 1,515,660 successful checks, and zero interrupted iterations. This is the second comparable pass after the staging API pool increased to 10 per replica; Worker remains 3 and production remains unchanged.
+
+Railway diagnostics returned 420 pool samples, 501 feed samples, and 52 runtime samples. Both API pools reached 10 busy/open connections; waiting-query gauges peaked at 31/19 and histogram mean wait was ~0.52ms/0.53ms. Feed medians were 14.73ms/15.62ms across replicas. Runtime active-request maxima were 29/22; event-loop delay p95 maxima were ~30–34ms. No API error-level logs were returned. Three-hour metrics maxima: API ~5.11 vCPU / 0.695GB, PostgreSQL ~0.734 vCPU / 0.186GB, Worker ~0.039 vCPU / 0.172GB, Redis ~0.0068 vCPU / 0.0146GB. Post-run PostgreSQL stats were 23/100 connections, 100% cache hit, and no blocked queries/deadlocks/temp files.
+
+**Decision:** repeatability is established for the measured 1,000-VU read-only feed profile. Controlled one-replica recovery remains the next gate before any 1,250-VU test. No 25k–1M socket capacity is demonstrated.
