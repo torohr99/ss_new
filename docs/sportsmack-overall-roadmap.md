@@ -1,6 +1,6 @@
 # SportSmack — Overall Platform Upgrade Roadmap
 
-**Last updated:** 2026-12-09  
+**Last updated:** 2026-12-09 (after run #48345544964)  
 **Current program:** Phase 23 — capacity validation and scale-readiness  
 **Operating rule:** all load, chaos, and recovery exercises are staging-only. Production changes require their own review, deploy gate, and smoke verification.
 
@@ -10,7 +10,7 @@
 |---|---|---:|---:|---|
 | 21 | Reliability, backups, outage/recovery/security runbooks | Complete | 100% | Maintain scheduled backups and periodically verify restore procedure |
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
-| 23 | Capacity validation and scale-readiness certification | In progress | ~65% | Repeat 1,000-VU feed baseline, complete controlled failure/recovery, finalize cost/architecture model, publish certification |
+| 23 | Capacity validation and scale-readiness certification | In progress | ~65% | Resolve per-replica backlog/Prisma pool question, achieve repeatable 1,000-VU passes, complete recovery testing, finalize actual cost model, publish certification |
 | 24 | Launch and operational acceptance | Not started | 0% | Production readiness review, alerting/on-call, restore drill, security/privacy review, release/rollback runbooks, launch gates |
 | 25 | Growth and scale-out | Not started | 0% | Instrument real-user demand, capacity-triggered scale-out, cost controls, regional/partitioning roadmap, progressive growth validation |
 
@@ -28,17 +28,17 @@ Completed: baseline load testing, feed/socket diagnostics, staging fixtures, obs
 
 The detailed, evidence-linked checklist is maintained in [Phase 23 capacity validation roadmap](phase-23-capacity-validation-roadmap.md).
 
-- 23.1 Generator qualification: complete through the 1,000-VU feed profile.
-- 23.2 Repeatable feed baseline: one passing 1,000-VU result exists, but an earlier comparable run failed p95; repeat once before certifying 1,000 VUs.
-- 23.3 High-load investigation: complete; evidence did not justify pool tuning or infrastructure scaling.
-- 23.4 Progressive HTTP capacity: 250/500/750 VUs passed; one 1,000-VU pass; repeatability remains open.
-- 23.5 Mixed workload: complete. Stage A and Stage B passed, including 250 passive sockets and a separate 10-socket active Game Hub room with one sender and 20 messages.
-- 23.6 Scaling decision: no scaling change is currently justified; capture exact latest Railway peak and billing-period usage before final cost sign-off.
-- 23.7 Failure/recovery: not started; next major operational validation gate.
-- 23.8 Higher-scale architecture/cost model: design in progress; projections must remain distinct from measured capacity.
-- 23.9 Capacity certification: pending repeatability and recovery evidence.
+- 23.1 Generator qualification: **100% complete**; 1,000-VU runner telemetry remained healthy in run #48345544964.
+- 23.2 Repeatable feed baseline: **65%**; 250/500/750 passed, one 1,000-VU pass and two comparable 1,000-VU p95 failures; require two comparable passes.
+- 23.3 High-load investigation: **75%**; per-replica diagnostics show similar CPU/event-loop but 293 vs 3.5 average in-flight requests and 3.11s vs 20ms median feed time. Pool-wait evidence is the next gate.
+- 23.4 Progressive HTTP capacity: **75%**; 250/500/750 passed, but two 1,000-VU attempts failed p95 after one pass; no 1,250-VU test until repeatability.
+- 23.5 Mixed workload: **100% complete**. Stage A/B passed; 250 passive sockets and 10 active room sockets/one sender/20 messages verified; the 20 test messages were deleted (matched=20, deleted=20).
+- 23.6 Scaling decision: **60%**; per-replica request backlog is established, but pool wait must be measured before choosing pool, replica, or database changes; billing-period averages remain outstanding.
+- 23.7 Failure/recovery: **0%**; controlled staging replica restart/reconnect test remains outstanding.
+- 23.8 Higher-scale architecture/cost model: **65%**; architecture bands and cost formula documented; actual billing-period usage and validated bottleneck assumptions remain outstanding.
+- 23.9 Capacity certification: **15%**; repeatability, recovery, actual cost evidence, and final operational limits remain open.
 
-**Immediate sequence:** clean up the 20 uniquely marked Stage B messages; repeat the 1,000-VU feed profile; conduct a bounded, operator-supervised staging replica-restart/reconnect exercise; finalize usage-based cost scenarios; publish the validated workload and limits.
+**Immediate sequence:** enable staging-only Prisma pool diagnostics; capture pool wait/busy gauges during a controlled repeat; make an evidence-based fix; secure two comparable 1,000-VU passes; run staging replica-restart/reconnect; finalize billing-period cost scenarios; publish capacity certification.
 
 ## Phase 24 — Launch and operational acceptance (not started)
 
@@ -70,6 +70,6 @@ Phase 25 is demand-led. Scale only when real traffic or repeatable load tests de
 - A k6 VU is not a unique human. Current synthetic tests reuse a 25-account staging pool.
 - A persistent socket is not an active sender. A Game Hub sender workload is not equivalent to a room full of active writers.
 - Stage B used 10 room sockets, one sender account, and 20 messages; it does not demonstrate 10 unique users or high-rate chat.
-- The 1,000-VU feed profile has one passing result and one earlier latency-gate failure. Until repeated, it is not a certified sustainable tier.
+- The 1,000-VU feed profile has one passing result and two latency-gate failures (p95 3.874s and 3.610s). It is not a certified sustainable tier.
 - No current result proves 25k, 50k, 100k, or 1M concurrent users/connections.
 - Never run capacity or chaos tests against production. Keep test accounts, fixture data, and cleanup narrowly scoped.
