@@ -1,0 +1,113 @@
+name: Phase 23.7 staging one-replica recovery drill
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Keep recovery work serialized with the Phase 23 staging capacity workflows.
+concurrency:
+  group: phase23-staging-load-generator
+  cancel-in-progress: false
+
+jobs:
+  passive-sockets:
+    name: 250 authenticated sockets with operator-coordinated replica restart
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment:
+      name: staging-load-test
+    env:
+      BASE_URL: https://sportsmack-api-staging-production.up.railway.app
+      FRONTEND_URL: https://ss-new-backendfromr-git-staging-sport-smack.vercel.app
+      TARGET_CONNECTIONS: "250"
+      USER_COUNT: "25"
+      RAMP_SECONDS: "300"
+      HOLD_SECONDS: "600"
+      LOGIN_DELAY_MS: "1000"
+      TEST_EMAIL_PREFIX: loadtest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: SportSmack/backend/package-lock.json
+      - name: Install backend runtime dependencies
+        working-directory: SportSmack/backend
+        run: npm ci --omit=dev
+      - name: Verify exact staging destination
+        run: |
+          set -euo pipefail
+          test "$BASE_URL" = "https://sportsmack-api-staging-production.up.railway.app"
+          test "$FRONTEND_URL" = "https://ss-new-backendfromr-git-staging-sport-smack.vercel.app"
+      - name: Run 250-socket recovery hold
+        working-directory: SportSmack/backend
+        env:
+          TEST_PASSWORD: ${{ secrets.SPORTSMACK_TEST_PASSWORD }}
+          LOAD_TEST_SECRET: ${{ secrets.SPORTSMACK_LOAD_TEST_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          { echo "ulimit_n=$(ulimit -n)"; echo "nproc=$(nproc)"; } > artifacts/runner-limits.txt
+          echo "::notice title=Operator action::During the 10-minute socket HOLD, restart exactly ONE staging API replica in Railway. Do not restart the service or both replicas."
+          node scripts/phase22SocketLoad.js 2>&1 | tee artifacts/socket-recovery.log
+      - name: Upload socket recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase23-7-socket-recovery-${{ github.run_id }}
+          path: SportSmack/backend/artifacts/
+          if-no-files-found: warn
+          retention-days: 30
+
+  gamehub-rejoin:
+    name: Cross-replica Game Hub rejoin and persisted-history verification
+    needs: passive-sockets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging-load-test
+    env:
+      BASE_URL: https://sportsmack-api-staging-production.up.railway.app
+      FRONTEND_URL: https://ss-new-backendfromr-git-staging-sport-smack.vercel.app
+      GAME_LEAGUE: nfl
+      GAME_ID: "401873114"
+      TEST_EMAIL_PREFIX: loadtest
+      SENDER_INDEX: "1"
+      RECEIVER_INDEX: "2"
+      REPLICA_PAIR_ATTEMPTS: "12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: SportSmack/backend/package-lock.json
+      - name: Install backend runtime dependencies
+        working-directory: SportSmack/backend
+        run: npm ci --omit=dev
+      - name: Verify exact staging destination
+        run: |
+          set -euo pipefail
+          test "$BASE_URL" = "https://sportsmack-api-staging-production.up.railway.app"
+          test "$FRONTEND_URL" = "https://ss-new-backendfromr-git-staging-sport-smack.vercel.app"
+      - name: Verify room join, cross-replica fanout, reconnect, and persisted history
+        working-directory: SportSmack/backend
+        env:
+          TEST_PASSWORD: ${{ secrets.SPORTSMACK_TEST_PASSWORD }}
+          LOAD_TEST_SECRET: ${{ secrets.SPORTSMACK_LOAD_TEST_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          node --check scripts/phase22SocketIntegration.js
+          node scripts/phase22SocketIntegration.js 2>&1 | tee artifacts/gamehub-rejoin.log
+      - name: Upload Game Hub recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase23-7-gamehub-rejoin-${{ github.run_id }}
+          path: SportSmack/backend/artifacts/
+          if-no-files-found: warn
+          retention-days: 30
