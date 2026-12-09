@@ -60,33 +60,33 @@ test('tracks active sockets and reports replica identity', () => {
   }
 });
 
-test('emits bounded operational fields without socket or user data', () => {
+test('reports per-replica runtime pressure during HTTP traffic without request data', () => {
   const io = new EventEmitter();
   const logs = [];
   const diagnostics = setupSocketDiagnostics(
     io,
     { info: (...args) => logs.push(args) },
-    { replicaId: 'replica-test', intervalMs: 60000 }
+    {
+      replicaId: 'replica-test',
+      intervalMs: 60000,
+      getActiveHttpRequests: () => 7
+    }
   );
 
   try {
-    const socket = createSocket();
-    socket.user = {
-      id: 12345,
-      username: 'must-not-be-logged'
-    };
-
-    io.emit('connection', socket);
     const fields = diagnostics.report();
 
     assert.equal(logs.length, 1);
-    assert.equal(logs[0][1], 'Socket.IO capacity diagnostics');
+    assert.equal(logs[0][1], 'Replica runtime diagnostics');
     assert.equal(fields.replicaId, 'replica-test');
-    assert.equal(fields.activeConnections, 1);
+    assert.equal(fields.activeHttpRequests, 7);
+    assert.equal(typeof fields.processCpuPercent, 'number');
+    assert.equal(typeof fields.eventLoopUtilizationPercent, 'number');
+    assert.equal(typeof fields.eventLoopDelayP95Ms, 'number');
     assert.equal('userId' in fields, false);
     assert.equal('username' in fields, false);
     assert.equal('socketId' in fields, false);
-    socket.emit('disconnect');
+    assert.equal('requestId' in fields, false);
   } finally {
     diagnostics.stop();
   }

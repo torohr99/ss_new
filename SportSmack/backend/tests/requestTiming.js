@@ -1,12 +1,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
 const markRequestStarted = require('../lib/requestTiming');
 
 function createResponse() {
+  const events = new EventEmitter();
   const headers = {};
   const res = {
     headers,
     headersSent: false,
+    once: events.once.bind(events),
+    emit: events.emit.bind(events),
     setHeader(name, value) {
       headers[name] = value;
     },
@@ -50,12 +54,29 @@ test('preserves an earlier request start timestamp', () => {
   assert.equal(nextCalled, true);
 });
 
+test('tracks active HTTP requests and decrements once on completion', () => {
+  const req = {};
+  const res = createResponse();
+  const before = markRequestStarted.getActiveRequests();
+
+  markRequestStarted(req, res, () => {});
+
+  assert.equal(markRequestStarted.getActiveRequests(), before + 1);
+
+  res.emit('finish');
+  assert.equal(markRequestStarted.getActiveRequests(), before);
+
+  res.emit('close');
+  assert.equal(markRequestStarted.getActiveRequests(), before);
+});
+
 test('adds app duration response headers immediately before writeHead', () => {
   const req = {};
   const res = createResponse();
 
   markRequestStarted(req, res, () => {});
   res.writeHead(200);
+  res.emit('finish');
 
   assert.equal(res.statusCode, 200);
   assert.match(res.headers['X-App-Request-Duration-Ms'], /^\d+\.\d{2}$/);
@@ -80,6 +101,7 @@ test('keeps app timing when downstream compression middleware wraps res.end', ()
   };
 
   res.end();
+  res.emit('finish');
 
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers['Content-Encoding'], 'gzip');
@@ -96,6 +118,7 @@ test('does not attempt to change headers after they have been committed', () => 
 
   markRequestStarted(req, res, () => {});
   res.writeHead(200);
+  res.emit('finish');
 
   const originalTiming = res.headers['X-App-Request-Duration-Ms'];
   res.writeHead(201);

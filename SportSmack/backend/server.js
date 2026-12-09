@@ -107,8 +107,10 @@ const io = new Server(server, {
 
 io.adapter(createAdapter(pubClient, subClient));
 
-// Low-cardinality per-replica connection and event-loop diagnostics.
-setupSocketDiagnostics(io, logger);
+// Low-cardinality per-replica runtime diagnostics, including HTTP concurrency.
+setupSocketDiagnostics(io, logger, {
+  getActiveHttpRequests: markRequestStarted.getActiveRequests
+});
 
 const PORT = process.env.PORT || 5000;
 
