@@ -10,7 +10,7 @@
 |---|---|---:|---:|---|
 | 21 | Reliability, backups, outage/recovery/security runbooks | Complete | 100% | Maintain scheduled backups and periodically verify restore procedure |
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
-| 23 | Capacity validation and scale-readiness certification | In progress | ~65% | Repeat 1,000-VU feed baseline, complete controlled failure/recovery, finalize cost/architecture model, publish certification |
+| 23 | Capacity validation and scale-readiness certification | In progress | ~63% | Deploy per-replica runtime diagnostics, repeat 1,000-VU feed baseline, complete controlled failure/recovery, finalize cost/architecture model, publish certification |
 | 24 | Launch and operational acceptance | Not started | 0% | Production readiness review, alerting/on-call, restore drill, security/privacy review, release/rollback runbooks, launch gates |
 | 25 | Growth and scale-out | Not started | 0% | Instrument real-user demand, capacity-triggered scale-out, cost controls, regional/partitioning roadmap, progressive growth validation |
 
@@ -29,16 +29,16 @@ Completed: baseline load testing, feed/socket diagnostics, staging fixtures, obs
 The detailed, evidence-linked checklist is maintained in [Phase 23 capacity validation roadmap](phase-23-capacity-validation-roadmap.md).
 
 - 23.1 Generator qualification: complete through the 1,000-VU feed profile.
-- 23.2 Repeatable feed baseline: one passing 1,000-VU result exists, but an earlier comparable run failed p95; repeat once before certifying 1,000 VUs.
-- 23.3 High-load investigation: complete; evidence did not justify pool tuning or infrastructure scaling.
-- 23.4 Progressive HTTP capacity: 250/500/750 VUs passed; one 1,000-VU pass; repeatability remains open.
+- 23.2 Repeatable feed baseline: one 1,000-VU pass and two p95 failures now exist; repeatability remains unproven.
+- 23.3 High-load investigation: reopened after the Dec 9 1,000-VU run showed strong replica asymmetry. PR #74 adds per-replica runtime diagnostics and is merged to staging; its Railway deployment is still required.
+- 23.4 Progressive HTTP capacity: 250/500/750 VUs passed; the latest 1,000-VU repeat failed p95 at 3.22s. No higher tier until the replica-specific lead is investigated and a comparable pass is obtained.
 - 23.5 Mixed workload: complete. Stage A and Stage B passed, including 250 passive sockets and a separate 10-socket active Game Hub room with one sender and 20 messages.
 - 23.6 Scaling decision: no scaling change is currently justified; capture exact latest Railway peak and billing-period usage before final cost sign-off.
 - 23.7 Failure/recovery: not started; next major operational validation gate.
 - 23.8 Higher-scale architecture/cost model: design in progress; projections must remain distinct from measured capacity.
 - 23.9 Capacity certification: pending repeatability and recovery evidence.
 
-**Immediate sequence:** clean up the 20 uniquely marked Stage B messages; repeat the 1,000-VU feed profile; conduct a bounded, operator-supervised staging replica-restart/reconnect exercise; finalize usage-based cost scenarios; publish the validated workload and limits.
+**Immediate sequence:** the 20 uniquely marked Stage B messages have been cleaned up; deploy PR #74 to staging; repeat the 1,000-VU feed profile with per-replica runtime telemetry; conduct a bounded, operator-supervised staging replica-restart/reconnect exercise; finalize usage-based cost scenarios; publish the validated workload and limits.
 
 ## Phase 24 — Launch and operational acceptance (not started)
 
@@ -70,6 +70,6 @@ Phase 25 is demand-led. Scale only when real traffic or repeatable load tests de
 - A k6 VU is not a unique human. Current synthetic tests reuse a 25-account staging pool.
 - A persistent socket is not an active sender. A Game Hub sender workload is not equivalent to a room full of active writers.
 - Stage B used 10 room sockets, one sender account, and 20 messages; it does not demonstrate 10 unique users or high-rate chat.
-- The 1,000-VU feed profile has one passing result and one earlier latency-gate failure. Until repeated, it is not a certified sustainable tier.
+- The 1,000-VU feed profile has one passing result and two p95 latency-gate failures (including Dec 9 run #48333490095 at 3.22s). Until repeatable passes are obtained, it is not a certified sustainable tier.
 - No current result proves 25k, 50k, 100k, or 1M concurrent users/connections.
 - Never run capacity or chaos tests against production. Keep test accounts, fixture data, and cleanup narrowly scoped.
