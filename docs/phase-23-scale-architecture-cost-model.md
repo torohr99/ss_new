@@ -13,7 +13,7 @@ Validated workload evidence:
 - Feed: 250 VUs, 25 shared test accounts; Stage B passed 91,313 requests at 94.83 req/s, p95 114.94ms, p99 174.81ms, zero HTTP failures.
 - Passive realtime: 250 authenticated sockets, 250 stable through a 10-minute hold, zero disconnects/reconnects.
 - Active Game Hub: 10 room sockets, one sender account, 20 messages/10 minutes; all 20 delivered exactly once to all room sockets and persisted exactly once.
-- Feed-only 1,000-VU: one pass at p95 109.14ms / p99 180.20ms; a previous 1,000-VU run failed p95 at 3.874s. Repeatability is not established.
+- Feed-only 1,000-VU: one pass at p95 109.14ms / p99 180.20ms and two p95 failures (3.874s and 3.22s); latest run #48333490095 showed one API replica accumulating all 495 slow-request records in the retrieved log slice. Repeatability is not established; per-replica runtime diagnostics are now being added.
 - The Stage B operator reported Railway resource metrics were healthy and comparable to prior runs, but exact per-service peak values for that run were not supplied. Do not infer or fill those values.
 
 These are bounded synthetic workloads. They are not a measured capacity curve for 25k–1M concurrent connections.
@@ -63,7 +63,7 @@ Do not multiply a 10-minute peak snapshot by 30 days. Capture average usage and 
 
 ## 5. Scale decision gates
 
-- **Before 1,250 VUs:** obtain a second comparable 1,000-VU pass after the earlier p95 failure; inspect runner and Railway metrics.
+- **Before 1,250 VUs:** deploy PR #74's per-replica HTTP concurrency/CPU/event-loop diagnostics, investigate the Dec 9 replica asymmetry, and obtain a comparable 1,000-VU pass; inspect runner and Railway metrics.
 - **Before increasing persistent sockets:** demonstrate a controlled replica restart, client reconnect, room rejoin, and exactly-once message behavior under bounded load.
 - **Before separating API/realtime fleets:** show event-loop or CPU contention in the shared deployment.
 - **Before increasing Redis topology:** show pub/sub throughput, latency, or memory limits under active fanout.
