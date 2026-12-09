@@ -10,7 +10,7 @@
 |---|---|---:|---:|---|
 | 21 | Reliability, backups, outage/recovery/security runbooks | Complete | 100% | Maintain scheduled backups and periodically verify restore procedure |
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
-| 23 | Capacity validation and scale-readiness certification | In progress | ~65% | Resolve per-replica backlog/Prisma pool question, achieve repeatable 1,000-VU passes, complete recovery testing, finalize actual cost model, publish certification |
+| 23 | Capacity validation and scale-readiness certification | In progress | ~62% | Resolve per-replica backlog/Prisma pool question, achieve repeatable 1,000-VU passes, complete recovery testing, finalize actual cost model, publish certification |
 | 24 | Launch and operational acceptance | Not started | 0% | Production readiness review, alerting/on-call, restore drill, security/privacy review, release/rollback runbooks, launch gates |
 | 25 | Growth and scale-out | Not started | 0% | Instrument real-user demand, capacity-triggered scale-out, cost controls, regional/partitioning roadmap, progressive growth validation |
 
@@ -24,7 +24,7 @@ Completed: R2 backup bucket and scheduled database backups; outage/recovery/secu
 
 Completed: baseline load testing, feed/socket diagnostics, staging fixtures, observability, and the initial horizontal scaling foundation. The Phase 22 production promotion and smoke checks completed. Preserve its results as historical evidence; do not combine unlike fixture, script, or generator conditions into a single capacity claim.
 
-## Phase 23 — Capacity validation and scale-readiness (in progress; ~65%)
+## Phase 23 — Capacity validation and scale-readiness (in progress; ~62%)
 
 The detailed, evidence-linked checklist is maintained in [Phase 23 capacity validation roadmap](phase-23-capacity-validation-roadmap.md).
 
