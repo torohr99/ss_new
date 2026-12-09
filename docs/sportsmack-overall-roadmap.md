@@ -26,7 +26,7 @@ Completed: baseline load testing, feed/socket diagnostics, staging fixtures, obs
 
 ## Phase 23 — Capacity validation and scale-readiness (in progress; ~65%)
 
-The detailed, evidence-linked checklist is maintained in [Phase 23 capacity validation roadmap](phase-23-capacity-validation-roadmap.md).
+The detailed, evidence-linked checklist is maintained in [Phase 23 capacity validation roadmap](phase-23-capacity-validation-roadmap.md). The first 1,000-VU pass after the staging API pool adjustment is run #48378754977 (p95 120.95ms / p99 188.93ms); repeat it before increasing load.
 
 - 23.1 Generator qualification: **100% complete**; 1,000-VU runner telemetry remained healthy in run #48345544964.
 - 23.2 Repeatable feed baseline: **85%**; 250/500/750 passed; two 1,000-VU passes (109ms and 1.07s p95) and two failures (3.874s and 3.610s); require comparable post-adjustment passes.
@@ -70,6 +70,6 @@ Phase 25 is demand-led. Scale only when real traffic or repeatable load tests de
 - A k6 VU is not a unique human. Current synthetic tests reuse a 25-account staging pool.
 - A persistent socket is not an active sender. A Game Hub sender workload is not equivalent to a room full of active writers.
 - Stage B used 10 room sockets, one sender account, and 20 messages; it does not demonstrate 10 unique users or high-rate chat.
-- The 1,000-VU feed profile now has two passing results (p95 109ms and 1.07s) and two latency-gate failures (p95 3.874s and 3.610s). The latest pass still showed pool contention, so sustainable repeatability is not yet certified.
+- The 1,000-VU feed profile has two earlier passing results and two pre-adjustment latency-gate failures (p95 3.874s and 3.610s). The first post-adjustment run #48378754977 passed at p95 121ms / p99 189ms with 608,099 requests, zero HTTP failures/check failures, and much lower Prisma waits. A second comparable post-adjustment pass is required before sustainable repeatability is certified.
 - No current result proves 25k, 50k, 100k, or 1M concurrent users/connections.
 - Never run capacity or chaos tests against production. Keep test accounts, fixture data, and cleanup narrowly scoped.
