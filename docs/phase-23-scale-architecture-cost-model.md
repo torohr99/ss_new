@@ -11,7 +11,7 @@ The current test topology is a two-replica Node/Express + Socket.IO API, Postgre
 Validated workload evidence:
 
 - Feed: 250 VUs, 25 shared test accounts; Stage B passed 91,313 requests at 94.83 req/s, p95 114.94ms, p99 174.81ms, zero HTTP failures.
-- Passive realtime: 250 authenticated sockets, 250 stable through a 10-minute hold, zero disconnects/reconnects.
+- Passive realtime: run #48327446138 held 250 authenticated sockets for 10 minutes with zero disconnects. The later recovery exercise #48425392275 held 250 active sockets at the end but recorded 944 transport-close disconnects/reconnections during ramp and hold (all recovered; p95 recovery 1.512s). Treat these as different workloads: steady-state soak versus planned scale/redeploy churn.
 - Active Game Hub: 10 room sockets, one sender account, 20 messages/10 minutes; all 20 delivered exactly once to all room sockets and persisted exactly once.
 - Feed-only 1,000-VU: two post-pool-adjustment passes (#48378754977: p95 120.95ms / p99 188.93ms; #48394610999: p95 160.21ms / p99 312.20ms), each with zero HTTP failures and zero failed checks. Two earlier pre-adjustment p95 failures (3.874s and 3.610s) remain documented; repeatability is now established for the post-adjustment 1,000-VU read-only feed profile.
 - Run #48355714751 confirmed pool contention with both API replicas at 3/3 busy connections, waiting-query gauges peaking at 790/399, average Prisma acquisition waits of 110ms/31ms, and datasource execution averages of 1.21ms/1.07ms. The staging API-only pool adjustment to 10 was then tested in run #48378754977: 608,099 requests at 361.26 req/s, p95 120.95ms / p99 188.93ms, zero HTTP failures/check failures. Both pools reached 10/10 busy, but waiting-query gauges peaked at only 3/6 and mean acquisition waits fell to ~0.144ms/0.113ms. Feed diagnostic p95 was 25.36ms / 20.65ms across replicas, and active request maxima were 22/17. PostgreSQL's post-run snapshot was 23/100 connections, 100% cache hit, no blocked queries/deadlocks/temp files; three-hour CPU peak was ~0.707 vCPU and RAM peak ~185MB. The first post-adjustment pass strongly supports the pool change; a second comparable pass is required.
@@ -74,7 +74,7 @@ Do not multiply a 10-minute peak snapshot by 30 days. Capture average usage and 
 ## 6. Known gaps to close
 
 - Repeatability at 1,000 VUs is established by two post-adjustment passes; the two pre-adjustment p95 failures remain historical evidence. Pool contention is resolved for this workload, with low acquisition waits and balanced feed/runtime samples.
-- Complete a staging-only API replica restart/reconnect exercise.
+- Repeat the staging-only API scale-in/out exercise without redeploy to isolate graceful draining; the completed run #48425392275 included redeploys and recorded 944 recovered transport closes. A targeted abrupt restart of one healthy replica remains unavailable through the exposed Railway controls.
 - Capture exact Stage B Railway per-service peak CPU/RAM and runner host telemetry in future artifacts.
 - Capture actual billing-period averages and egress before publishing monthly cost scenarios.
 - Define expected room-size distributions, messages/second per active sender, read/write ratios, and peak geographic distribution from product analytics.
@@ -112,3 +112,10 @@ Run [#48394610999](https://github.com/torohr99/ss_new/actions/runs/48394610999) 
 Railway diagnostics returned 420 pool samples, 501 feed samples, and 52 runtime samples. Both API pools reached 10 busy/open connections; waiting-query gauges peaked at 31/19 and histogram mean wait was ~0.52ms/0.53ms. Feed medians were 14.73ms/15.62ms across replicas. Runtime active-request maxima were 29/22; event-loop delay p95 maxima were ~30–34ms. No API error-level logs were returned. Three-hour metrics maxima: API ~5.11 vCPU / 0.695GB, PostgreSQL ~0.734 vCPU / 0.186GB, Worker ~0.039 vCPU / 0.172GB, Redis ~0.0068 vCPU / 0.0146GB. Post-run PostgreSQL stats were 23/100 connections, 100% cache hit, and no blocked queries/deadlocks/temp files.
 
 **Decision:** repeatability is established for the measured 1,000-VU read-only feed profile. Controlled one-replica recovery remains the next gate before any 1,250-VU test. No 25k–1M socket capacity is demonstrated.
+
+
+## Dec 9, 2026 — Phase 23.7 planned recovery evidence
+
+Run [#48425392275](https://github.com/torohr99/ss_new/actions/runs/48425392275) passed both the 250-socket recovery hold and Game Hub rejoin/fanout/persistence job. During the hold, the operator changed the staging API from 2 replicas to 1, redeployed, restored 2 replicas, and redeployed again; all replicas were reported healthy. At hold end all 250 sockets were active and no connection remained unrecovered, but 944 transport-close disconnects and 944 successful reconnections were recorded (recovery p95 1.512s). The log does not timestamp each disconnect against the operator actions, so not all 944 can be attributed to the scale/redeploy sequence. The Game Hub test verified cross-replica exactly-once fanout and persisted history after reconnect.
+
+This is planned scale/redeploy recovery evidence, not an abrupt single-replica crash test. Railway documents staged scale changes that do not require a full redeploy and gracefully drain removed replicas; a clean scale-only 2→1→2 run remains useful to isolate that behavior. No exposed Railway restart control provides a healthy-replica selector, so do not use a service-wide restart as a substitute. The integration test left one uniquely marked staging message for cleanup: `PHASE22_SOCKET_INTEGRATION_4726ae47-54c9-4135-ad00-9fd2bafb2c89`.
