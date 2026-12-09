@@ -4,6 +4,11 @@
 **Production load tests:** prohibited  
 **Principle:** report measured capacity by workload and topology; do not extrapolate a small feed test into a total-user or 1M-concurrency claim.
 
+## Supporting roadmaps
+
+- [Overall SportSmack platform roadmap](sportsmack-overall-roadmap.md)
+- [Phase 23.8 higher-scale architecture and cost model](phase-23-scale-architecture-cost-model.md)
+
 ## Measurement rules
 
 Keep these quantities distinct:
