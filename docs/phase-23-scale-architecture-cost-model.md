@@ -14,7 +14,7 @@ Validated workload evidence:
 - Passive realtime: 250 authenticated sockets, 250 stable through a 10-minute hold, zero disconnects/reconnects.
 - Active Game Hub: 10 room sockets, one sender account, 20 messages/10 minutes; all 20 delivered exactly once to all room sockets and persisted exactly once.
 - Feed-only 1,000-VU: one pass at p95 109.14ms / p99 180.20ms; a previous 1,000-VU run failed p95 at 3.874s. Repeatability is not established.
-- The Stage B operator reported Railway resource metrics were healthy and comparable to prior runs, but exact per-service peak values for that run were not supplied. Do not infer or fill those values.
+- The Stage B operator reported Railway resource metrics were healthy and comparable to prior runs, but exact per-service peak values for that run were not supplied. Do not infer or fill those values. The Dec 9 1,000-VU repeat showed a replica-level backlog (293 vs 3.5 average in-flight HTTP requests) while process CPU and event-loop delay remained similar; pool-wait telemetry is required before selecting a database or replica scaling response.
 
 These are bounded synthetic workloads. They are not a measured capacity curve for 25k–1M concurrent connections.
 
@@ -63,7 +63,7 @@ Do not multiply a 10-minute peak snapshot by 30 days. Capture average usage and 
 
 ## 5. Scale decision gates
 
-- **Before 1,250 VUs:** obtain a second comparable 1,000-VU pass after the earlier p95 failure; inspect runner and Railway metrics.
+- **Before 1,250 VUs:** resolve the per-replica in-flight request backlog with staging-only Prisma pool wait/busy telemetry, then obtain two comparable 1,000-VU passes after the two p95 failures; inspect runner and Railway metrics.
 - **Before increasing persistent sockets:** demonstrate a controlled replica restart, client reconnect, room rejoin, and exactly-once message behavior under bounded load.
 - **Before separating API/realtime fleets:** show event-loop or CPU contention in the shared deployment.
 - **Before increasing Redis topology:** show pub/sub throughput, latency, or memory limits under active fanout.
@@ -73,8 +73,13 @@ Do not multiply a 10-minute peak snapshot by 30 days. Capture average usage and 
 
 ## 6. Known gaps to close
 
-- Repeat the 1,000-VU feed profile; the current evidence includes one pass and one failure.
+- Repeatability remains open: one 1,000-VU pass and two p95 failures (3.874s and 3.610s); latest per-replica diagnostics show severe in-flight request imbalance.
 - Complete a staging-only API replica restart/reconnect exercise.
 - Capture exact Stage B Railway per-service peak CPU/RAM and runner host telemetry in future artifacts.
 - Capture actual billing-period averages and egress before publishing monthly cost scenarios.
 - Define expected room-size distributions, messages/second per active sender, read/write ratios, and peak geographic distribution from product analytics.
+
+
+## Dec 9, 2026 — replica backlog investigation update
+
+Run #48345544964 demonstrated 1,000 VUs / 25 shared accounts, 394,811 requests at 234.83 req/s, zero HTTP failures, zero failed functional checks, p95 3.610s and p99 3.890s. The generator remained healthy. Per-replica runtime samples showed similar average process CPU (62.1% vs 60.3%), event-loop utilization (19.5% vs 16.4%), and event-loop delay p95 (~20.8ms), but average in-flight HTTP requests were 293 on the slow replica versus 3.5 on its peer. Feed median duration was 3.11s versus 20ms. This points to a per-replica queue/backlog, with Prisma pool acquisition a leading but unconfirmed hypothesis. The Prisma pool sampler was disabled during the run; enable it only on staging for the next bounded diagnostic window. No pool-size, index, API replica, Redis, or database-tier change is approved until the pool wait evidence is captured.
