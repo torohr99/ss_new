@@ -13,8 +13,8 @@ Validated workload evidence:
 - Feed: 250 VUs, 25 shared test accounts; Stage B passed 91,313 requests at 94.83 req/s, p95 114.94ms, p99 174.81ms, zero HTTP failures.
 - Passive realtime: 250 authenticated sockets, 250 stable through a 10-minute hold, zero disconnects/reconnects.
 - Active Game Hub: 10 room sockets, one sender account, 20 messages/10 minutes; all 20 delivered exactly once to all room sockets and persisted exactly once.
-- Feed-only 1,000-VU: one pass at p95 109.14ms / p99 180.20ms; a previous 1,000-VU run failed p95 at 3.874s. Repeatability is not established.
-- The Stage B operator reported Railway resource metrics were healthy and comparable to prior runs, but exact per-service peak values for that run were not supplied. Do not infer or fill those values. The Dec 9 1,000-VU repeat showed a replica-level backlog (293 vs 3.5 average in-flight HTTP requests) while process CPU and event-loop delay remained similar; pool-wait telemetry is required before selecting a database or replica scaling response.
+- Feed-only 1,000-VU: two passes (p95 109.14ms / p99 180.20ms and p95 1.07s / p99 2.03s) and two p95 failures (3.874s and 3.610s); repeatability under one consistent post-adjustment configuration is not established.
+- Run #48355714751 confirmed pool contention with both API replicas at 3/3 busy connections, waiting-query gauges peaking at 790/399, average Prisma acquisition waits of 110ms/31ms, and datasource execution averages of 1.21ms/1.07ms. Runtime diagnostics also showed active HTTP request averages of 87.4 vs 13.4 while CPU/event-loop measurements were similar. PostgreSQL's post-run snapshot was 9/100 connections, 100% cache hit, no blocked queries/deadlocks/temp files; two-hour CPU peak was ~0.664 vCPU and RAM peak ~146MB. A bounded staging-only API pool adjustment is justified; the replica request imbalance remains a separate follow-up.
 
 These are bounded synthetic workloads. They are not a measured capacity curve for 25k–1M concurrent connections.
 
@@ -63,7 +63,7 @@ Do not multiply a 10-minute peak snapshot by 30 days. Capture average usage and 
 
 ## 5. Scale decision gates
 
-- **Before 1,250 VUs:** resolve the per-replica in-flight request backlog with staging-only Prisma pool wait/busy telemetry, then obtain two comparable 1,000-VU passes after the two p95 failures; inspect runner and Railway metrics.
+- **Before 1,250 VUs:** apply and validate the bounded staging-only API pool adjustment (3 to 10 connections per API process, Worker remains 3), then obtain two comparable 1,000-VU passes; inspect per-replica request balance and runner/Railway metrics.
 - **Before increasing persistent sockets:** demonstrate a controlled replica restart, client reconnect, room rejoin, and exactly-once message behavior under bounded load.
 - **Before separating API/realtime fleets:** show event-loop or CPU contention in the shared deployment.
 - **Before increasing Redis topology:** show pub/sub throughput, latency, or memory limits under active fanout.
@@ -73,7 +73,7 @@ Do not multiply a 10-minute peak snapshot by 30 days. Capture average usage and 
 
 ## 6. Known gaps to close
 
-- Repeatability remains open: one 1,000-VU pass and two p95 failures (3.874s and 3.610s); latest per-replica diagnostics show severe in-flight request imbalance.
+- Repeatability remains open: two 1,000-VU passes and two p95 failures (3.874s and 3.610s); the latest run confirms pool contention and a residual replica request imbalance. A staging-only pool increase is the next experiment.
 - Complete a staging-only API replica restart/reconnect exercise.
 - Capture exact Stage B Railway per-service peak CPU/RAM and runner host telemetry in future artifacts.
 - Capture actual billing-period averages and egress before publishing monthly cost scenarios.
@@ -83,3 +83,14 @@ Do not multiply a 10-minute peak snapshot by 30 days. Capture average usage and 
 ## Dec 9, 2026 — replica backlog investigation update
 
 Run #48345544964 demonstrated 1,000 VUs / 25 shared accounts, 394,811 requests at 234.83 req/s, zero HTTP failures, zero failed functional checks, p95 3.610s and p99 3.890s. The generator remained healthy. Per-replica runtime samples showed similar average process CPU (62.1% vs 60.3%), event-loop utilization (19.5% vs 16.4%), and event-loop delay p95 (~20.8ms), but average in-flight HTTP requests were 293 on the slow replica versus 3.5 on its peer. Feed median duration was 3.11s versus 20ms. This points to a per-replica queue/backlog, with Prisma pool acquisition a leading but unconfirmed hypothesis. The Prisma pool sampler was disabled during the run; enable it only on staging for the next bounded diagnostic window. No pool-size, index, API replica, Redis, or database-tier change is approved until the pool wait evidence is captured.
+
+
+## Dec 9, 2026 — 1,000-VU pass and measured pool contention
+
+Run [#48355714751](https://github.com/torohr99/ss_new/actions/runs/48355714751) passed the 1,000-VU feed thresholds: 566,199 requests, 336.68 req/s, p95 1.07s, p99 2.03s, zero HTTP failures, 1,415,485 successful checks, and no interrupted iterations. The profile used 25 shared accounts, a 12-minute ramp, and a 15-minute hold. Generator host CPU averaged 8.87% (max 33.16%); k6 CPU averaged 34.56% of one core (max 87.9%), with 780.8MB maximum RSS.
+
+Prisma diagnostics prove pool contention: each API replica's pool was limited to 3 and reached 3 busy connections. Waiting-query gauges peaked at 790 and 399; mean wait was approximately 110ms and 31.4ms, compared with datasource execution means of 1.21ms and 1.07ms. PostgreSQL post-run stats showed 9/100 connections, 100% cache hit, no blocked queries/deadlocks/temp files; two-hour CPU peak was ~0.664 vCPU and memory peak ~146MB.
+
+Runtime diagnostics showed active HTTP requests averaging 87.4 (max443) on one replica versus 13.4 (max103) on the other, while CPU, event-loop utilization, and event-loop delay were similar. Pool contention is the confirmed bottleneck; request distribution remains a separate issue to reassess after the pool adjustment.
+
+**Next experiment:** staging API DATABASE_URL only: change connection_limit=3 to connection_limit=10, preserve pool_timeout=20 and all other parameters, leave Worker at 3, and leave production unchanged. Two API replicas plus Worker then have a nominal 23-connection application pool budget against PostgreSQL's 100-connection maximum. Re-run the same 1,000-VU profile and monitor database CPU/connections, pool waits, and per-replica request distribution.
