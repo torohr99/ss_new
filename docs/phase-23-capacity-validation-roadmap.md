@@ -42,16 +42,17 @@ Every result must include the exact script/commit, staging deployment SHA, fixtu
 2. The workflow sanitizer is merged on `main`. The 500- and 1,000-VU artifacts were inspected; their summaries are valid JSON and contain no `setup_data`.
 3. All Phase 23 load and failure testing remains staging-only.
 4. Preserve the Phase 22 synthetic fixture until all Phase 23 tests that depend on it are complete.
-5. No pool, index, API replica, Redis, or Worker changes are justified by the current evidence. The latest 1,000-VU feed run passed comfortably; preserve both the earlier failure and later pass.
+5. No pool, index, API replica, Redis, or Worker changes are justified by the current evidence. The latest two 1,000-VU runs failed the p95 gate; preserve the single earlier pass and both failures.
 
-## Next execution sequence (updated 2026-12-09)
+## Next execution sequence (updated 2026-12-09 after run #48345544964)
 
-1. **Housekeeping:** remove only the 20 persisted Stage B messages matching marker prefix `PHASE23_GAMEHUB_c2ada7c546b84ad9ab3b1aacc3782d14_`, account `loadtest01`, league `nfl`, and game `401873114`. Use the exact-match transactional cleanup command supplied with this roadmap update; verify the delete count is exactly 20.
-2. **Repeatability:** rerun the 1,000-VU feed profile once on staging with the same fixture and comparable deployment conditions. The previous failure (p95 3.874s) and later pass (p95 109.14ms) both remain in the evidence. Require a second comparable pass before certifying 1,000 VUs or moving to 1,250.
-3. **Failure/recovery:** schedule a short operator-supervised staging exercise. Maintain a bounded socket cohort and low HTTP background load; restart one API replica through Railway's supported controls, observe reconnection/fanout, then verify no duplicate/lost messages and healthy service recovery. Separately test Redis adapter recovery only if it can be isolated without taking down the whole staging environment. Do not deliberately interrupt PostgreSQL or Redis in the same test.
-4. **Cost sign-off:** capture actual Railway usage for the billing period and exact per-service peaks from the latest mixed run. Use measured average CPU/RAM/egress/storage in the cost model; do not extrapolate from peak snapshots.
-5. **Closeout:** certify only the highest repeatably tested workload and exact topology. Publish the run links, deployment SHAs, fixture/account counts, workload profile, SLOs, recovery evidence, operational alerts, and limitations.
-6. **No higher tier by default:** after the second 1,000-VU pass and recovery exercise, decide whether a 1,250-VU test is useful. Do not launch an automatic VU ladder or any production load test.
+1. **Pool diagnosis (next gate):** temporarily enable the existing Prisma pool diagnostics on staging only, then run a bounded repeat. Capture `prisma_client_queries_wait`, active queries, pool busy/idle/open gauges, and wait histograms from both replicas. Keep production unchanged.
+2. **Root-cause decision:** compare pool wait gauges/histograms with per-replica `activeHttpRequests`, CPU, event-loop utilization, feed-stage timings, and PostgreSQL connections. If pool wait is high, calculate a safe pool budget across both API replicas and other services before considering a change. If pool wait is low, trace the slow stage's downstream dependency.
+3. **Fix only measured cause:** no pool-size increase, index, cache, extra replica, Redis change, or query rewrite until the new evidence points to it. Add a regression test and preserve the before/after evidence.
+4. **Repeatability:** after the targeted fix, rerun the same 1,000-VU profile. Require two comparable passes with p95 <2s, p99 <5s, zero functional-check failures, and <1% HTTP failures.
+5. **Failure/recovery:** schedule the bounded staging replica-restart/reconnect exercise; do not combine it with database/Redis interruption.
+6. **Cost sign-off:** capture billing-period average CPU/RAM/egress and exact service usage. Do not extrapolate a 10-minute peak to monthly cost.
+7. **Closeout:** certify only the highest repeatably tested workload and exact topology. No higher VU tier or production load test by default.
 
 ## Explicit limits of current evidence
 
@@ -243,3 +244,41 @@ All three GitHub Actions jobs completed successfully. HTTP and socket artifacts 
 
 **Decision:** Phase 23.5 is complete. The combined Stage A + Stage B evidence demonstrates one 250-VU HTTP feed workload concurrent with 250 passive authenticated sockets and a separate 10-socket Game Hub cohort with one active sender at 20 messages / 10 minutes. It demonstrates stable cross-replica fanout and persistence at this bounded workload only. It does not establish 500 unique users, 500 HTTP VUs, 10 active senders, 1,000 persistent sockets, or million-scale capacity.
 
+## 2026-12-09 — Phase 23.2/23.3 1,000-VU repeat and replica runtime evidence
+
+**GitHub Actions run:** [#48345544964](https://github.com/torohr99/ss_new/actions/runs/48345544964)  
+**Workflow checkout:** `3911fc9e9c6f87935971386db5539359ecdf4569`  
+**Staging API deployment:** `f62efdbd3fbe4e660368e1eda2a8f03a31038895` (PR #74 runtime diagnostics)  
+**Profile:** 1,000 VUs; 25 shared staging accounts; 12-minute ramp; 15-minute hold; 30-second ramp-down.
+
+| Metric | Result |
+|---|---:|
+| Requests / throughput | 394,811 / 234.83 req/s |
+| HTTP p50 / p90 / p95 / p99 | 72.85ms / 3,390.74ms / 3,610ms (human-readable k6 log) / 3,890ms |
+| HTTP failures | 0 |
+| Functional checks | 987,015 passed; 0 failed |
+| Interrupted iterations | 0 |
+| Express application p95 | 3,590.03ms |
+| Client-minus-app residual p95 | 32.93ms |
+| Feed waiting p95 | 3,617.95ms |
+| k6 exit | 99 (p95 <2s threshold failed) |
+
+The sanitized summary's threshold booleans are internally inconsistent with the human-readable k6 output and failure counters; the human-readable log and exit code establish that p95 failed while p99 and HTTP-failure thresholds passed. Runner telemetry was healthy: host CPU average 5.69% / max 23.37%, available RAM minimum 14.4GB, k6 CPU max 68.99% of one core, RSS max 675.8MB, file descriptors max 1,008.
+
+### Per-replica evidence
+
+The runtime diagnostics emitted 49 samples (24/25 per replica) during the run:
+
+| Runtime measure | Replica `28993fa1…` (slow feed) | Replica `f4f380e5…` (fast feed) |
+|---|---:|---:|
+| Process CPU average | 62.1% | 60.3% |
+| Event-loop utilization average | 19.5% | 16.4% |
+| Event-loop delay p95 average | 20.8ms | 20.8ms |
+| Active HTTP requests average | **293** | **3.5** |
+| Active HTTP requests maximum | **522** | **29** |
+
+The feed diagnostic samples were also strongly separated: 222 samples on the slow replica had median/p95 feed duration 3,114.5/3,764.4ms; 279 samples on the fast replica had median/p95 20.4/75.5ms. On the slow replica, median social-graph, posts, post-fetch, and count-aggregation stage times were approximately 1.03s, 2.08s, 1.04s, and 1.04s respectively. The fast replica's corresponding medians were approximately 5ms, 15ms, 10ms, and 6ms.
+
+**Interpretation:** the Node event loop was not visibly blocked, and the generator was not saturated. The slow replica accumulated a large in-flight HTTP backlog while its peer remained lightly queued. The uniform slowdown across feed stages, prior low PostgreSQL query execution times, and absence of slow SQL events make Prisma pool acquisition/queueing a leading hypothesis, not a proven cause. The existing Prisma pool sampler was disabled during this run, so pool wait/busy metrics are missing. Do not tune pool sizes, indexes, or replica count until that measurement is obtained.
+
+**Decision:** 1,000 VUs remain uncertified. Phase 23.2 and 23.4 remain open; Phase 23.3 is reopened and has narrowed the investigation to per-replica request backlog and possible pool wait.
