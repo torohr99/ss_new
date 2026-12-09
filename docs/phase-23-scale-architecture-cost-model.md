@@ -119,3 +119,20 @@ Railway diagnostics returned 420 pool samples, 501 feed samples, and 52 runtime 
 Run [#48425392275](https://github.com/torohr99/ss_new/actions/runs/48425392275) passed both the 250-socket recovery hold and Game Hub rejoin/fanout/persistence job. During the hold, the operator changed the staging API from 2 replicas to 1, redeployed, restored 2 replicas, and redeployed again; all replicas were reported healthy. At hold end all 250 sockets were active and no connection remained unrecovered, but 944 transport-close disconnects and 944 successful reconnections were recorded (recovery p95 1.512s). The log does not timestamp each disconnect against the operator actions, so not all 944 can be attributed to the scale/redeploy sequence. The Game Hub test verified cross-replica exactly-once fanout and persisted history after reconnect.
 
 This is planned scale/redeploy recovery evidence, not an abrupt single-replica crash test. Railway documents staged scale changes that do not require a full redeploy and gracefully drain removed replicas; a clean scale-only 2→1→2 run remains useful to isolate that behavior. No exposed Railway restart control provides a healthy-replica selector, so do not use a service-wide restart as a substitute. The integration test left one uniquely marked staging message for cleanup: `PHASE22_SOCKET_INTEGRATION_4726ae47-54c9-4135-ad00-9fd2bafb2c89`.
+
+
+## Dec 9, 2026 — seven-day staging resource baseline (provisional)
+
+Railway service metrics were sampled over the trailing 168 hours at a 300-second sampling interval (2,017 samples per service). These are **staging-only** averages, not a complete billing-period invoice and not production costs.
+
+| Staging service | Average CPU (vCPU) | Average RAM (GB) | Average RX metric (GB/sample) | Average TX metric (GB/sample) |
+|---|---:|---:|---:|---:|
+| API (both replicas combined) | 0.05363 | 0.26721 | 0.002132 | 0.004535 |
+| PostgreSQL | 0.00924 | 0.13474 | 0.000000312 | 0.000000381 |
+| Redis | 0.00208 | 0.01159 | 0.000000008 | 0.000000006 |
+| Worker | 0.00192 | 0.15449 | 0.002127 | 0.0000803 |
+| **Total** | **0.06687** | **0.56804** | **0.004259** | **0.004616** |
+
+At the published planning rates of $20/vCPU-month and $10/GB-month, linearizing these seven-day average CPU/RAM values to a 30-day month gives an estimated **$7.02/month for staging compute and memory only**, before included usage credits/minimums, volume/storage, backups, and billable public egress. This is a directional run-rate, not an invoice estimate. The network metrics sum to roughly 8.59GB RX and 9.31GB TX across the 2,017 samples, but the service-level RX/TX metrics do not isolate billable public egress from private/inter-service traffic; do not apply the public egress rate to these totals without a billing-page breakdown.
+
+The 168-hour window is a useful provisional baseline, but it does not replace full billing-period averages. Capture the current billing-cycle usage breakdown for both production and staging, including billable public egress, volume/storage, backups, and actual spend. The connected Railway actions available here expose service metrics and database statistics, but not the account's invoice/usage ledger. No Railway variables were inspected.
