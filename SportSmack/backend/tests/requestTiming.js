@@ -79,7 +79,7 @@ test('adds app duration response headers immediately before writeHead', () => {
   res.emit('finish');
 
   assert.equal(res.statusCode, 200);
-  assert.match(res.headers['X-App-Request-Duration-Ms'], /^\\d+\\.\\d{2}$/);
+  assert.match(res.headers['X-App-Request-Duration-Ms'], /^\d+\.\d{2}$/);
   assert.equal(
     res.headers['Server-Timing'],
     `app;dur=${res.headers['X-App-Request-Duration-Ms']}`
@@ -105,7 +105,7 @@ test('keeps app timing when downstream compression middleware wraps res.end', ()
 
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers['Content-Encoding'], 'gzip');
-  assert.match(res.headers['X-App-Request-Duration-Ms'], /^\\d+\\.\\d{2}$/);
+  assert.match(res.headers['X-App-Request-Duration-Ms'], /^\d+\.\d{2}$/);
   assert.equal(
     res.headers['Server-Timing'],
     `app;dur=${res.headers['X-App-Request-Duration-Ms']}`
