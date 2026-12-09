@@ -1,4 +1,4 @@
-name: Phase 23.7 staging one-replica recovery drill
+name: Phase 23.7 staging replica scale-in/out recovery
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   passive-sockets:
-    name: 250 authenticated sockets with operator-coordinated replica restart
+    name: 250 authenticated sockets with operator-coordinated scale-in/out
     runs-on: ubuntu-latest
     timeout-minutes: 35
     environment:
