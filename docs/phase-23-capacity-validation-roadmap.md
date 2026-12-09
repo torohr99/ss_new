@@ -4,6 +4,11 @@
 **Production load tests:** prohibited  
 **Principle:** report measured capacity by workload and topology; do not extrapolate a small feed test into a total-user or 1M-concurrency claim.
 
+## Supporting roadmaps
+
+- [Overall SportSmack platform roadmap](sportsmack-overall-roadmap.md)
+- [Phase 23.8 higher-scale architecture and cost model](phase-23-scale-architecture-cost-model.md)
+
 ## Measurement rules
 
 Keep these quantities distinct:
@@ -21,15 +26,15 @@ Every result must include the exact script/commit, staging deployment SHA, fixtu
 
 | Workstream | Objective | Current status | Exit gate |
 |---|---|---|---|
-| 23.1 Generator qualification | Prove the load generator can deliver the workload and expose synchronized host/process telemetry | 25-VU local/GitHub and 100-, 250-, 500-, and 1,000-VU GitHub feed runs completed with synchronized telemetry. Latest 1,000-VU runner: host CPU average 10.53% / max 41.13%; available RAM minimum 14,330MB; k6 CPU average 40.75% / max 97.87% of one core; RSS max 780MB; open FDs max 1,008 with a 65,536 limit. Qualified for the 1,000-VU feed profile; process CPU is the next generator constraint to watch. |
-| 23.2 Repeatable feed baseline | Establish a large-fixture staging baseline and progressive capacity curve | 250-, 500-, and one 1,000-VU run passed all latency and functional gates. A prior 1,000-VU run failed p95 at 3,874ms; the newer instrumented run did not reproduce it (p95 109.14ms, p99 180.20ms). | Record one passing 1,000-VU feed result; establish repeatability before any higher HTTP-only tier |
-| 23.3 High-load latency investigation | Explain the 1,000-VU latency rise with per-stage and database evidence | PR #66 merged to staging and deployed at `a76407e82e96a8a7dad55b602ffd79c683875f1a`. During Phase 23.5 run #48066445732, both replicas emitted pool metrics. Pools periodically reached 3/3 busy, with occasional query waits; sampled mean wait was generally about 0.1–3.4ms, with a few observations in the 50–500ms buckets. PostgreSQL stayed at 0.2 vCPU / 144MB. Evidence supports intermittent pool contention, not sustained saturation. | No pool-size or infrastructure tuning. Remove the temporary sampler opt-in after this bounded diagnostic window; no repeat 1,000-VU run solely for telemetry |
-| 23.4 Progressive HTTP capacity | Increase feed workload in controlled tiers | 250 and 500 VUs passed; 1,000 VUs has one full passing run. Do not increase above 1,000 until the pass is repeatable and the next mixed-workload gate is understood. | Resume at 1,000 VUs after a targeted fix; require a pass and repeat before 1,250/1,500/2,000 |
-| 23.5 Mixed workload and realtime | Combine feed, activity, authentication, chat, and Socket.IO connections/events | Stage A passed in run #48066445732. Initial Stage B run #48109377250 passed its 250-VU HTTP and 250-passive-socket jobs (90,533 requests at 93.98 req/s, p95 130.97ms / p99 191.58ms; 0 HTTP failures; 226,320 checks passed; 250/250 sockets stable for 10 minutes). The active Game Hub job connected 10 sockets across both replicas (4/6) but failed its first send with `Not joined to this game`; no test message was persisted. Investigation found the join handler could acknowledge success without constructing `socket.gameContext` when ESPN summary data was missing. PR #70 also fixes the Colts schedule calendar opening on the last completed game's month and hard-coded NBA navigation. | Deploy PR #70 to staging, verify the Colts schedule and ESPN game summary, then rerun Stage B with explicit join/read-only checks and bounded message cleanup |
-| 23.6 Infrastructure scaling | Evaluate API replicas, PostgreSQL pooling/query behavior, Redis, Worker throughput, and cost | Not started | Scale only the measured bottleneck; retain before/after baselines and cost estimates |
-| 23.7 Failure and recovery | Test replica loss and controlled dependency interruptions under bounded load | Not started | Demonstrate recovery, reconnect behavior, error budgets, and no data corruption |
-| 23.8 Higher-scale architecture | Design for 25k–50k, 100k+, and an eventual 1M-connection architecture | Not started | Architecture and cost model only; projections must be labeled as projections, not measured capacity |
-| 23.9 Capacity closeout | Publish validated limits, operational thresholds, and next constraints | Not started | Certify only the highest repeatably tested workload and exact topology |
+| 23.1 Generator qualification | Prove the load generator can deliver the workload and expose synchronized host/process telemetry | **Complete (100%).** 25-VU local/GitHub and 100-, 250-, 500-, 750-, and 1,000-VU GitHub feed runs completed. The latest 1,000-VU runner remained within host CPU/RAM/FD limits; k6 process CPU peaked at 97.87% of one core and RSS at 780MB. The runner is qualified through 1,000 VUs for this feed profile; watch process CPU if extending the scenario. |
+| 23.2 Repeatable feed baseline | Establish a large-fixture staging baseline and progressive capacity curve | **Substantially complete (80%).** 250-, 500-, 750-, and one 1,000-VU run passed; the latest 1,000-VU pass recorded p95 109.14ms / p99 180.20ms. An earlier 1,000-VU run failed p95 at 3,874ms. The successful 250-VU mixed HTTP run in Stage B also passed (p95 114.94ms). | Repeat the 1,000-VU profile once under the same fixture and deployment conditions. Do not increase beyond 1,000 VUs until two comparable passes establish repeatability. |
+| 23.3 High-load latency investigation | Explain the 1,000-VU latency rise with per-stage and database evidence | **Complete (100%).** PR #66 is deployed; sampled Prisma pool observations showed intermittent busy-pool periods and occasional waits, but no sustained saturation. PostgreSQL remained lightly utilized in the observed mixed run. No pool-size, index, replica, Redis, or Worker tuning is justified by the evidence. Keep the diagnostic sampler disabled unless a new investigation requires it. | Closed. Reopen only if a repeatable latency regression or new telemetry identifies a specific bottleneck. |
+| 23.4 Progressive HTTP capacity | Increase feed workload in controlled tiers | **Substantially complete (80%).** 250-, 500-, and 750-VU profiles passed; one 1,000-VU profile passed with p95 109.14ms / p99 180.20ms, but an earlier 1,000-VU profile failed its p95 gate. The 250-VU HTTP leg of Stage B passed at p95 114.94ms / p99 174.81ms with zero failures. | Repeat 1,000 VUs successfully before considering 1,250 VUs. No automatic VU ladder. |
+| 23.5 Mixed workload and realtime | Combine feed, activity, authentication, chat, and Socket.IO connections/events | **Complete (100%).** Stage A passed in run #48066445732. Stage B passed in run #48327446138: 250 HTTP VUs (91,313 requests at 94.83 req/s, p95 114.94ms / p99 174.81ms, zero HTTP failures, 228,270/228,270 checks); 250 passive sockets (250/250 stable through 10 minutes, zero errors/reconnects/disconnects); and 10 active Game Hub room sockets across both API replicas, with one sender posting 20 messages every 30 seconds. Every message reached all 10 room sockets exactly once, all 20 appeared once in persisted history, and no room socket disconnected. The first Stage B failure was resolved by PR #70's explicit game-context/read-only checks and PR #72's Railway-compatible ESPN hostname plus `teamSchedule_v4` cache namespace. The operator confirmed schedule/rooms/messages display in staging. The 20 successful test messages remain persisted and require exact-prefix cleanup. | Closed. Retain Stage A and Stage B as separate measured workload profiles; do not describe them as 500 unique users or 500 simultaneous HTTP VUs. |
+| 23.6 Infrastructure scaling | Evaluate API replicas, PostgreSQL pooling/query behavior, Redis, Worker throughput, and cost | **Assessment substantially complete (75%); no scaling change indicated.** Two API replicas handled the 250-HTTP-VU + 250-passive-socket + 10-room-socket Stage B workload, and the operator reports Railway resource metrics remained healthy and comparable to earlier runs. Prior Stage A/initial Stage B observations also showed low database/Redis utilization and no sustained API saturation. Exact per-service peak values for run #48327446138 were not supplied in the evidence reviewed here, so record them before final cost sign-off. | Capture exact latest per-replica API, PostgreSQL, Redis, and Worker peak CPU/memory and monthly usage estimate; make no infrastructure change unless a measured bottleneck requires it. |
+| 23.7 Failure and recovery | Test replica loss and controlled dependency interruptions under bounded load | **Not started (0%).** Normal-operation reconnect stability is measured, but controlled replica loss/restart, Redis adapter recovery, and dependency interruption/recovery have not been demonstrated. | Run a bounded, staging-only recovery exercise with an agreed operator-controlled replica restart and client reconnect/fanout checks; do not interrupt production or reset databases. |
+| 23.8 Higher-scale architecture | Design for 25k–50k, 100k+, and an eventual 1M-connection architecture | **Design in progress (60%).** A separate architecture/cost model now defines the measured baseline, likely horizontal Socket.IO/API partitioning, data-tier constraints, staged scaling gates, and Railway usage-cost formula. No 25k/100k/1M capacity is measured. | Finish cost scenarios from actual monthly Railway usage and define explicit load-test/operational gates for 25k–50k, 100k+, and million-connection planning. |
+| 23.9 Capacity closeout | Publish validated limits, operational thresholds, and next constraints | **Not started (0%).** Normal-operation feed and mixed workloads have passed, but 1,000-VU repeatability and controlled recovery remain open. | Publish the exact repeatably validated workload/topology, recovery evidence, monitoring thresholds, cost guardrails, and explicit non-claims. |
 
 ## Current safeguards
 
@@ -39,15 +44,14 @@ Every result must include the exact script/commit, staging deployment SHA, fixtu
 4. Preserve the Phase 22 synthetic fixture until all Phase 23 tests that depend on it are complete.
 5. No pool, index, API replica, Redis, or Worker changes are justified by the current evidence. The latest 1,000-VU feed run passed comfortably; preserve both the earlier failure and later pass.
 
-## Next execution sequence
+## Next execution sequence (updated 2026-12-09)
 
-1. Treat the missing Prisma pool records from run #47967817318 as inconclusive. PR #66 adds explicit sampler startup status and an immediate first sample; do not repeat the 1,000-VU run solely to recover missing telemetry. After the fix is deployed, inspect the startup status briefly if desired, then disable the temporary flag.
-2. The 1,000-VU read-only feed profile passed once (run #47967817318). Do not run a higher HTTP-only tier yet; the earlier 1,000-VU p95 failure remains in the record and repeatability is not established.
-3. Stage A passed in run #48066445732. Preserve the result as a 250-HTTP-VU + 250-passive-socket mixed baseline; do not repeat it without a new question.
-4. Prepare Stage B as a separate, low-rate active Game Hub workload. Before dispatch, confirm a valid staging game and the exact load-test account indexes that follow one of its teams. Limit room joins to the sender/receiver cohort; do not mass-trigger ESPN/AI game joins.
-5. Run targeted failure/recovery tests under a bounded mixed workload: API replica restart/loss, client reconnection, Redis adapter recovery, and database/Redis dependency interruption only where safely controllable in staging. Verify no message duplication/loss and no data corruption.
-6. Only after the mixed and recovery evidence, decide whether a repeat 1,000-VU feed run or a higher HTTP-only tier provides meaningful new information. Do not run an automatic VU ladder.
-7. Build architecture/cost projections for 25k–50k, 100k+, and eventual million-scale connections. Keep projections distinct from measured capacity.
+1. **Housekeeping:** remove only the 20 persisted Stage B messages matching marker prefix `PHASE23_GAMEHUB_c2ada7c546b84ad9ab3b1aacc3782d14_`, account `loadtest01`, league `nfl`, and game `401873114`. Use the exact-match transactional cleanup command supplied with this roadmap update; verify the delete count is exactly 20.
+2. **Repeatability:** rerun the 1,000-VU feed profile once on staging with the same fixture and comparable deployment conditions. The previous failure (p95 3.874s) and later pass (p95 109.14ms) both remain in the evidence. Require a second comparable pass before certifying 1,000 VUs or moving to 1,250.
+3. **Failure/recovery:** schedule a short operator-supervised staging exercise. Maintain a bounded socket cohort and low HTTP background load; restart one API replica through Railway's supported controls, observe reconnection/fanout, then verify no duplicate/lost messages and healthy service recovery. Separately test Redis adapter recovery only if it can be isolated without taking down the whole staging environment. Do not deliberately interrupt PostgreSQL or Redis in the same test.
+4. **Cost sign-off:** capture actual Railway usage for the billing period and exact per-service peaks from the latest mixed run. Use measured average CPU/RAM/egress/storage in the cost model; do not extrapolate from peak snapshots.
+5. **Closeout:** certify only the highest repeatably tested workload and exact topology. Publish the run links, deployment SHAs, fixture/account counts, workload profile, SLOs, recovery evidence, operational alerts, and limitations.
+6. **No higher tier by default:** after the second 1,000-VU pass and recovery exercise, decide whether a 1,250-VU test is useful. Do not launch an automatic VU ladder or any production load test.
 
 ## Explicit limits of current evidence
 
@@ -195,3 +199,47 @@ Railway staging returned HTTP 403 from `site.api.espn.com` while the same ESPN r
 The staging fix changes every ESPN request in `backend/services/sportsApi.js` to the verified `site.web.api.espn.com` hostname, including scoreboards, standings, team details, schedules, league/team news, and game summaries. The team schedule cache key advances from `teamSchedule_v3` to `teamSchedule_v4` so previously cached empty schedules cannot mask recovered provider access for another hour. The production environment remains untouched until staging verification succeeds.
 
 **Next gate:** deploy this branch to staging, verify the Colts schedule and `nfl/401873114` summary/Game Hub join, then rerun Phase 23.5B. This hostname is empirically verified from the current Railway staging egress path; continue monitoring provider responses because ESPN does not guarantee this unofficial endpoint hostname.
+
+
+## 2026-12-09 — Phase 23.5B complete: mixed workload and active Game Hub pass
+
+**GitHub Actions run:** [#48327446138](https://github.com/torohr99/ss_new/actions/runs/48327446138)  
+**Workflow:** [Phase 23.5B staging mixed HTTP, Socket.IO, and Game Hub messages](https://github.com/torohr99/ss_new/actions/workflows/phase23-5b-staging-gamehub-mixed-load.yml)  
+**Workflow commit:** `3911fc9e9c6f87935971386db5539359ecdf4569` (main)  
+**Staging target:** API `https://sportsmack-api-staging-production.up.railway.app`; frontend `https://ss-new-backendfromr-git-staging-sport-smack.vercel.app`  
+**ESPN app-path verification:** after staging API redeployment of the PR #72 fix, the Railway shell returned HTTP 200 for NFL scoreboard (15 events), game summary `401873114` (valid header), and Colts schedule (17 events / 17 schedule events). The operator confirmed the schedule and Game Hub rooms appeared in the staging frontend and that messages were visible in the Colts–Eagles room.
+
+### HTTP feed job (250 VUs)
+
+- Requests: **91,313**; throughput **94.83 req/s**.
+- HTTP p50/p90/p95/p99: **95.68 / 107.35 / 114.94 / 174.81ms**; max 2.379s.
+- HTTP failures: **0 / 91,313**.
+- Functional checks: **228,270 passed; 0 failed**.
+- Interrupted iterations: **0**; completed iterations: **45,644**.
+- Express application p95: **30.84ms**; client-minus-app residual p95: **86.12ms**; feed waiting p95: **113.15ms**.
+- k6 exit code: **0**. Human-readable k6 log confirms p95 <2s, p99 <5s, and HTTP failure rate <1%. The JSON summary's threshold booleans are internally inconsistent with the k6 log and raw metrics, a known serialization/summary issue; use the k6 exit code, human-readable threshold output, and raw metric stream as authoritative.
+
+### Passive Socket.IO job (250 connections)
+
+- **250/250** successful connections; 249 active at ramp end, 250 after settle and at hold end.
+- **Zero** connection errors, unexpected disconnects, reconnect attempts, reconnect errors, or unrecovered connections.
+- Connect latency p50/p95/max: **321 / 345 / 450ms**.
+- API replica distribution: **132 / 118**.
+- Event-loop delay p50/p95/max: **20.12 / 20.99 / 54.39ms**.
+- Generator Node RSS maximum: **109,932,544 bytes (~104.8 MiB)**.
+
+### Active Game Hub job (10 room sockets, one sender)
+
+- Game: `nfl/401873114`; account: `loadtest01`; ramp: 60 seconds; hold: 600 seconds; message interval: 30 seconds.
+- All **10 room sockets** joined and spanned both API replicas (join-time distribution **7 / 3**). A separate fresh history-verification socket was opened after the hold; the final JSON's 7/4 replica tally includes that extra verification socket.
+- **20/20** messages were accepted; every message was delivered exactly once to all 10 room sockets (200 expected room deliveries); cross-replica fanout verified.
+- Persisted history contained each of the 20 unique markers exactly once; zero unexpected disconnects.
+- This is one authenticated sender account and 10 socket connections, not 10 unique users or 10 active senders.
+- Test marker prefix: `PHASE23_GAMEHUB_c2ada7c546b84ad9ab3b1aacc3782d14_`. The workflow correctly reports `cleanupRequired: true`; remove only these 20 messages after verifying the exact prefix/account/game constraints.
+
+### Artifact/evidence notes
+
+All three GitHub Actions jobs completed successfully. HTTP and socket artifacts are retained on the workflow run; the HTTP artifact's human-readable log and exit code confirm the pass. The Stage B artifacts do not contain the full synchronized runner host telemetry CSVs, so generator telemetry for this specific run is not available from the uploaded evidence. Operator-reported Railway metrics were healthy and comparable to previous runs, but exact per-service numeric peaks were not included in the written report and remain an evidence gap for cost sign-off.
+
+**Decision:** Phase 23.5 is complete. The combined Stage A + Stage B evidence demonstrates one 250-VU HTTP feed workload concurrent with 250 passive authenticated sockets and a separate 10-socket Game Hub cohort with one active sender at 20 messages / 10 minutes. It demonstrates stable cross-replica fanout and persistence at this bounded workload only. It does not establish 500 unique users, 500 HTTP VUs, 10 active senders, 1,000 persistent sockets, or million-scale capacity.
+
