@@ -14,7 +14,7 @@ Validated workload evidence:
 - Passive realtime: 250 authenticated sockets, 250 stable through a 10-minute hold, zero disconnects/reconnects.
 - Active Game Hub: 10 room sockets, one sender account, 20 messages/10 minutes; all 20 delivered exactly once to all room sockets and persisted exactly once.
 - Feed-only 1,000-VU: two passes (p95 109.14ms / p99 180.20ms and p95 1.07s / p99 2.03s) and two p95 failures (3.874s and 3.610s); repeatability under one consistent post-adjustment configuration is not established.
-- Run #48355714751 confirmed pool contention with both API replicas at 3/3 busy connections, waiting-query gauges peaking at 790/399, average Prisma acquisition waits of 110ms/31ms, and datasource execution averages of 1.21ms/1.07ms. Runtime diagnostics also showed active HTTP request averages of 87.4 vs 13.4 while CPU/event-loop measurements were similar. PostgreSQL's post-run snapshot was 9/100 connections, 100% cache hit, no blocked queries/deadlocks/temp files; two-hour CPU peak was ~0.664 vCPU and RAM peak ~146MB. A bounded staging-only API pool adjustment is justified; the replica request imbalance remains a separate follow-up.
+- Run #48355714751 confirmed pool contention with both API replicas at 3/3 busy connections, waiting-query gauges peaking at 790/399, average Prisma acquisition waits of 110ms/31ms, and datasource execution averages of 1.21ms/1.07ms. The staging API-only pool adjustment to 10 was then tested in run #48378754977: 608,099 requests at 361.26 req/s, p95 120.95ms / p99 188.93ms, zero HTTP failures/check failures. Both pools reached 10/10 busy, but waiting-query gauges peaked at only 3/6 and mean acquisition waits fell to ~0.144ms/0.113ms. Feed diagnostic p95 was 25.36ms / 20.65ms across replicas, and active request maxima were 22/17. PostgreSQL's post-run snapshot was 23/100 connections, 100% cache hit, no blocked queries/deadlocks/temp files; three-hour CPU peak was ~0.707 vCPU and RAM peak ~185MB. The first post-adjustment pass strongly supports the pool change; a second comparable pass is required.
 
 These are bounded synthetic workloads. They are not a measured capacity curve for 25k–1M concurrent connections.
 
@@ -94,3 +94,12 @@ Prisma diagnostics prove pool contention: each API replica's pool was limited to
 Runtime diagnostics showed active HTTP requests averaging 87.4 (max443) on one replica versus 13.4 (max103) on the other, while CPU, event-loop utilization, and event-loop delay were similar. Pool contention is the confirmed bottleneck; request distribution remains a separate issue to reassess after the pool adjustment.
 
 **Next experiment:** staging API DATABASE_URL only: change connection_limit=3 to connection_limit=10, preserve pool_timeout=20 and all other parameters, leave Worker at 3, and leave production unchanged. Two API replicas plus Worker then have a nominal 23-connection application pool budget against PostgreSQL's 100-connection maximum. Re-run the same 1,000-VU profile and monitor database CPU/connections, pool waits, and per-replica request distribution.
+
+
+## Dec 9, 2026 — post-pool 1,000-VU validation
+
+The first identical 1,000-VU feed run after the staging API pool change (10 connections per API process; Worker remains 3) passed: run [#48378754977](https://github.com/torohr99/ss_new/actions/runs/48378754977), 25 shared accounts, 12-minute ramp, 15-minute hold, 608,099 requests at 361.26 req/s, p95 120.95ms / p99 188.93ms, zero HTTP failures, and zero failed checks. Relative to run #48355714751, p95 improved ~89% and p99 ~91%.
+
+Both API pools reached 10 open/busy connections, but maximum waiting-query gauges were only 3/6 and mean acquisition waits were ~0.144ms/0.113ms. The 501 feed samples showed p95 feed duration of 25.36ms and 20.65ms across replicas; sampled active HTTP request maxima were 22 and 17. PostgreSQL post-run stats showed 23/100 connections, 100% cache hit, and no blocked queries/deadlocks/temp files. This is strong first-pass validation of the pool change, not yet repeatability certification.
+
+**Next gate:** repeat the same 1,000-VU profile once more under the unchanged staging configuration. If it passes, proceed to the bounded staging replica-restart/reconnect exercise. Do not move to 1,250 VUs or change production/Worker/database/Redis topology before those gates.
