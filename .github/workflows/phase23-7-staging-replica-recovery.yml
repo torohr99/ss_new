@@ -51,7 +51,7 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           { echo "ulimit_n=$(ulimit -n)"; echo "nproc=$(nproc)"; } > artifacts/runner-limits.txt
-          echo "::notice title=Operator action::During the 10-minute socket HOLD, restart exactly ONE staging API replica in Railway. Do not restart the service or both replicas."
+          echo "::notice title=Operator action::During the 10-minute socket HOLD, use Railway's staged replica scaling: change the staging API from 2 replicas to 1, wait for the change to complete and the remaining replica to be healthy, then restore 2 replicas and wait for the new replica to become healthy. Do not use a service-wide restart or redeploy."
           node scripts/phase22SocketLoad.js 2>&1 | tee artifacts/socket-recovery.log
       - name: Upload socket recovery evidence
         if: always()
