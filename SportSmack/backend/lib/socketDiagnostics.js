@@ -1,4 +1,4 @@
-const { monitorEventLoopDelay } = require('node:perf_hooks');
+const { monitorEventLoopDelay, performance } = require('node:perf_hooks');
 
 const REPORT_INTERVAL_MS = 60 * 1000;
 
@@ -19,11 +19,20 @@ module.exports = function setupSocketDiagnostics(
       ? options.intervalMs
       : REPORT_INTERVAL_MS;
 
+  const getActiveHttpRequests =
+    typeof options.getActiveHttpRequests === 'function'
+      ? options.getActiveHttpRequests
+      : () => 0;
+
   const eventLoop = monitorEventLoopDelay({
     resolution: 20
   });
 
   eventLoop.enable();
+
+  let previousCpuUsage = process.cpuUsage();
+  let previousSampleAt = process.hrtime.bigint();
+  let previousEventLoopUtilization = performance.eventLoopUtilization();
 
   let activeConnections = 0;
   let totalConnections = 0;
@@ -60,33 +69,86 @@ module.exports = function setupSocketDiagnostics(
   });
 
   const report = () => {
+    const now = process.hrtime.bigint();
+    const elapsedMs = Math.max(
+      Number(now - previousSampleAt) / 1e6,
+      1
+    );
+    const cpuUsage = process.cpuUsage(previousCpuUsage);
+    previousCpuUsage = process.cpuUsage();
+    previousSampleAt = now;
+
+    const eventLoopUtilizationSnapshot =
+      performance.eventLoopUtilization();
+    const eventLoopUtilization =
+      performance.eventLoopUtilization(
+        previousEventLoopUtilization
+      );
+    previousEventLoopUtilization = eventLoopUtilizationSnapshot;
+
     const memory = process.memoryUsage();
+    let activeHttpRequests = 0;
+
+    try {
+      const active = Number(getActiveHttpRequests());
+      activeHttpRequests =
+        Number.isFinite(active) && active > 0
+          ? Math.floor(active)
+          : 0;
+    } catch {
+      // Diagnostics must never interfere with request handling.
+    }
+
+    const eventLoopDelayP50Ms = Number(
+      (eventLoop.percentile(50) / 1e6).toFixed(2)
+    );
+    const eventLoopDelayP95Ms = Number(
+      (eventLoop.percentile(95) / 1e6).toFixed(2)
+    );
+    const eventLoopDelayMaxMs = Number(
+      (eventLoop.max / 1e6).toFixed(2)
+    );
+    const processCpuPercent = Number(
+      (
+        ((cpuUsage.user + cpuUsage.system) / 1000 / elapsedMs) *
+        100
+      ).toFixed(2)
+    );
+    const eventLoopUtilizationPercent = Number(
+      (eventLoopUtilization.utilization * 100).toFixed(2)
+    );
 
     const fields = {
       ...snapshot(),
+      activeHttpRequests,
       connectionsSinceReport,
       disconnectsSinceReport,
-      eventLoopDelayP50Ms: Number(
-        (eventLoop.percentile(50) / 1e6).toFixed(2)
-      ),
-      eventLoopDelayP95Ms: Number(
-        (eventLoop.percentile(95) / 1e6).toFixed(2)
-      ),
-      eventLoopDelayMaxMs: Number(
-        (eventLoop.max / 1e6).toFixed(2)
-      ),
+      eventLoopDelayP50Ms,
+      eventLoopDelayP95Ms,
+      eventLoopDelayMaxMs,
+      eventLoopUtilizationPercent,
+      processCpuPercent,
       rssBytes: memory.rss,
       heapUsedBytes: memory.heapUsed
     };
 
-    if (
+    // Emit one low-cardinality snapshot per active replica during HTTP or
+    // Socket.IO traffic, and also when CPU/event-loop pressure is detected.
+    // No request, user, socket, SQL, or payload data is recorded.
+    const shouldReport =
       connectionsSinceReport > 0 ||
       disconnectsSinceReport > 0 ||
-      activeConnections > 0
-    ) {
+      activeConnections > 0 ||
+      activeHttpRequests > 0 ||
+      processCpuPercent >= 50 ||
+      eventLoopDelayP95Ms >= 50 ||
+      eventLoopDelayMaxMs >= 100 ||
+      eventLoopUtilizationPercent >= 50;
+
+    if (shouldReport) {
       logger.info(
         fields,
-        'Socket.IO capacity diagnostics'
+        'Replica runtime diagnostics'
       );
     }
 
