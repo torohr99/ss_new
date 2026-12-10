@@ -63,8 +63,8 @@ Do not multiply a 10-minute peak snapshot by 30 days. Capture average usage and 
 
 ## 5. Scale decision gates
 
-- **Before 1,250 VUs:** the staging-only API pool adjustment (10 connections per API process; Worker remains 3) has passed two comparable 1,000-VU runs. Complete the controlled one-replica restart/reconnect/rejoin recovery drill first; only then consider 1,250 VUs.
-- **Before increasing persistent sockets:** demonstrate a controlled replica restart, client reconnect, room rejoin, and exactly-once message behavior under bounded load.
+- **1,250-VU feed-read gate:** passed twice after the staging-only API pool adjustment (10 connections per API process; Worker remains 3), with 25 shared test accounts. This validates only the exact read-only profile.
+- **Before increasing persistent sockets:** demonstrate abrupt single-replica failure, client reconnect, room rejoin, and exactly-once message behavior under bounded load. The completed 2→1→2 scale-only test is graceful scale behavior, not crash failover.
 - **Before separating API/realtime fleets:** show event-loop or CPU contention in the shared deployment.
 - **Before increasing Redis topology:** show pub/sub throughput, latency, or memory limits under active fanout.
 - **Before database scaling:** correlate route latency with query duration/pool waits and show the database is the limiting resource.
@@ -74,7 +74,7 @@ Do not multiply a 10-minute peak snapshot by 30 days. Capture average usage and 
 ## 6. Known gaps to close
 
 - Repeatability at 1,000 VUs is established by two post-adjustment passes; the two pre-adjustment p95 failures remain historical evidence. Pool contention is resolved for this workload, with low acquisition waits and balanced feed/runtime samples.
-- Repeat the staging-only API scale-in/out exercise without redeploy to isolate graceful draining; the completed run #48425392275 included redeploys and recorded 944 recovered transport closes. A targeted abrupt restart of one healthy replica remains unavailable through the exposed Railway controls.
+- The staging-only API scale-in/out exercise without redeploy is complete: run #48431092053 held 250 sockets through 2→1→2 with zero disconnects/reconnects/errors. A direct targeted restart of one healthy replica is not exposed by Railway's controls. CI process-supervisor lifecycle tests are not a substitute for a live replica crash; a guarded, replica-specific staging crash-injection mechanism would be the safest next technical option if pursued.
 - Capture exact Stage B Railway per-service peak CPU/RAM and runner host telemetry in future artifacts.
 - Capture actual billing-period averages and egress before publishing monthly cost scenarios.
 - Define expected room-size distributions, messages/second per active sender, read/write ratios, and peak geographic distribution from product analytics.
@@ -111,14 +111,14 @@ Run [#48394610999](https://github.com/torohr99/ss_new/actions/runs/48394610999) 
 
 Railway diagnostics returned 420 pool samples, 501 feed samples, and 52 runtime samples. Both API pools reached 10 busy/open connections; waiting-query gauges peaked at 31/19 and histogram mean wait was ~0.52ms/0.53ms. Feed medians were 14.73ms/15.62ms across replicas. Runtime active-request maxima were 29/22; event-loop delay p95 maxima were ~30–34ms. No API error-level logs were returned. Three-hour metrics maxima: API ~5.11 vCPU / 0.695GB, PostgreSQL ~0.734 vCPU / 0.186GB, Worker ~0.039 vCPU / 0.172GB, Redis ~0.0068 vCPU / 0.0146GB. Post-run PostgreSQL stats were 23/100 connections, 100% cache hit, and no blocked queries/deadlocks/temp files.
 
-**Decision:** repeatability is established for the measured 1,000-VU read-only feed profile. Controlled one-replica recovery remains the next gate before any 1,250-VU test. No 25k–1M socket capacity is demonstrated.
+**Decision:** repeatability is established for the measured 1,000-VU and 1,250-VU read-only feed profiles (two passing runs at each tier). Planned 250-socket scale-only 2→1→2 recovery also passed. No 25k–1M socket capacity is demonstrated.
 
 
 ## Dec 9, 2026 — Phase 23.7 planned recovery evidence
 
 Run [#48425392275](https://github.com/torohr99/ss_new/actions/runs/48425392275) passed both the 250-socket recovery hold and Game Hub rejoin/fanout/persistence job. During the hold, the operator changed the staging API from 2 replicas to 1, redeployed, restored 2 replicas, and redeployed again; all replicas were reported healthy. At hold end all 250 sockets were active and no connection remained unrecovered, but 944 transport-close disconnects and 944 successful reconnections were recorded (recovery p95 1.512s). The log does not timestamp each disconnect against the operator actions, so not all 944 can be attributed to the scale/redeploy sequence. The Game Hub test verified cross-replica exactly-once fanout and persisted history after reconnect.
 
-This is planned scale/redeploy recovery evidence, not an abrupt single-replica crash test. Railway documents staged scale changes that do not require a full redeploy and gracefully drain removed replicas; a clean scale-only 2→1→2 run remains useful to isolate that behavior. No exposed Railway restart control provides a healthy-replica selector, so do not use a service-wide restart as a substitute. The integration test left one uniquely marked staging message for cleanup: `PHASE22_SOCKET_INTEGRATION_4726ae47-54c9-4135-ad00-9fd2bafb2c89`.
+This is planned scale/redeploy recovery evidence, not an abrupt single-replica crash test. Railway documents staged scale changes that do not require a full redeploy and gracefully drain removed replicas; a clean scale-only 2→1→2 run remains useful to isolate that behavior. Railway's public dashboard/CLI/API controls and support guidance do not expose a supported restart/terminate action for one selected healthy replica; `railway restart` is service-deployment scoped. Railway does automatically restart a replica after its process exits with failure while sibling replicas continue serving. Existing CI contains process-supervisor lifecycle tests, which provide process-level evidence but do not prove live Railway replica failover. Do not use a service-wide restart as a substitute. A future staging drill would need a guarded replica-targeted crash-injection path or disposable replica-aware harness, reviewed and approved before deployment. The integration test left one uniquely marked staging message for cleanup: `PHASE22_SOCKET_INTEGRATION_4726ae47-54c9-4135-ad00-9fd2bafb2c89`.
 
 
 ## Dec 9, 2026 — seven-day staging resource baseline (provisional)
