@@ -592,3 +592,31 @@ Vercel paid-plan charges are $0 per operator report because the account is not o
 ### Cost-model decision
 
 The previous seven-day staging compute/memory estimate of ~$7.02/month was a planning-rate extrapolation and is superseded as the actual billing baseline by the full completed-period CLI usage. Keep it only as historical context. Do not extrapolate the November–December bill linearly to millions of users: the present usage was at low real traffic and bounded staging load, and memory includes provisioned/idle services. Model high-scale cost from measured per-workload resource demand, provider pricing, topology, storage growth, and traffic/egress assumptions at each stage.
+
+
+## 2026-12-10 — live replica and dependency recovery evidence (run #48616047878)
+
+This dated addendum supersedes earlier statements in this document that the targeted process-failure and Redis/PostgreSQL restart tests were still wholly untested.
+
+### Staging API process-failure drill
+
+GitHub Actions run [48616047878](https://github.com/torohr99/ss_new/actions/runs/48616047878), job [149401119485](https://github.com/torohr99/ss_new/actions/runs/48616047878/job/149401119485), used the 250-authenticated-socket profile (25 shared accounts, 5-minute ramp, 10-minute hold). During the hold, an operator used Railway SSH pinned to the specific staging API deployment instance and ran a guard that required `SPORTSMACK_DEPLOYMENT_ENV=staging`, found exactly one `node server.js` child whose parent was `start.js`, and sent SIGKILL to that child (PID 32; parent PID 25). PID 1 and the sibling replica were not targeted.
+
+Railway runtime logs for the selected instance show the supervisor stopping its services and the supervised child closing at 18:32:29 UTC, followed by `start.js` starting again at 18:32:30 and SportSmack reporting started at 18:32:31. Redis became ready on that API process at 18:32:31. The sibling API replica continued emitting runtime diagnostics. The socket client summary reported 131 transport-close disconnects, 131 successful reconnects, zero reconnect errors, zero unrecovered connections, and 250/250 active at hold end. Reconnect recovery p50 was 1.614s, p95 2.429s, max 2.546s.
+
+**Interpretation:** the supervised API process restart and client reconnection behavior passed. Railway retained the same deployment-instance identifier; the evidence therefore establishes an in-container supervised process restart, not replacement by a new Railway instance ID. Do not describe it as a new container/instance replacement. The separate Game Hub job passed unauthenticated-socket rejection, cross-replica exactly-once delivery, and persisted history after reconnect. It left one test message requiring exact-marker cleanup: `PHASE22_SOCKET_INTEGRATION_b41d7847-833d-42d3-bf0d-0c17fe54a6fe`.
+
+### Controlled dependency restart drills
+
+With explicit operator authorization, the staging Redis service was restarted in place. Redis saved its RDB snapshot, received SIGTERM, shut down cleanly, restarted, and loaded its configured modules. Both API replicas logged temporary Redis connection closure / ETIMEDOUT / ECONNREFUSED events during the interruption; both logged Redis connection established and ready again at approximately 18:48:50 UTC. This is evidence of Redis client reconnection, not proof that every Redis-dependent user journey or message was preserved during the outage.
+
+The staging PostgreSQL service was then restarted in place. PostgreSQL performed a fast shutdown, completed its checkpoint, restarted from the existing database directory (initialization was skipped), and logged `database system is ready to accept connections` at 18:49:24 UTC. Both API replicas logged Prisma/PostgreSQL E57P01 errors while existing connections were terminated. No database corruption or failed deployment was reported. However, a post-restart API health/smoke request and application-level read/write recovery check have not yet been captured; the database service's Railway deployment status alone is not sufficient to close that verification.
+
+### Remaining closeout actions
+
+1. Run a staging-only post-recovery smoke/health check that verifies API, PostgreSQL, and Redis dependencies, plus a harmless authenticated read. Confirm both API replicas are healthy.
+2. Remove only the Game Hub test message identified by the exact marker above; require exactly one match, delete exactly one, then verify zero remaining. Do not delete by broad prefix.
+3. Keep the January 10, 2027 Cloudflare invoice reconciliation open until the actual charge is available. The current $0 usage/overage is an operator-reported account snapshot, not proof that a fixed subscription charge is absent.
+4. Audit the five high-severity findings reported by `npm ci --omit=dev` in the Phase 23.7 workflow. Do not use `npm audit fix --force`; identify affected production dependency paths and remediate in a separate tested change before launch acceptance.
+
+**Updated workstream assessment:** 23.7 is substantially validated (single supervised API child failure/restart, 250-socket reconnect, Redis restart/reconnect, PostgreSQL clean restart) but remains open pending the post-DB-restart smoke and exact-message cleanup. Phase 23 overall remains in closeout; these remaining checks and final SLO/cost guardrails are not to be silently marked complete.
