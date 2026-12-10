@@ -1,7 +1,7 @@
 # Phase 23.8 — Higher-scale architecture and cost model
 
-**Status:** design baseline drafted; cost scenarios require actual billing-period usage.  
-**Last updated:** 2026-12-09  
+**Status:** design baseline with actual Railway billing-period baseline; high-scale scenarios remain projections.  
+**Last updated:** 2026-12-10  
 **Environment:** staging evidence only; no production stress testing.
 
 ## 1. Measured starting point
@@ -143,3 +143,29 @@ The 168-hour window is a useful provisional baseline, but it does not replace fu
 Run [#48431092053](https://github.com/torohr99/ss_new/actions/runs/48431092053) completed the 250-socket recovery workflow while the operator scaled the staging API 2→1→2 during the 10-minute hold without redeploy. The operator reported both configurations healthy. The socket artifact recorded 250/250 active at hold end, zero connection errors, zero unexpected disconnects, zero reconnect attempts, and zero unrecovered connections. Connect p95 was 136ms and event-loop-delay p95 21.04ms. The Game Hub integration passed unauthenticated-socket rejection, cross-replica exactly-once delivery, and persisted history after reconnect. This validates planned scale-in/out for this bounded passive-socket workload; it does not test abrupt replica crash or dependency failure. The exact staging cleanup marker is `PHASE22_SOCKET_INTEGRATION_0a4eadc5-6804-4ca8-adc8-d20c8d397c98`.
 
 The earlier run [#48425392275](https://github.com/torohr99/ss_new/actions/runs/48425392275) included redeploys after each scale change and recorded 944 transport-close disconnects, all recovered (p95 recovery 1.512s). Keep these two recovery profiles separate; do not average or merge their reconnect metrics.
+
+
+## Dec 10, 2026 — 1,250-VU repeatability and actual billing baseline
+
+Two identical 1,250-VU staging feed-read profiles have now passed:
+- [Run #48441265015](https://github.com/torohr99/ss_new/actions/runs/48441265015): 837,443 requests, 449.91 req/s, p95 53.63ms / p99 86.66ms, zero HTTP failures, 2,093,595 checks passed, zero interrupted iterations.
+- [Run #48450454186](https://github.com/torohr99/ss_new/actions/runs/48450454186): 804,791 requests, 431.76 req/s, p95 140.32ms / p99 211.83ms, zero HTTP failures, 2,011,965 checks passed, zero interrupted iterations.
+
+Both used 25 shared staging accounts, a 15-minute ramp, 15-minute hold, and 30-second ramp-down. This is repeatable capacity for this read-only feed profile only; it does not demonstrate 1,250 unique people, persistent sockets, active senders, mixed traffic at 1,250, or production capacity. See the detailed Phase 23 roadmap for generator and Railway correlation, including the known sanitized-summary threshold inconsistency.
+
+### Actual Railway usage dollars: Nov 5–Dec 5, 2026
+
+| Category | Production | Staging | Combined |
+|---|---:|---:|---:|
+| CPU | $0.1456 | $0.1256 | $0.2712 |
+| Memory | $6.1862 | $2.6387 | $8.8249 |
+| Egress | $0.1862 | $0.1783 | $0.3644 |
+| Volume | $0.0405 | $0.0322 | $0.0727 |
+| Backups | $0.0000 | $0.0000 | $0.0000 |
+| **Total** | **$6.5585** | **$2.9748** | **$9.5332** |
+
+Workspace-level usage was $9.7600; approximately $0.2268 is outside the two named projects and remains unallocated. Memory accounts for ~92.6% of the SportSmack project usage total. Treat these as actual historical usage charges, not a scale-out forecast.
+
+Cloudflare Billable Usage and overage were reported as $0.00. Workers is on Free; R2 is listed as Paid but has a free monthly Standard allowance and free egress. The subscribed Images Stream Basic item may be the flat-rate Images Stream Bundle Basic ($5/month) described in Cloudflare's billing documentation; its exact fixed price/renewal remains unconfirmed because the operator reports no invoices. Record Cloudflare usage as $0.00 with a potential $5/month fixed subscription pending verification. Vercel paid-plan charges are $0 per operator report.
+
+**Cost implication:** optimize memory footprint and idle service sizing before CPU. Do not linearly extrapolate this low-traffic billing period to a million-concurrency architecture. The model must separately include API/realtime replicas, Redis/pub-sub, database read/write topology, queue/worker capacity, media storage/delivery, public egress, backups, observability, and regional redundancy.
