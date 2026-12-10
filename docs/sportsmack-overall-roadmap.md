@@ -1,6 +1,6 @@
 # SportSmack — Overall Platform Upgrade Roadmap
 
-**Last updated:** 2026-12-09 (after run #48394610999)  
+**Last updated:** 2026-12-10 (after run #48450454186 and actual billing review)  
 **Current program:** Phase 23 — capacity validation and scale-readiness  
 **Operating rule:** all load, chaos, and recovery exercises are staging-only. Production changes require their own review, deploy gate, and smoke verification.
 
@@ -10,7 +10,7 @@
 |---|---|---:|---:|---|
 | 21 | Reliability, backups, outage/recovery/security runbooks | Complete | 100% | Maintain scheduled backups and periodically verify restore procedure |
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
-| 23 | Capacity validation and scale-readiness certification | In progress | ~75% | Complete controlled one-replica recovery, capture actual billing-period costs, run the next gated capacity tier, and publish evidence-based certification |
+| 23 | Capacity validation and scale-readiness certification | In progress | ~90% | Confirm Cloudflare fixed subscription charge, decide on bounded abrupt/dependency-failure drill, finalize operating thresholds and cost guardrails, and publish workload-specific capacity certification |
 | 24 | Launch and operational acceptance | Not started | 0% | Production readiness review, alerting/on-call, restore drill, security/privacy review, release/rollback runbooks, launch gates |
 | 25 | Growth and scale-out | Not started | 0% | Instrument real-user demand, capacity-triggered scale-out, cost controls, regional/partitioning roadmap, progressive growth validation |
 
@@ -24,21 +24,21 @@ Completed: R2 backup bucket and scheduled database backups; outage/recovery/secu
 
 Completed: baseline load testing, feed/socket diagnostics, staging fixtures, observability, and the initial horizontal scaling foundation. The Phase 22 production promotion and smoke checks completed. Preserve its results as historical evidence; do not combine unlike fixture, script, or generator conditions into a single capacity claim.
 
-## Phase 23 — Capacity validation and scale-readiness (in progress; ~65%)
+## Phase 23 — Capacity validation and scale-readiness (in progress; ~90%)
 
-The detailed, evidence-linked checklist is maintained in [Phase 23 capacity validation roadmap](phase-23-capacity-validation-roadmap.md). Two comparable 1,000-VU passes after the staging API pool adjustment have now passed: #48378754977 (p95 120.95ms / p99 188.93ms) and #48394610999 (p95 160.21ms / p99 312.20ms).
+The detailed, evidence-linked checklist is maintained in [Phase 23 capacity validation roadmap](phase-23-capacity-validation-roadmap.md). Two comparable 1,000-VU passes after the staging API pool adjustment and two comparable 1,250-VU passes have now passed. The two 1,250 runs are #48441265015 (p95 53.63ms / p99 86.66ms) and #48450454186 (p95 140.32ms / p99 211.83ms); each used 25 shared staging accounts.
 
-- 23.1 Generator qualification: **100% complete**; 1,000-VU runner telemetry remained healthy in run #48345544964.
-- 23.2 Repeatable feed baseline: **100% through 1,000 VUs**; two comparable post-pool passes (#48378754977 and #48394610999) passed p95/p99 with zero HTTP failures/check failures.
+- 23.1 Generator qualification: **100% complete for the 1,250-VU feed-read generator profile**; run #48450454186 host CPU averaged 12.02% (max 42.86%), k6 CPU averaged 46.48% of one core (max 134.78%), and RSS peaked at 966MB. No host saturation was observed.
+- 23.2 Repeatable feed baseline: **100% through 1,250 VUs for the exact read-only feed profile**; two comparable 1,000-VU passes and two 1,250-VU passes (#48441265015, #48450454186) passed latency, HTTP failure, and functional-check gates. All use 25 shared staging accounts.
 - 23.3 High-load investigation: **100%**; Prisma pool contention was confirmed at pool size 3 and resolved for the tested profile by staging API pool size 10. Second-run wait gauges peaked at 31/19 with mean waits ~0.52ms/0.53ms; feed samples were balanced across replicas.
-- 23.4 Progressive HTTP capacity: **100% through 1,000 VUs**; 1,250 VUs remains gated on controlled recovery.
+- 23.4 Progressive HTTP capacity: **100% through 1,250 VUs for the feed-read profile**; the 1,250-VU tier passed twice. No higher tier is authorized or measured.
 - 23.5 Mixed workload: **100% complete**. Stage A/B passed; 250 passive sockets and 10 active room sockets/one sender/20 messages verified; the 20 test messages were deleted (matched=20, deleted=20).
-- 23.6 Scaling decision: **90%**; the staging-only API pool adjustment passed twice; PostgreSQL retained 74 available connections in the post-run snapshot; actual billing-period averages/egress still needed.
-- 23.7 Failure/recovery: **10%**; existing Socket.IO reconnect and Game Hub room-rejoin harnesses are identified; operator-coordinated one-replica restart remains outstanding.
-- 23.8 Higher-scale architecture/cost model: **70%**; architecture bands and cost formula documented; actual billing-period usage and egress remain outstanding.
-- 23.9 Capacity certification: **45%**; 1,000-VU repeatability and the pool bottleneck remediation are evidenced; recovery, cost evidence, and final operational limits remain open.
+- 23.6 Scaling decision: **98%**; staging API pool 10 and Worker pool 3 are retained; 2→1→2 planned scale-only recovery passed for 250 passive sockets. Actual Railway usage for Nov 5–Dec 5 was $6.56 production and $2.97 staging; Cloudflare Billable Usage/overage is $0 and the operator expects the Jan 10, 2027 renewal charge to remain $0 given negligible planned image storage, pending invoice verification. Vercel paid-plan spend is $0.
+- 23.7 Failure/recovery: **75%**; planned 2→1→2 scale-only recovery passed with 250/250 sockets, zero disconnects/reconnects, and successful Game Hub fanout/rejoin checks. Abrupt process crash and Redis/PostgreSQL interruption remain untested.
+- 23.8 Higher-scale architecture/cost model: **85%**; architecture bands and actual Railway billing baseline are documented. Million-concurrency architecture, mixed-workload validation, regional/failure-domain design, and scale cost projections remain unproven.
+- 23.9 Capacity certification: **78%**; repeatable 1,250-VU feed-read and planned 250-socket scale-in/out recovery are documented; Railway cost evidence is captured. Cloudflare invoice reconciliation after Jan 10, final operating thresholds, a decision on guarded replica-specific crash testing, and explicit capacity certification remain.
 
-**Immediate sequence:** run the controlled staging-only one-replica restart/reconnect/rejoin exercise; after it passes, consider a 1,250-VU staging feed test. Keep production, Worker, Redis, PostgreSQL tier, and replica count unchanged. Capture actual billing-period costs before final certification.
+**Immediate sequence:** reconcile the Cloudflare charge after Jan 10; decide whether to build a guarded staging-only replica-specific crash-injection mechanism (Railway has no supported healthy-replica restart selector); finalize SLO/alert and cost guardrails; then publish Phase 23 capacity certification. Keep production untouched and staging API pool 10 / Worker pool 3 unchanged unless new evidence justifies a change.
 
 ## Phase 24 — Launch and operational acceptance (not started)
 
@@ -70,6 +70,28 @@ Phase 25 is demand-led. Scale only when real traffic or repeatable load tests de
 - A k6 VU is not a unique human. Current synthetic tests reuse a 25-account staging pool.
 - A persistent socket is not an active sender. A Game Hub sender workload is not equivalent to a room full of active writers.
 - Stage B used 10 room sockets, one sender account, and 20 messages; it does not demonstrate 10 unique users or high-rate chat.
-- The 1,000-VU feed profile has two pre-adjustment latency-gate failures (p95 3.874s and 3.610s), followed by two comparable post-adjustment passes: #48378754977 (p95 120.95ms / p99 188.93ms) and #48394610999 (p95 160.21ms / p99 312.20ms), both with zero HTTP failures/check failures. Repeatability is established only for this read-only profile and 25 shared accounts.
+- The 1,000-VU feed profile has two pre-adjustment latency-gate failures (p95 3.874s and 3.610s), followed by two comparable post-adjustment passes. The 1,250-VU feed profile passed twice (#48441265015 and #48450454186). Repeatability is established only for this read-only profile and 25 shared accounts.
 - No current result proves 25k, 50k, 100k, or 1M concurrent users/connections.
 - Never run capacity or chaos tests against production. Keep test accounts, fixture data, and cleanup narrowly scoped.
+
+
+## Actual operating-cost baseline (Nov 5–Dec 5, 2026)
+
+Railway CLI 5.71.0 reported $6.5585 usage for production and $2.9748 for staging, $9.5332 combined. Production categories: CPU $0.1456, memory $6.1862, egress $0.1862, volume $0.0405, backups $0. Staging: CPU $0.1256, memory $2.6387, egress $0.1783, volume $0.0322, backups $0. Memory was ~92.6% of combined project usage. Workspace total was $9.7600, leaving ~$0.2268 outside the two SportSmack projects. This is historical baseline usage, not projected cost at scale.
+
+Cloudflare Billable Usage and overage are $0.00 per operator report. Workers is Free; R2 is Paid/pay-as-you-go with monthly Standard allowances and free egress. Images Stream Basic may carry a separate $5/month fixed bundle fee that is not represented by Billable Usage; verify the subscription details/next invoice. Vercel paid-plan charges are $0 per operator report.
+
+## Long-term target: millions of concurrent users
+
+The product goal is a million-plus concurrent-user service, but this remains an architecture and validation target—not a demonstrated capacity. Current measured evidence is limited to 1,250 HTTP VUs on a read-only feed profile using 25 shared staging accounts, 250 passive Socket.IO clients in a separate recovery test, and a small active Game Hub sender test. None of those equals one million concurrent unique people or a million simultaneous mixed-activity sessions.
+
+Reaching the target requires staged proof, not a linear multiplier on the present Railway topology:
+1. Define product-level concurrency precisely: authenticated sessions, persistent sockets, actively messaging users, requests/sec, feed reads/writes, room-size distribution, media delivery, and geographic distribution.
+2. Establish representative synthetic identities and data at increasing scale without reusing 25 accounts for all clients; test account isolation, authorization, rate limits, privacy/block semantics, and data lifecycle.
+3. Qualify distributed load generators and network capacity before 5k–10k+ client tests; single GitHub-hosted runner tests are not an adequate generator plan for 1M.
+4. Validate HTTP, passive sockets, active senders/fanout, and mixed journeys independently, then together, at each tier (1k, 5k, 10k, 25k, 50k, 100k, then larger).
+5. Architect for independent horizontal API and realtime gateway fleets, partitioned room/pub-sub ownership, backpressure/durable queues, database read/write partitioning and replicas, cache strategy, and multi-region failure isolation where measured needs justify them.
+6. Set per-tier SLOs, reconnect/failure tests, observability, incident staffing, and monthly cost budgets before expanding.
+7. Reassess provider/platform fit: current Railway Hobby and Vercel Free are development/staging/early-production baselines, not a pre-certified million-concurrency deployment design. A target of this magnitude will require production-grade multi-region capacity planning, load testing, operational ownership, and likely a different or expanded infrastructure arrangement.
+
+Phase 24 is the constrained production launch/operational-acceptance gate after Phase 23. Phase 25 is the demand-led growth and architecture program that progressively proves the million-concurrency target. A successful Phase 24 launch must not be presented as proof of the long-term million-user goal.
