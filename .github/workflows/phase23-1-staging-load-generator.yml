@@ -16,6 +16,7 @@ on:
           - "500"
           - "750"
           - "1000"
+          - "1250"
 
 permissions:
   contents: read
@@ -37,8 +38,8 @@ jobs:
       VUS: ${{ inputs.vus }}
       USER_COUNT: "25"
       RAMP: "true"
-      RAMP_DURATION: ${{ inputs.vus == '25' && '1m' || inputs.vus == '50' && '2m' || inputs.vus == '100' && '3m' || inputs.vus == '250' && '5m' || inputs.vus == '500' && '8m' || inputs.vus == '750' && '10m' || '12m' }}
-      HOLD_DURATION: ${{ inputs.vus == '25' && '2m' || inputs.vus == '250' && '10m' || inputs.vus == '500' && '10m' || inputs.vus == '750' && '10m' || inputs.vus == '1000' && '15m' || '5m' }}
+      RAMP_DURATION: ${{ inputs.vus == '25' && '1m' || inputs.vus == '50' && '2m' || inputs.vus == '100' && '3m' || inputs.vus == '250' && '5m' || inputs.vus == '500' && '8m' || inputs.vus == '750' && '10m' || inputs.vus == '1250' && '15m' || '12m' }}
+      HOLD_DURATION: ${{ inputs.vus == '25' && '2m' || inputs.vus == '250' && '10m' || inputs.vus == '500' && '10m' || inputs.vus == '750' && '10m' || inputs.vus == '1000' && '15m' || inputs.vus == '1250' && '15m' || '5m' }}
       TEST_EMAIL_PREFIX: loadtest
 
     steps:
