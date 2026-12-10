@@ -549,7 +549,7 @@ The window includes time before and after the 32-minute load test; maxima are no
 
 Across the returned API log window, Railway supplied 400 feed diagnostic samples (p50 12.91ms, p95 31.96ms, maximum 199.44ms) and 87 Prisma pool diagnostic samples. Both API replicas were represented; pool size remained 10 per replica. Sampled acquisition-wait histogram observations were predominantly below 1ms; sampled waiting-query gauges reached 12 at maximum. No API error-level entries were returned for the window. The log query returned 501 entries total, so these counts describe the retrieved sample, not necessarily every emitted diagnostic during the full test.
 
-Post-run database/cache snapshots were not separately captured for this run. Do not reuse the prior run's PostgreSQL/Redis snapshot as if it belonged to this run.
+A read-only Railway database snapshot was collected at 2026-12-10 02:17:51 UTC, about four minutes after the k6 hold/ramp-down ended. PostgreSQL showed 23/100 connections (1 active, 22 idle, 0 idle-in-transaction), 100% cache hit, no blocked queries, no deadlocks, and no temp files; database size was ~83.9MB and reported volume disk usage ~0.401GB. Redis showed 9 clients, 0 blocked clients, 0 rejected connections, ~5.42MB used memory, and 20 keys. PostgreSQL query statistics are cumulative since the 2026-11-18 stats reset; Redis counters/cache hit rate are cumulative since server start, so neither is presented as a run-only metric. The Redis cumulative cache hit rate was 46.35%; this is not interpreted as the test's cache hit rate.
 
 ### Repeatability decision
 
