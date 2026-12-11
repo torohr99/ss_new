@@ -81,16 +81,26 @@ These findings are carried forward from earlier audits and must not be silently 
 
 ## 5. Recovery and backup acceptance
 
+### Prior manual restore — successfully completed November 11, 2026
+
+The earlier Phase 21 manual offsite backup exercise is already complete and does not need to be repeated:
+
+- A PostgreSQL custom-format dump was encrypted with age v1.3.2, uploaded to private Cloudflare R2, downloaded, decrypted, and restored into the isolated Docker/PostgreSQL database `sportsmack_offsite_restore_20261111` (local port 49741).
+- The user confirmed restored row counts matched the source. The recorded checks included 28 tables, schema, migrations, foreign keys, indexes, and representative row counts: User 62, Post 3, Comment 2, FantasyLeague 2, FantasyTeam 20, and GameMessage 7,566.
+- The Windows private identity was created at `%APPDATA%\\age\\sportsmack-backup-identity.txt`; its filesystem permissions were restricted to SYSTEM, Administrators, and the user's Windows account. It is the decryption key for backups encrypted to the matching public recipient.
+
+This prior success proves the original manual backup artifact could be restored. It does **not** yet prove the newer automated Railway backup artifact can be restored. The remaining acceptance task is one restore of a recent scheduled artifact produced by the current `database-backup` service.
+
 Production backup workflow:
 - Separate Railway `database-backup` cron has `BACKUP_VERIFIED` log markers on seven consecutive daily runs from December 5 through December 11, 2026. The December 11 marker was logged at 06:04:23 UTC; Railway reported the cron execution succeeded at 06:04:21 UTC.
 - The backup script runs `pg_dump`, validates the custom-format archive with `pg_restore --list`, encrypts using age, uploads to private R2, downloads the object, and verifies exact byte/size/SHA-256 equality.
 - The separate backup service's successful run is not proof that the offline private age identity is available or that the archive restores.
 
-Required isolated restore:
-1. Operator downloads a recent encrypted `.dump.age` object from the private R2 bucket to a trusted machine.
-2. Operator uses the offline age private identity; never upload or paste the identity/passphrase into ChatGPT, GitHub, or Railway.
+Required automated-artifact restore:
+1. Operator downloads a recent encrypted `.dump.age` object from the private R2 bucket `sportsmack-db-backups`, under `database-backups/`, to the trusted Windows machine. The most recent successful automated backup run is currently December 11, 2026.
+2. Operator reuses the existing offline age identity at `%APPDATA%\\age\\sportsmack-backup-identity.txt`; do not generate a new identity unless the original is missing. Never upload or paste the identity/passphrase into ChatGPT, GitHub, or Railway.
 3. Decrypt to a protected local file with restrictive permissions.
-4. Restore into a disposable PostgreSQL instance of a compatible major version, never production.
+4. Restore into a disposable Docker PostgreSQL instance of a compatible major version, never production.
 5. Verify `pg_restore --list`, schema/table presence, representative row counts, and application-level read checks.
 6. Destroy the disposable database and securely remove plaintext dump files after evidence is recorded.
 
@@ -134,7 +144,7 @@ No production deploy or migration is authorized by this checklist.
 1. In Railway's dashboard, review the unresolved Postgres warning for production and staging and report the warning title/category only; do not share variables or values.
 2. Review the staged-but-uncommitted staging environment patch in Railway's pending-changes view. Do not accept it or expose variable values; report whether it is intentionally pending or can be discarded.
 3. Add an UptimeRobot HTTP monitor for `https://ssnew-production.up.railway.app/api/status` alongside the existing `/health` monitor. It should alert on non-2xx responses; no outage simulation is needed. Keep the existing five-minute cadence unless a different plan is already available.
-4. For the restore drill, confirm whether Docker Desktop is available on the trusted machine where the offline age identity is stored. Do not send the identity or passphrase.
+4. On the trusted Windows machine, verify `docker --version`, `age --version`, and `Test-Path (Join-Path $env:APPDATA 'age\\sportsmack-backup-identity.txt')`. Do not send the identity or passphrase. The previous manual restore used Docker successfully; the only reason to verify again is to confirm the tools and identity are still present.
 
 These are the only user actions needed to unblock the next concrete Phase 24 tasks. No secret or variable values are requested.
 
@@ -178,3 +188,24 @@ PR [#97](https://github.com/torohr99/ss_new/pull/97) proposes the exact Engine.I
 4. Review the single unresolved PostgreSQL warning in each Railway environment and the staged-but-uncommitted staging patch in the Railway dashboard. Do not share or inspect variable values.
 5. Complete the isolated restore using the offline age identity.
 6. Explicitly approve or defer production PR #97; no production merge/deploy has been made.
+
+## 2026-12-11 — prior restore history and PostgreSQL warning investigation
+
+### Previous manual restore confirmed
+
+The Phase 21 manual offsite backup/decrypt/restore exercise was successfully completed on November 11, 2026, as described in Section 5. This is historical evidence and should not be marked as outstanding or repeated. The separate Phase 21.10.1 automated-backup restore requirement remains because the scheduled Railway backup service was introduced after the manual restore.
+
+### Current PostgreSQL service warning investigation
+
+Railway's environment health API continues to report exactly one active warning on each PostgreSQL service, zero critical notifications, and zero failed/crashed deployments in the last seven days. Both PostgreSQL services are online.
+
+Read-only metrics:
+- Production Postgres disk use is approximately 0.250 GB against a 500 MB Railway volume; memory approximately 0.126 GB.
+- Staging Postgres disk use is approximately 0.403 GB against a 5,000 MB volume; memory approximately 0.085 GB average over the last 24 hours.
+
+Log review:
+- Staging Postgres logs contain a Tini subreaper warning immediately after the operator-approved December 10 restart. PostgreSQL then reported `database system is ready to accept connections`; the later `/api/status` check confirmed PostgreSQL and Redis readiness.
+- Production Postgres logs contain client connection resets and SSL unexpected EOF entries, consistent with client connections closing/resetting; no evidence of database corruption or a recent failed Postgres deployment was found.
+- The Railway environment-status interface exposes the warning count but not the notification title/body, and no notification-detail endpoint is available through the connected read-only interface. Therefore the exact source of the two active Railway warnings remains **unconfirmed**; do not attribute them to Tini or disk usage without the actual notification details.
+
+Operator follow-up: open each Postgres service's Notifications/Issues area in Railway and capture the warning title and description only (no variables or secrets). Do not restart or modify either database to clear a warning.
