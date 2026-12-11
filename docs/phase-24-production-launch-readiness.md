@@ -209,3 +209,14 @@ Log review:
 - The Railway environment-status interface exposes the warning count but not the notification title/body, and no notification-detail endpoint is available through the connected read-only interface. Therefore the exact source of the two active Railway warnings remains **unconfirmed**; do not attribute them to Tini or disk usage without the actual notification details.
 
 Operator follow-up: open each Postgres service's Notifications/Issues area in Railway and capture the warning title and description only (no variables or secrets). Do not restart or modify either database to clear a warning.
+
+## 2026-12-11 — remediation merges and staging runtime deployment
+
+- PR #99 merged to `staging` at `e033f821f263fabb07864771caebf05c4f770ab2`. Its staging smoke job passed both `npm audit --omit=dev` (zero findings) and the full dependency-tree audit (zero findings).
+- PR #100 merged to `staging` at `ed8323f8c9379c2f87a402e40e292d7982687640`; PR #102 merged the prior manual restore and Postgres-warning findings into the checklist.
+- The staging API and Worker were explicitly reconnected to `torohr99/ss_new` branch `staging`. This corrected a discovered staging Worker source-branch drift: it had been following `main`. Both services now track `staging`.
+- Staging API deployment `77144e07-b718-4bab-92e6-0e34526cf8b7` and Worker deployment `a678eae7-1290-4211-b81e-c7b940975921` completed successfully on commit `ed8323f8c9379c2f87a402e40e292d7982687640`. API is 2/2 online and the Worker is online.
+- The push smoke run #48794999914 passed dependency readiness, production/full-tree audits, backend security smoke tests, and staging frontend reachability. It was triggered at the staging merge commit; a second run is being triggered after the new Railway API deployment to verify the updated live runtime specifically.
+- PR #97 merged to `main` at `ae633acb84090f66ff8d623efe7b70ba68bc122c`, applying Engine.IO 6.6.13, `ws` 8.23.2, and `minimatch` 11.0.12. Its backend, frontend, and Worker CI passed. Production API/Worker/backup deployments completed on this commit; production API and Worker were online afterward.
+- PR #101 removed an accidentally carried staging-only test script from the production package manifest. It merged to `main` at `78f7f7dad3b3281059976d91a16aad659e4181e8`; the follow-up production API/Worker/backup deployment is in progress and must be confirmed healthy before calling production remediation fully live.
+- Production deployment logs showed two blocked CORS requests from a Vercel preview origin. These are expected denials under the production origin policy; do not add that preview origin to production CORS merely to quiet the log.
