@@ -1,7 +1,7 @@
 # SportSmack — Overall Platform Upgrade Roadmap
 
-**Last updated:** 2026-12-10 (after run #48450454186 and actual billing review)  
-**Current program:** Phase 23 — capacity validation and scale-readiness  
+**Last updated:** 2026-12-11 (Phase 23 complete; security remediation PR #93 merged to staging)  
+**Current program:** Phase 24 — launch and operational acceptance  
 **Operating rule:** all load, chaos, and recovery exercises are staging-only. Production changes require their own review, deploy gate, and smoke verification.
 
 ## Executive status
@@ -10,7 +10,7 @@
 |---|---|---:|---:|---|
 | 21 | Reliability, backups, outage/recovery/security runbooks | Complete | 100% | Maintain scheduled backups and periodically verify restore procedure |
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
-| 23 | Capacity validation and scale-readiness certification | In progress | ~90% | Confirm Cloudflare fixed subscription charge, decide on bounded abrupt/dependency-failure drill, finalize operating thresholds and cost guardrails, and publish workload-specific capacity certification |
+| 23 | Capacity validation and scale-readiness certification | Complete | 100% | Maintain measured evidence and monitor operating guardrails; Cloudflare invoice is a deferred Jan 10, 2027 billing follow-up |
 | 24 | Launch and operational acceptance | Not started | 0% | Production readiness review, alerting/on-call, restore drill, security/privacy review, release/rollback runbooks, launch gates |
 | 25 | Growth and scale-out | Not started | 0% | Instrument real-user demand, capacity-triggered scale-out, cost controls, regional/partitioning roadmap, progressive growth validation |
 
@@ -24,7 +24,7 @@ Completed: R2 backup bucket and scheduled database backups; outage/recovery/secu
 
 Completed: baseline load testing, feed/socket diagnostics, staging fixtures, observability, and the initial horizontal scaling foundation. The Phase 22 production promotion and smoke checks completed. Preserve its results as historical evidence; do not combine unlike fixture, script, or generator conditions into a single capacity claim.
 
-## Phase 23 — Capacity validation and scale-readiness (in progress; ~90%)
+## Phase 23 — Capacity validation and scale-readiness (complete)
 
 The detailed, evidence-linked checklist is maintained in [Phase 23 capacity validation roadmap](phase-23-capacity-validation-roadmap.md). Two comparable 1,000-VU passes after the staging API pool adjustment and two comparable 1,250-VU passes have now passed. The two 1,250 runs are #48441265015 (p95 53.63ms / p99 86.66ms) and #48450454186 (p95 140.32ms / p99 211.83ms); each used 25 shared staging accounts.
 
@@ -108,3 +108,39 @@ The Game Hub test message from run #48616047878 was removed with exact-match sta
 PR #91 passed backend, frontend, and Cloudflare Worker CI and was merged into staging at `e1837bd74189d9673014d900ef6288ab4c0e35dd`. Remaining Phase 23 gates: dependency readiness verification, audit of five high-severity production dependency findings, final operational SLO/alert/cost guardrails, and Cloudflare invoice reconciliation after January 10, 2027. Do not call Phase 23 fully complete until those gates are addressed or explicitly accepted as deferred.
 
 Phase 24 preparation may begin in parallel on staging: define production SLOs, alert ownership, launch limits, rollback/migration acceptance, and restore rehearsal plans. No production deployment, production load test, or production configuration change is included in this preparation.
+
+
+## 2026-12-11 — final Phase 23 status and remaining merge gate
+
+The operator confirmed the staging dependency-readiness endpoint `GET /api/status` returned `status=OK`, `database=OK`, and `redis=OK` at 2026-12-11T13:07:40.230Z after the controlled PostgreSQL and Redis restarts. The Game Hub cleanup is complete (`matched=1, deleted=1, remaining=0`). Phase 23's capacity and recovery exercises are complete.
+
+The five high-severity production dependency findings were traced to the Socket.IO Engine.IO/`ws` chain. PR [#93](https://github.com/torohr99/ss_new/pull/93) retained Socket.IO 4.8.3 and merged patched Engine.IO 6.6.13 and `ws` 8.23.2 into staging at commit `2dea9af18397ff09be54f7336f36f8a80c14581b`. GitHub Actions run [48790192193](https://github.com/torohr99/ss_new/actions/runs/48790192193) passed all three required jobs: backend, frontend, and Cloudflare Worker. The operator reports the regenerated lockfile passes `npm audit --omit=dev` with zero vulnerabilities. **Phase 23 is technically complete.** No production deployment is included.
+
+Initial constrained-launch objectives are documented in the detailed Phase 23 roadmap: API availability 99.9%; normal API/feed p95 ≤500ms and p99 ≤1,000ms; 5xx <0.5%; alert thresholds for socket reconnects, PostgreSQL pool waits/connections, Redis dependency health, worker queue age, and cost anomalies. These are defined guardrails, not yet configured alerting; Phase 24 implements telemetry, routing, ownership, and runbooks.
+
+Cloudflare invoice/subscription reconciliation remains scheduled for the January 10, 2027 renewal. It is a deferred billing follow-up and does not require further Phase 23 load testing. Phase 23 is complete.
+
+## Updated Phase 24 — launch and operational acceptance
+
+Phase 24 turns the tested staging system into a controlled, supportable production launch. It will:
+1. Implement the Phase 23 SLOs as dashboards, alerts, alert routing, named owners, and incident/runbook procedures.
+2. Establish a constrained initial production traffic/concurrency envelope and spend budget; enforce rate limits, quotas, and scale approval gates.
+3. Rehearse database backup restoration in an isolated target and prove deployment rollback, migration sequencing, and smoke-test recovery.
+4. Complete production configuration/security/privacy review, dependency scanning, authorization/abuse checks, data retention/deletion, and logging redaction.
+5. Exercise canary/gradual releases, define go/no-go and rollback criteria, and verify customer support/incident communications.
+6. Approve a limited launch only when recovery, observability, security, staffing, and cost controls are demonstrably ready.
+
+Phase 24 does not prove million-user capacity. It makes the initial launch safe and observable while creating the operating controls needed to grow.
+
+## Updated Phase 25 — measured growth toward millions
+
+Phase 25 grows capacity in evidence-backed tiers rather than multiplying today's replica count or extrapolating VUs. It will:
+1. Instrument real demand: unique active users, peak concurrent sessions, HTTP requests/sec, persistent sockets, active senders, room sizes/fan-out, media bandwidth, queue lag, and geography.
+2. Build distributed load generators and representative synthetic identities/data; validate each tier with realistic mixed user journeys.
+3. Scale API and realtime gateway fleets independently; prove connection draining, load-balancer behavior, cross-replica fan-out, and reconnect-storm recovery.
+4. Add partitioned room/pub-sub ownership, Redis sharding or managed messaging, durable queues, backpressure, retries, and idempotency as measured bottlenecks require.
+5. Scale PostgreSQL through query/index optimization, caching, read replicas, and carefully designed partitioning while preserving consistency and safe migrations.
+6. Evaluate multi-region routing and failure isolation only after single-region limits and regional demand justify it.
+7. Publish measured capacity, recovery, and cost at each tier (for example 1k, 5k, 10k, 25k, 50k, 100k, then larger). Each tier has explicit SLO, spend, and rollback gates.
+
+The million-concurrent-user goal remains a long-term architecture and validation target. No current test proves that capacity. Reaching it requires intermediate measured tiers, distributed infrastructure, representative active workloads, and an operating budget/staffing model.
