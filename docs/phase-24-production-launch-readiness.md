@@ -252,3 +252,49 @@ Operator follow-up: open each Postgres service's Notifications/Issues area in Ra
 ### Current release status
 - Dependency security patch is deployed in production and staging; both environments report their services online.
 - This does not authorize a broad launch. Phase 24 still requires the automated-artifact restore, confirmation/response path for PostgreSQL warnings, alert delivery verification, final security residual review, rollback rehearsal, and operator go/no-go for constrained launch.
+
+## 2026-12-11 — automated backup restore preflight and final acceptance review
+
+### Automated backup artifact: download and decryption completed; restore pending
+
+The operator downloaded the December 11 scheduled object from private R2 and verified its SHA-256 against the backup service's BACKUP_VERIFIED evidence:
+
+- Object: s3://sportsmack-db-backups/database-backups/sportsmack-production-20261211T060417Z.dump.age
+- Encrypted size: 1,547,665 bytes.
+- SHA-256: ef9fe65aceb0844ee1902c1133083971be292a2b31d0d6a7a7ee596a104761df (exact match).
+- The existing offline age identity at %APPDATA%\age\sportsmack-backup-identity.txt is present and was used successfully to decrypt the object.
+- Decrypted local custom-format dump: C:\SportSmackBackups\automated-restore-test\restore.dump, 1,547,097 bytes.
+
+Download, hash verification, and decryption are complete. The isolated Docker PostgreSQL restore, archive listing, schema/table checks, representative row counts, and application-level read validation are still pending. Do not mark the automated restore gate complete until those checks pass. The restore target must remain a disposable local container bound only to localhost; never use production or staging.
+
+### PostgreSQL scheduled security maintenance identified
+
+The operator confirmed that both production and staging PostgreSQL services show the same Railway notification: Security update scheduled: CVE-2026-116304 (high). Railway says it will automatically update the database during its maintenance window, Saturday 10:00 through Sunday 18:00 UTC, taking a snapshot first.
+
+This replaces the earlier unknown-warning classification. It is a scheduled provider security update, not evidence of current database failure. Do not restart or modify either database to clear the notification. After the maintenance window, verify both PostgreSQL services return online, API dependency health reports PostgreSQL and Redis OK, and the production/staging smoke checks pass. Railway's snapshot does not replace the independent offsite backup restore gate.
+
+### Post-deployment smoke evidence refreshed
+
+- Production smoke run #48807891091 passed on the exact production commit 78f7f7dad3b3281059976d91a16aad659e4181e8.
+- Staging smoke run #48796591055 passed on staging commit 032f60d8a044b708363b255eac4fe455c918594e.
+- Read-only Railway status shows production and staging APIs 2/2 online, both Workers online, both PostgreSQL services online, and Redis online in both environments. No recent failed deployments were reported in the inspected 24-hour window.
+- The production dependency remediation is deployed; the staging post-deploy smoke suite reports zero vulnerabilities in both the production dependency tree and the full dependency tree.
+
+### Security residual review — no unapproved changes made
+
+- Reverse-proxy trust remains trust proxy = 1; the staging-only normal/forged-forwarding-header diagnostic and cleanup evidence must be confirmed before accepting this setting.
+- Authentication token writes use hashes, but legacy plaintext token columns and compatibility fallback reads remain. Any final removal requires expiry/backfill evidence and a separately reviewed migration.
+- Media Worker source and adversarial CI tests include signed post-image reads and private/no-store behavior. Real-R2/deployed-runtime validation and the remaining cache/deletion semantics decision are not yet accepted.
+- Structured logging helpers use safe metadata, but the final sensitive-data logging review remains an acceptance item.
+- The operator reports the production UptimeRobot /api/status monitor has been added. First successful check and notification recipient/delivery are not independently verified.
+- The staging environment still has the December 9 empty-summary staged patch. It remains untouched pending operator review; do not accept or discard it without confirmation.
+
+### Updated remaining Phase 24 gates
+
+1. Complete the isolated restore of the decrypted December 11 automated backup; validate archive contents, schema, indexes/constraints, migrations, representative row counts, and a harmless read; then securely remove the local plaintext dump and disposable container after evidence is recorded.
+2. After Railway's CVE maintenance window, verify both PostgreSQL services and application dependency health; retain the Railway snapshot as an additional recovery layer, not a substitute for R2 restore validation.
+3. Verify UptimeRobot /api/status first successful check and notification routing without simulating an outage.
+4. Complete or explicitly accept the proxy trust, legacy auth-token, media Worker, public-image, cache/deletion, and logging residuals.
+5. Review the empty-summary staging patch in Railway without inspecting or sharing variable values; decide whether it is intentionally pending or safe to discard.
+6. Rehearse release/rollback procedures in staging, including migration compatibility and recovery criteria.
+7. Approve explicit constrained-launch traffic/concurrency and monthly spend ceilings, then record operator go/no-go. No broad launch or production load test is authorized by this checklist.
