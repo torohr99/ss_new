@@ -20,6 +20,7 @@
     "test:post-privacy": "node --test tests/postPrivacy.js",
     "test:logging-security": "node --test tests/safeErrorMetadata.js tests/mailerSecurity.js",
     "test:feed-diagnostics": "node --test tests/feedDiagnostics.js",
+    "test:prisma-pool-diagnostics": "node --test tests/prismaPoolDiagnostics.js",
     "test:request-timing": "node --test tests/requestTiming.js",
     "test:phase22-fixture": "node --test tests/phase22FeedFixture.js",
     "test:socket-diagnostics": "node --test tests/socketDiagnostics.js",
@@ -32,7 +33,9 @@
   },
   "overrides": {
     "qs": "6.16.2",
-    "minimatch": "^11.0.1"
+    "minimatch": "^11.0.1",
+    "engine.io": "6.6.13",
+    "ws": "8.23.2"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
