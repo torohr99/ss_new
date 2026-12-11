@@ -1,6 +1,6 @@
 # SportSmack — overall engineering readiness roadmap
 
-**Last updated:** 2026-12-11 — Phase 23 complete; PR #93 merged to staging.  
+**Last updated:** 2026-12-11 — Phase 23 complete; Phase 24 started.  
 **Scope:** release reliability, security, measured capacity, and scale readiness.  
 **Environments:** staging for load/failure testing; production only for controlled smoke checks and approved releases.  
 **Capacity principle:** report evidence by workload, data fixture, topology, and duration. Never equate HTTP VUs with unique users or persistent Socket.IO clients.
@@ -13,7 +13,7 @@
 | **21 — Production reliability, security, and release readiness** | **Complete** | Production migrations, health/smoke checks, security/privacy review, media-worker deployment, backups/runbooks, and core user journeys completed. Production and staging smoke suites passed after the Phase 22 promotion. |
 | **22 — Capacity baseline and observability investigation** | **Complete** | Feed diagnostics, representative staging fixture, Socket.IO reliability tests, request timing correlation, infrastructure audit, high-load investigation, and production promotion completed. Phase 22 findings remain historical evidence, not a substitute for Phase 23's repeatable workload. |
 | **23 — Capacity validation and scale readiness** | **Complete** | Two 1,000-VU and two 1,250-VU post-pool feed-read runs pass p95/p99, HTTP failure, and functional-check gates using 25 shared staging accounts. Planned 250-socket scale-in/out passed. Railway billing baseline captured. Cloudflare Billable Usage/overage is $0; operator expects the January 10, 2027 charge to remain $0 given negligible planned image use, pending invoice reconciliation. Detailed plan: `phase-23-capacity-validation-roadmap.md`. |
-| **24 — Production launch and operational acceptance** | Planned; begins after Phase 23.9 | Define SLOs/error budgets, alert thresholds, on-call/incident procedures, rollback and canary procedures, backup-restore proof, capacity guardrails, security/privacy sign-off, abuse/moderation operations, and cost controls. Run a production-readiness review; no production load test. |
+| **24 — Production launch and operational acceptance** | **In progress — baseline inventory complete; staging smoke workflow prepared** | Verify staging dependency-aware smoke automation, monitor API dependency health, complete isolated restore, resolve security residuals, verify alert delivery, rehearse release/rollback, and obtain explicit constrained-launch approval. Detailed checklist: `phase-24-production-launch-readiness.md`. No production load test or deployment is authorized. |
 | **25 — Growth, resilience, and scale-out** | Planned after Phase 24 | Use observed traffic and validated Phase 23 limits to prioritize regional architecture, read scaling, queue/fan-out separation, cache strategy, data growth/partitioning, and cost-efficient horizontal scaling. Validate changes in staging before controlled production rollout. |
 
 ## Phase 23 — workload and VU/connection plan
