@@ -141,3 +141,40 @@ These are the only user actions needed to unblock the next concrete Phase 24 tas
 ## 9. Phase 24 completion rule
 
 Phase 24 is complete only after monitoring and alert delivery are verified, an isolated restore has passed, security residuals are resolved or explicitly accepted, release/rollback procedures are rehearsed, and the operator approves the constrained production launch. Passing CI and having healthy services alone do not constitute launch approval.
+
+
+## 2026-12-11 — staging smoke and production security follow-up
+
+### Staging smoke automation is live and has passed
+
+- PR [#96](https://github.com/torohr99/ss_new/pull/96) merged to staging at `a9944e9dbdfd270a4981254ecd6fae737f9ffbb4`, adding the staging API/frontend smoke workflow.
+- PR [#98](https://github.com/torohr99/ss_new/pull/98) merged at `15e7f04bd8f1600dd17263318d67d2e4dd4f8448`, adding pull-request triggering plus explicit production-dependency audit and full-tree advisory reporting.
+- Staging smoke run [#48792400658](https://github.com/torohr99/ss_new/actions/runs/48792400658) passed: API readiness (PostgreSQL and Redis), all existing backend smoke assertions, and staging frontend HTTP 200.
+- Staging smoke run [#48792571815](https://github.com/torohr99/ss_new/actions/runs/48792571815) also passed, including `npm audit --omit=dev` with zero vulnerabilities and the same API/security/frontend checks.
+- The full dependency-tree audit in run #48792571815 still reports one high-severity **development-only** transitive `minimatch` finding at 11.0.5. The production-only dependency tree is clean. Draft PR [#99](https://github.com/torohr99/ss_new/pull/99) proposes pinning `minimatch` to 11.0.12; the backend lockfile must be regenerated and pushed before CI/merge. Do not use `npm audit fix --force`.
+
+### Critical distinction: merged staging code is not yet running on staging API
+
+The latest Railway staging API deployment record is still commit `6199603d68d7856dc99230a4c8f812192d645d78`, created 2026-12-09 23:06 UTC. It predates the Phase 23 dependency fix and the current staging branch. The successful staging smoke workflow exercised the **currently deployed** API and frontend; its local CI install used the patched repository lockfile, but it did not prove that the Railway API runtime is running the patched dependencies.
+
+After PR #99's lockfile is committed and merged, the operator must trigger/allow a staging API deployment from the latest `staging` branch, then verify Railway's deployment metadata shows the intended staging commit and rerun the staging smoke workflow. Do not call the staging runtime patched until that deployment is confirmed.
+
+### Production dependency patch is prepared but deliberately not deployed
+
+The current production API deployment is commit `3082c8b4f357c50a3b5a964658aeb1a989acbc22`. Its backend lockfile resolves Engine.IO 6.6.11 and `ws` 8.21.3; these are within the high-severity vulnerable ranges previously identified. Production-only audit has not been rerun against the live deployed artifact, so treat the production runtime as **not yet remediated**.
+
+PR [#97](https://github.com/torohr99/ss_new/pull/97) proposes the exact Engine.IO/`ws` dependency patch already validated in staging CI. Its backend, frontend, Worker CI and Vercel preview checks passed. It targets `main` and remains open by design. **No merge or production deployment is authorized until the operator explicitly approves it.** After staging runtime validation, the production PR can be updated with the full-tree `minimatch` fix if appropriate, then held for approval.
+
+### Production smoke and backup evidence
+
+- The existing hourly production smoke workflow run [#48677676582](https://github.com/torohr99/ss_new/actions/runs/48677676582) completed successfully against the current production deployment.
+- The production backup service has `BACKUP_VERIFIED` markers for seven consecutive daily runs, Dec 5–11. This verifies encrypted-object upload/download equality, not decryption or PostgreSQL restore.
+
+### Operator gates remain
+
+1. Regenerate and push the backend lockfile for draft PR #99.
+2. Trigger/allow staging API deployment from the latest `staging` branch after the lockfile PR merges; verify deployed commit and smoke run.
+3. Add a production UptimeRobot check for `/api/status` alongside existing `/health`.
+4. Review the single unresolved PostgreSQL warning in each Railway environment and the staged-but-uncommitted staging patch in the Railway dashboard. Do not share or inspect variable values.
+5. Complete the isolated restore using the offline age identity.
+6. Explicitly approve or defer production PR #97; no production merge/deploy has been made.
