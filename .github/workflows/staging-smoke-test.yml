@@ -8,6 +8,7 @@ on:
       - "SportSmack/backend/**"
       - "SportSmack/frontend/**"
       - ".github/workflows/staging-smoke-test.yml"
+      - "docs/phase-24-production-launch-readiness.md"
   push:
     branches:
       - staging
@@ -15,6 +16,7 @@ on:
       - "SportSmack/backend/**"
       - "SportSmack/frontend/**"
       - ".github/workflows/staging-smoke-test.yml"
+      - "docs/phase-24-production-launch-readiness.md"
 
 permissions:
   contents: read
