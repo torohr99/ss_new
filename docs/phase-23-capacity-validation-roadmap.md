@@ -620,3 +620,11 @@ The staging PostgreSQL service was then restarted in place. PostgreSQL performed
 4. Audit the five high-severity findings reported by `npm ci --omit=dev` in the Phase 23.7 workflow. Do not use `npm audit fix --force`; identify affected production dependency paths and remediate in a separate tested change before launch acceptance.
 
 **Updated workstream assessment:** 23.7 is substantially validated (single supervised API child failure/restart, 250-socket reconnect, Redis restart/reconnect, PostgreSQL clean restart) but remains open pending the post-DB-restart smoke and exact-message cleanup. Phase 23 overall remains in closeout; these remaining checks and final SLO/cost guardrails are not to be silently marked complete.
+
+## 2026-12-11 — operator-confirmed cleanup and health-endpoint distinction
+
+The operator ran the exact-match Game Hub cleanup for marker `PHASE22_SOCKET_INTEGRATION_b41d7847-833d-42d3-bf0d-0c17fe54a6fe`; result was `{"matched":1,"deleted":1,"remaining":0}`. The SSH session then reset after the script completed; the Prisma operation itself reported successful deletion and zero remaining.
+
+The operator also queried `GET /health` after the staging PostgreSQL restart. It returned HTTP success with `{"status":"OK","timestamp":"2026-12-10T18:52:10.223Z"}`. **Important:** source inspection confirms `/health` is a liveness-only endpoint. It does not verify PostgreSQL or Redis. The dependency readiness endpoint is `GET /api/status`, which performs bounded PostgreSQL `SELECT 1` and Redis `PING` checks and reports each dependency. Therefore, the application-level post-restart dependency smoke is still pending until `/api/status` returns `status=OK`, `database=OK`, and `redis=OK`; ideally pair it with an authenticated harmless read.
+
+The cleanup gate is complete. The API/Redis/PostgreSQL restart drills and CI checks for PR #91 passed. Phase 23 remains in closeout pending the dependency-readiness smoke, production dependency vulnerability review, final SLO/cost guardrails, and Cloudflare invoice reconciliation after the January 10, 2027 renewal. The five high-severity npm audit findings remain untriaged; do not use `npm audit fix --force`.

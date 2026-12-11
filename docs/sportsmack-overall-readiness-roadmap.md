@@ -78,3 +78,11 @@ The operator authorized and the assistant initiated in-place staging Redis and P
 **Updated Phase 23 status:** active closeout, approximately 95%. Remaining gates: post-restart smoke/read, exact-marker cleanup, final SLO/alert and cost guardrails, and actual Cloudflare invoice reconciliation after January 10, 2027. The run's dependency installation also reported five high-severity npm audit findings; inspect and remediate affected production dependency paths in a separate change before launch acceptance. Do not run `npm audit fix --force`.
 
 Phase 24 remains not started. Phase 25 remains the staged growth program. No current evidence demonstrates 25k, 100k, or one million concurrent users/connections.
+
+## 2026-12-11 — Phase 23 closeout and Phase 24 preparation
+
+The exact Game Hub test message from run #48616047878 was deleted from staging (`matched=1, deleted=1, remaining=0`). The operator's `GET /health` request returned `status=OK`; source inspection confirms this endpoint is liveness-only. The dependency readiness endpoint is `GET /api/status`, which checks PostgreSQL and Redis independently. A post-restart `/api/status` result with database and Redis both OK, plus a harmless authenticated read, remains an outstanding acceptance check.
+
+PR #91 documentation-only updates passed all three CI jobs and merged into staging as `e1837bd74189d9673014d900ef6288ab4c0e35dd`. Phase 23 is in final closeout, not yet formally complete. Remaining: dependency readiness smoke, triage of five high-severity production dependency audit findings, final SLO/alert/cost guardrails, and actual Cloudflare invoice reconciliation after January 10, 2027.
+
+Phase 24 preparation can proceed on staging without production changes: define SLOs and alert thresholds/owners; document launch caps and rollback gates; rehearse backup restoration in an isolated target; validate migration and release procedures; and assemble constrained-launch acceptance evidence. Phase 24 launch authorization remains separate and explicit. No current test demonstrates 25,000, 100,000, or one million concurrent users/connections.
