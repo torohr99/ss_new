@@ -24,7 +24,7 @@ Every result must include the exact script/commit, staging deployment SHA, fixtu
 
 ## Phase status
 
-**Overall disposition (2026-12-11):** all capacity and recovery experiments are complete. The operator-confirmed `/api/status` dependency check and exact-marker cleanup are complete. The only remaining technical gate is required CI success and merge of [PR #93](https://github.com/torohr99/ss_new/pull/93), which remediates the five high-severity Socket.IO transport dependency findings. Cloudflare invoice reconciliation is deferred to January 10, 2027 and is not a remaining load/recovery test.
+**Overall disposition (2026-12-11):** Phase 23 is complete. All capacity and recovery experiments, the operator-confirmed `/api/status` dependency check, exact-marker cleanup, and production dependency remediation are complete. PR [#93](https://github.com/torohr99/ss_new/pull/93) merged into staging at `2dea9af18397ff09be54f7336f36f8a80c14581b`; GitHub Actions run [48790192193](https://github.com/torohr99/ss_new/actions/runs/48790192193) passed backend, frontend, and Cloudflare Worker checks. The operator reports `npm audit --omit=dev` returns zero vulnerabilities. Cloudflare invoice reconciliation is deferred to January 10, 2027 and is not a remaining technical phase gate.
 
 
 | Workstream | Objective | Current status | Exit gate |
@@ -647,7 +647,7 @@ This addendum supersedes earlier pending statements in this document where later
 
 The five high-severity audit findings were traced to the Engine.IO / `ws` dependency chain used by Socket.IO. A non-breaking remediation is proposed in PR [#93](https://github.com/torohr99/ss_new/pull/93): retain Socket.IO and socket.io-client 4.8.3 and override Engine.IO to 6.6.13 and `ws` to 8.23.2. The operator regenerated and pushed the lockfile and reports `npm audit --omit=dev` returns zero vulnerabilities.
 
-**Merge gate:** PR #93 is open; at the time of this addendum, the available GitHub status evidence shows Vercel successful but does not yet establish that all required backend/frontend/Worker checks have passed. Do not merge or call the security gate closed until the required CI checks pass and the PR is merged into staging. No production deployment is authorized by this PR.
+**Security gate passed:** PR #93's backend, frontend, and Cloudflare Worker CI jobs all passed before its squash merge into staging. No production deployment was authorized or performed by this PR.
 
 ### Initial SLO and operational guardrails
 
@@ -672,4 +672,4 @@ Cost thresholds are anomaly triggers based on one historical billing period, not
 
 All planned Phase 23 capacity and recovery experiments are complete. The 1,250-VU read-only feed profile passed twice using 25 shared staging accounts; separate socket, mixed-workload, Game Hub, process-recovery, Redis, and PostgreSQL checks are bounded and documented. The operator has now confirmed dependency readiness and test-data cleanup.
 
-The remaining technical closeout gate is PR #93: required CI must pass and the security fix must merge to staging. Once that happens, Phase 23 can be marked technically complete. Cloudflare invoice/subscription reconciliation is explicitly deferred to the January 10, 2027 renewal and is a billing follow-up, not a reason to repeat capacity tests or block the technical phase. Current evidence does not demonstrate 25k, 100k, or one million concurrent users.
+The remaining technical closeout gate is PR #93: required CI must pass and the security fix must merge to staging. Phase 23 is technically complete; continue to monitor the guardrails during Phase 24. Cloudflare invoice/subscription reconciliation is explicitly deferred to the January 10, 2027 renewal and is a billing follow-up, not a reason to repeat capacity tests or block the technical phase. Current evidence does not demonstrate 25k, 100k, or one million concurrent users.
