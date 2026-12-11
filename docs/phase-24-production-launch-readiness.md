@@ -82,7 +82,7 @@ These findings are carried forward from earlier audits and must not be silently 
 ## 5. Recovery and backup acceptance
 
 Production backup workflow:
-- Separate Railway `database-backup` cron last succeeded at 2026-12-11 06:04:21 UTC.
+- Separate Railway `database-backup` cron has `BACKUP_VERIFIED` log markers on seven consecutive daily runs from December 5 through December 11, 2026. The December 11 marker was logged at 06:04:23 UTC; Railway reported the cron execution succeeded at 06:04:21 UTC.
 - The backup script runs `pg_dump`, validates the custom-format archive with `pg_restore --list`, encrypts using age, uploads to private R2, downloads the object, and verifies exact byte/size/SHA-256 equality.
 - The separate backup service's successful run is not proof that the offline private age identity is available or that the archive restores.
 
