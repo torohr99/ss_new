@@ -1,6 +1,6 @@
 # Phase 24 — production launch and operational acceptance
 
-**Status:** In progress — dependency remediation deployed and smoke checks passed; December 11 automated backup successfully restored into isolated PostgreSQL 18; final exact row-count/read validation pending.  
+**Status:** In progress — dependency remediation deployed and smoke checks passed; December 11 automated backup successfully restored and validated in isolated PostgreSQL 18; local plaintext/container cleanup and remaining launch-acceptance gates pending.  
 **Branch:** `phase24-staging-smoke-and-launch-checklist`  
 **Production policy:** read-only inspection is allowed for this work. No production deployment, variable access/change, migration, restart, load test, or destructive restore is authorized by this document.
 
@@ -8,7 +8,7 @@
 
 - Production dependency remediation is deployed on `main` commit `78f7f7dad3b3281059976d91a16aad659e4181e8`; production smoke run #48807891091 passed on that commit.
 - Staging smoke run #48796591055 passed on staging commit `032f60d8a044b708363b255eac4fe455c918594e`; the staging smoke automation is merged. PR #105's documentation follow-up is merged at `82e8d219dbaf6fcd362f10e97d629c52b7ccbad4`.
-- The December 11 automated R2 backup was downloaded, SHA-256 verified, decrypted, and successfully restored into an isolated PostgreSQL 18 database (pg_restore exit code 0). Structural validation found all 28 expected public tables, 98 indexes, 236 constraints, 13 Prisma migration records, no invalid/unvalidated constraints, and a ready PostgreSQL server. The first representative-count query failed because mixed-case identifiers were not preserved through the PowerShell/Docker command-line quoting; this is a validation-command issue, not a restore error. Exact representative counts and a harmless read remain pending.
+- The December 11 automated R2 backup was downloaded, SHA-256 verified, decrypted, and successfully restored into an isolated PostgreSQL 18 database (pg_restore exit code 0). Structural validation found all 28 expected public tables, 98 indexes, 236 constraints, 13 Prisma migration records, no invalid/unvalidated constraints, and a ready PostgreSQL server. A first representative-count query failed because mixed-case identifiers were not preserved through PowerShell/Docker argument quoting; rerunning SQL over standard input resolved this. After ANALYZE, representative exact counts were User 62, Post 4, Comment 2, Friendship 2, Block 0, FantasyLeague 2, FantasyTeam 20, FantasyDraftPick 300, FantasyPlayer 935, GameMessage 9,205, Notification 11, Report 1, Team 127, GameChatDiscipline 0, and UserBadge 0. A separate harmless User count read returned 62. The restore validation gate is complete; local plaintext/container cleanup remains pending.
 - Both PostgreSQL services report the scheduled Railway security update for CVE-2026-116304 (high), during Saturday 10:00–Sunday 18:00 UTC. Do not restart either database to clear the notice; verify service and API health after the maintenance window.
 - The production UptimeRobot `/api/status` monitor is reported as added, but its first successful check and notification routing remain unverified.
 - Source review confirms profile images are intentionally served publicly by the Media Worker, while post images require an authenticated API privacy check and a short-lived signed Worker read. The operator must explicitly accept public-by-URL profile-image behavior. Profile-image cache invalidation is data-center-local; with the current 24-hour cache lifetime, deletion may remain visible in another data center until that cache entry expires.
@@ -306,7 +306,7 @@ This replaces the earlier unknown-warning classification. It is a scheduled prov
 
 ### Updated remaining Phase 24 gates
 
-1. **Restore performed successfully.** Finish exact representative row counts and a harmless read against the isolated December 11 restore; then securely remove the local plaintext dump and disposable container after evidence is recorded.
+1. **Automated backup restore and validation complete.** Exact representative counts and harmless User read passed. Operator cleanup of the local plaintext dump and disposable container remains; retain the encrypted R2 backup.
 2. After Railway's CVE maintenance window, verify both PostgreSQL services and application dependency health; retain the Railway snapshot as an additional recovery layer, not a substitute for R2 restore validation.
 3. Verify UptimeRobot /api/status first successful check and notification routing without simulating an outage.
 4. Complete or explicitly accept the proxy trust, legacy auth-token, media Worker, public-image, cache/deletion, and logging residuals.
@@ -332,3 +332,12 @@ This replaces the earlier unknown-warning classification. It is a scheduled prov
 - One unresolved warning remains on each PostgreSQL service; neither was changed or restarted.
 - Staging pending patch `a3f44d51-ced4-4ff2-b683-05822ad3f7ef` remains staged with an empty changes list. It was not inspected for variable values, accepted, discarded, or modified.
 - No Railway variable values were accessed.
+
+
+### 2026-12-11 — automated backup restore validation completed
+
+- Ran `ANALYZE` on the isolated restored database, then exact `COUNT(*)` queries and a separate harmless User count read.
+- Representative exact counts: User 62; Post 4; Comment 2; Friendship 2; Block 0; FantasyLeague 2; FantasyTeam 20; FantasyDraftPick 300; FantasyPlayer 935; GameMessage 9,205; Notification 11; Report 1; Team 127; GameChatDiscipline 0; UserBadge 0.
+- The separate harmless User read returned 62. Empty Block, GameChatDiscipline, and UserBadge tables are valid restored tables, not missing schema.
+- Combined with successful pg_restore exit code 0, all 28 tables, indexes/constraints, migration records, zero invalid constraints, and accepting server, the automated backup isolated-restore validation gate is **complete**.
+- The operator must still remove local plaintext `restore.dump` and the disposable Docker container after confirming no further local inspection is needed. Retain the encrypted R2 object and offline age identity.
