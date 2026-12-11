@@ -24,6 +24,9 @@ Every result must include the exact script/commit, staging deployment SHA, fixtu
 
 ## Phase status
 
+**Overall disposition (2026-12-11):** Phase 23 is complete. All capacity and recovery experiments, the operator-confirmed `/api/status` dependency check, exact-marker cleanup, and production dependency remediation are complete. PR [#93](https://github.com/torohr99/ss_new/pull/93) merged into staging at `2dea9af18397ff09be54f7336f36f8a80c14581b`; GitHub Actions run [48790192193](https://github.com/torohr99/ss_new/actions/runs/48790192193) passed backend, frontend, and Cloudflare Worker checks. The operator reports `npm audit --omit=dev` returns zero vulnerabilities. Cloudflare invoice reconciliation is deferred to January 10, 2027 and is not a remaining technical phase gate.
+
+
 | Workstream | Objective | Current status | Exit gate |
 |---|---|---|---|
 | 23.1 Generator qualification | Prove the load generator can deliver the workload and expose synchronized host/process telemetry | **1,250-VU repeatability established for the feed-read profile.** Runs #48441265015 and #48450454186 both passed at 1,250 VUs with 25 shared accounts, 15-minute ramp, 15-minute hold, and 30-second ramp-down. Second-run host CPU averaged 12.02% (max 42.86%); k6 CPU averaged 46.48% of one core (max 134.78%); RSS averaged 686.48MB (max 966.3MB); open FDs peaked at 1,258 against 65,536. No host saturation observed. This qualifies this specific HTTP feed generator profile, not a different mixed or socket workload. |
@@ -628,3 +631,45 @@ The operator ran the exact-match Game Hub cleanup for marker `PHASE22_SOCKET_INT
 The operator also queried `GET /health` after the staging PostgreSQL restart. It returned HTTP success with `{"status":"OK","timestamp":"2026-12-10T18:52:10.223Z"}`. **Important:** source inspection confirms `/health` is a liveness-only endpoint. It does not verify PostgreSQL or Redis. The dependency readiness endpoint is `GET /api/status`, which performs bounded PostgreSQL `SELECT 1` and Redis `PING` checks and reports each dependency. Therefore, the application-level post-restart dependency smoke is still pending until `/api/status` returns `status=OK`, `database=OK`, and `redis=OK`; ideally pair it with an authenticated harmless read.
 
 The cleanup gate is complete. The API/Redis/PostgreSQL restart drills and CI checks for PR #91 passed. Phase 23 remains in closeout pending the dependency-readiness smoke, production dependency vulnerability review, final SLO/cost guardrails, and Cloudflare invoice reconciliation after the January 10, 2027 renewal. The five high-severity npm audit findings remain untriaged; do not use `npm audit fix --force`.
+
+
+## 2026-12-11 — final Phase 23 closeout update
+
+This addendum supersedes earlier pending statements in this document where later operator evidence is now available.
+
+### Completed recovery and cleanup gates
+
+- The exact Game Hub marker cleanup is complete: `matched=1, deleted=1, remaining=0`.
+- Following the controlled staging PostgreSQL and Redis restarts, the operator queried `GET /api/status` at 2026-12-11T13:07:40.230Z. It returned `status=OK`, `database=OK`, and `redis=OK`. This is the application-level dependency-readiness check; it is stronger than the liveness-only `/health` endpoint.
+- The supervised API-process recovery, Redis reconnect, PostgreSQL clean restart, 250-socket recovery, and Game Hub cross-replica tests are recorded above. The process failure was a supervised child-process restart inside the same Railway deployment instance, not a new instance replacement.
+
+### Production dependency security remediation
+
+The five high-severity audit findings were traced to the Engine.IO / `ws` dependency chain used by Socket.IO. A non-breaking remediation is proposed in PR [#93](https://github.com/torohr99/ss_new/pull/93): retain Socket.IO and socket.io-client 4.8.3 and override Engine.IO to 6.6.13 and `ws` to 8.23.2. The operator regenerated and pushed the lockfile and reports `npm audit --omit=dev` returns zero vulnerabilities.
+
+**Security gate passed:** PR #93's backend, frontend, and Cloudflare Worker CI jobs all passed before its squash merge into staging. No production deployment was authorized or performed by this PR.
+
+### Initial SLO and operational guardrails
+
+These are initial objectives and alert thresholds for a constrained launch, not evidence that alerting is already configured. Phase 24 must implement telemetry, alert routing, owners, and runbooks and may tighten the thresholds after observing real production traffic.
+
+| Signal | Initial objective / threshold | Response |
+|---|---|---|
+| API monthly availability | 99.9% objective (43.8 minutes monthly error budget) | Track monthly; investigate every sustained outage |
+| Normal API/feed latency | p95 ≤500 ms and p99 ≤1,000 ms | Warn if p95 exceeds 500 ms for 10 minutes; page/investigate if p99 exceeds 1,000 ms for 10 minutes |
+| API 5xx rate | <0.5% rolling 5 minutes | Page if >1% for 5 minutes; investigate any sustained increase |
+| Feed latency | p95 ≤500 ms under the defined normal-load profile | Warn at >500 ms for 10 minutes; page at >1,000 ms for 5 minutes |
+| Socket.IO unexpected disconnects | <5% of connected clients in 5 minutes | Alert above 5%; investigate reconnect p95 >5 seconds |
+| PostgreSQL connections | <80% of configured server maximum | Warn above 80% for 10 minutes; investigate pool wait queues and query latency |
+| PostgreSQL pool waits | p95 acquisition wait <50 ms | Alert when p95 exceeds 50 ms for 5 minutes or the waiting queue remains >10 |
+| Redis dependency | Successful PING and client reconnect after transient interruption | Page on sustained dependency failure >1 minute |
+| Worker queue age | Keep oldest-job age <5 minutes for latency-sensitive work | Warn above 5 minutes; page above 15 minutes; Phase 24 must ensure this metric exists |
+| Cost anomaly | Compare monthly SportSmack project usage with the measured $9.53 Nov 5–Dec 5 baseline | Warn above 150% (~$14.30); critical review above 200% (~$19.07) |
+
+Cost thresholds are anomaly triggers based on one historical billing period, not a user-approved spending cap or a forecast. Any material production scale-up requires an explicit monthly budget approved by the operator. Reconcile actual provider invoices and credits rather than treating usage estimates as invoices.
+
+### Phase 23 disposition
+
+All planned Phase 23 capacity and recovery experiments are complete. The 1,250-VU read-only feed profile passed twice using 25 shared staging accounts; separate socket, mixed-workload, Game Hub, process-recovery, Redis, and PostgreSQL checks are bounded and documented. The operator has now confirmed dependency readiness and test-data cleanup.
+
+The final technical gate, PR #93, passed all required CI checks and merged into staging. Phase 23 is complete; continue to monitor the guardrails during Phase 24. Cloudflare invoice/subscription reconciliation is explicitly deferred to the January 10, 2027 renewal and is a billing follow-up, not a reason to repeat capacity tests or block the technical phase. Current evidence does not demonstrate 25k, 100k, or one million concurrent users.
