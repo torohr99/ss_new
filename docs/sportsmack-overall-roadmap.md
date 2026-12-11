@@ -1,7 +1,7 @@
 # SportSmack — Overall Platform Upgrade Roadmap
 
 **Last updated:** 2026-12-11 (Phase 23 complete; security remediation PR #93 merged to staging)  
-**Current program:** Phase 23 — capacity validation and scale-readiness  
+**Current program:** Phase 24 — launch and operational acceptance  
 **Operating rule:** all load, chaos, and recovery exercises are staging-only. Production changes require their own review, deploy gate, and smoke verification.
 
 ## Executive status
@@ -114,11 +114,11 @@ Phase 24 preparation may begin in parallel on staging: define production SLOs, a
 
 The operator confirmed the staging dependency-readiness endpoint `GET /api/status` returned `status=OK`, `database=OK`, and `redis=OK` at 2026-12-11T13:07:40.230Z after the controlled PostgreSQL and Redis restarts. The Game Hub cleanup is complete (`matched=1, deleted=1, remaining=0`). Phase 23's capacity and recovery exercises are complete.
 
-The five high-severity production dependency findings were traced to the Socket.IO Engine.IO/`ws` chain. PR [#93](https://github.com/torohr99/ss_new/pull/93) retains Socket.IO 4.8.3 and proposes patched Engine.IO 6.6.13 and `ws` 8.23.2. The operator reports the regenerated lockfile passes `npm audit --omit=dev` with zero vulnerabilities. **Phase 23's final technical gate is required CI success and merge of PR #93 into staging.** Do not treat the local audit result or Vercel-only status as a substitute for all required CI checks. No production deployment is included.
+The five high-severity production dependency findings were traced to the Socket.IO Engine.IO/`ws` chain. PR [#93](https://github.com/torohr99/ss_new/pull/93) retained Socket.IO 4.8.3 and merged patched Engine.IO 6.6.13 and `ws` 8.23.2 into staging at commit `2dea9af18397ff09be54f7336f36f8a80c14581b`. GitHub Actions run [48790192193](https://github.com/torohr99/ss_new/actions/runs/48790192193) passed all three required jobs: backend, frontend, and Cloudflare Worker. The operator reports the regenerated lockfile passes `npm audit --omit=dev` with zero vulnerabilities. **Phase 23 is technically complete.** No production deployment is included.
 
 Initial constrained-launch objectives are documented in the detailed Phase 23 roadmap: API availability 99.9%; normal API/feed p95 ≤500ms and p99 ≤1,000ms; 5xx <0.5%; alert thresholds for socket reconnects, PostgreSQL pool waits/connections, Redis dependency health, worker queue age, and cost anomalies. These are defined guardrails, not yet configured alerting; Phase 24 implements telemetry, routing, ownership, and runbooks.
 
-Cloudflare invoice/subscription reconciliation remains scheduled for the January 10, 2027 renewal. It is a deferred billing follow-up and does not require further Phase 23 load testing. Once PR #93 passes required checks and merges, Phase 23 is technically complete.
+Cloudflare invoice/subscription reconciliation remains scheduled for the January 10, 2027 renewal. It is a deferred billing follow-up and does not require further Phase 23 load testing. Phase 23 is complete.
 
 ## Updated Phase 24 — launch and operational acceptance
 
