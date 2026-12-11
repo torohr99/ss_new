@@ -144,3 +144,11 @@ Phase 25 grows capacity in evidence-backed tiers rather than multiplying today's
 7. Publish measured capacity, recovery, and cost at each tier (for example 1k, 5k, 10k, 25k, 50k, 100k, then larger). Each tier has explicit SLO, spend, and rollback gates.
 
 The million-concurrent-user goal remains a long-term architecture and validation target. No current test proves that capacity. Reaching it requires intermediate measured tiers, distributed infrastructure, representative active workloads, and an operating budget/staffing model.
+
+## 2026-12-11 — Phase 24 acceptance status refresh
+
+Phase 24 remains in progress. The production dependency security patch is deployed, the staging runtime is on the intended staging branch, and the latest production and staging smoke workflows passed. The December 11 automated R2 backup was downloaded, SHA-256 verified against the backup service's byte-verified object, and decrypted with the existing offline age identity; its isolated local PostgreSQL restore is the immediate remaining recovery gate.
+
+Both PostgreSQL services display the same scheduled high-severity Railway security update, CVE-2026-116304. Railway says it will snapshot first and automatically apply the update during its Saturday 10:00–Sunday 18:00 UTC maintenance window. Verify PostgreSQL and application dependency health after the window.
+
+Other Phase 24 gates remain: UptimeRobot notification delivery verification; proxy trust and legacy auth-token residual review; real-R2/deployed Media Worker acceptance and image deletion/cache policy; sensitive-data logging review; disposition of the empty-summary staging patch; staging rollback/recovery rehearsal; and operator-approved constrained-launch traffic and spend limits. Phase 24 is not a million-concurrency certification, and Phase 25 remains the measured growth/scale-out program.
