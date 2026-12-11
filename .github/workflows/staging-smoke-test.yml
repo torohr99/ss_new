@@ -1,6 +1,13 @@
 name: Staging Smoke Test
 
 on:
+  pull_request:
+    branches:
+      - staging
+    paths:
+      - "SportSmack/backend/**"
+      - "SportSmack/frontend/**"
+      - ".github/workflows/staging-smoke-test.yml"
   push:
     branches:
       - staging
