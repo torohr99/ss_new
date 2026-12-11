@@ -100,3 +100,11 @@ Initial constrained-launch SLOs and alert thresholds are recorded in `phase-23-c
 **Phase 24 outcome:** a constrained production launch with observable SLOs, real alert ownership, tested backup restoration and rollback, security/privacy acceptance, abuse controls, support/incident procedures, and explicit traffic/spend limits. It is operational readiness, not million-user proof.
 
 **Phase 25 outcome:** measured growth through progressively larger realistic tiers using distributed load generators, independent API/realtime scaling, partitioned pub/sub and room ownership, durable queues/backpressure, database/cache scaling, and eventually regional failure isolation. Every tier must publish measured concurrency, latency, recovery, and cost. One million concurrent users remains a target, not a demonstrated current capacity.
+
+## 2026-12-11 — Phase 24 operational acceptance update
+
+Production and staging deployment smoke checks now pass after the dependency remediation. The latest production smoke run (#48807891091) passed on production commit 78f7f7dad3b3281059976d91a16aad659e4181e8; the latest staging smoke run (#48796591055) passed on staging commit 032f60d8a044b708363b255eac4fe455c918594e. Read-only Railway status reports both API fleets 2/2 online, both Workers online, both Postgres services online, and both Redis services online.
+
+The December 11 automated R2 backup object has been downloaded, its SHA-256 matched the backup service's verified object, and it has been decrypted using the existing offline age identity. The disposable local PostgreSQL restore and validation are still pending. Both PostgreSQL services have the same scheduled high-severity Railway update (CVE-2026-116304), with an automatic snapshot before the Saturday 10:00–Sunday 18:00 UTC maintenance window; post-window health verification is required.
+
+Phase 24 remains in progress pending isolated restore, UptimeRobot alert-delivery verification, security/privacy residual acceptance, staging rollback rehearsal, staging-patch disposition, and explicit constrained-launch traffic/spend approval. Do not treat the successful smoke tests or the scheduled Railway snapshot as satisfying these separate gates.
