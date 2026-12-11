@@ -1,0 +1,143 @@
+# Phase 24 — production launch and operational acceptance
+
+**Status:** In progress — baseline inventory complete; staging smoke automation prepared.  
+**Branch:** `phase24-staging-smoke-and-launch-checklist`  
+**Production policy:** read-only inspection is allowed for this work. No production deployment, variable access/change, migration, restart, load test, or destructive restore is authorized by this document.
+
+## 1. Phase objective and exit criteria
+
+Phase 24 converts the tested staging platform into a controlled, supportable production service. It does not certify million-user capacity; Phase 25 owns progressive scale-out.
+
+Exit requires:
+1. Production and staging service/deployment inventory reviewed without exposing secret values.
+2. API, frontend, worker, PostgreSQL, Redis, media, and backup monitoring coverage with tested notification delivery and documented owners.
+3. Explicit production SLOs, error budgets, alert thresholds, escalation and incident runbooks implemented (not merely written).
+4. A recent encrypted offsite backup decrypted and restored into an isolated PostgreSQL target; schema and representative data validated.
+5. Security/privacy residuals reviewed, remediated or explicitly accepted by the operator; no unreviewed critical/high dependency findings.
+6. Release provenance, migration sequencing, staging acceptance, production smoke tests, rollback criteria, and go/no-go approval documented.
+7. Operator-approved launch traffic/concurrency and monthly spend ceilings; no scale-up based solely on synthetic VUs.
+
+## 2. Read-only baseline inventory (2026-12-11)
+
+### Railway service state
+
+Read-only Railway environment status was checked for both projects. No variables or variable values were accessed.
+
+| Environment | Service | Observed state | Notes |
+|---|---|---|---|
+| Production | SportSmack API | 2/2 online | No recent failed deployments in the 24-hour status window |
+| Production | SportSmack Worker | Online | No recent failed deployments |
+| Production | PostgreSQL | Online | One unresolved Railway warning; details not inspected |
+| Production | Redis | Online | No recent failed deployments |
+| Production | database-backup cron | Last execution succeeded 2026-12-11 06:04:21 UTC | Separate encrypted R2 backup service |
+| Staging | API | 2/2 online | No recent failed deployments |
+| Staging | Worker | Online | No recent failed deployments |
+| Staging | PostgreSQL | Online | One unresolved Railway warning; details not inspected |
+| Staging | Redis | Online | No recent failed deployments |
+
+The staging environment reports one pre-existing staged Railway patch with an empty change summary. It was not inspected, accepted, discarded, or modified because it may contain configuration changes and the operator has reserved all variable/configuration inspection. Confirm its intended disposition in the Railway dashboard before any future environment patch is committed.
+
+Both environments' PostgreSQL service-volume backup listings returned no Railway-native volume backups. This does **not** mean the production database has no backups: production has a separate scheduled `database-backup` service which most recently reported a successful cron execution. That R2 workflow's own `BACKUP_VERIFIED` marker verifies upload/download byte equality, not decryption or database restoration. The isolated restore gate below remains open.
+
+### Observability coverage
+
+- Production Railway dashboard has seven items covering disk, project usage, CPU, logs, network egress, memory, and backup logs. No metric monitor is attached to those items.
+- Staging Railway dashboard has CPU and memory items only; neither has a monitor.
+- Existing production UptimeRobot check targets `/health` at a five-minute interval. This is process liveness only; it does not verify PostgreSQL or Redis.
+- The existing production smoke workflow runs hourly against production and verifies `/api/status`, security headers, authorization denials, and CSRF/origin behavior. It is not a frontend browser journey.
+- Railway threshold monitors are plan-dependent and were unavailable in the current Hobby plan during prior review; do not upgrade the plan just to make the checklist appear complete.
+- The initial SLO and alert thresholds are defined in the Phase 23 roadmap. They are objectives until alert coverage and delivery are actually configured and verified.
+
+### Deployment provenance
+
+At inventory time, the production API and Worker latest successful deployment records both identified commit `3082c8b4f357c50a3b5a964658aeb1a989acbc22` on `main`; staging API latest successful deployment identified commit `6199603d68d7856dc99230a4c8f812192d645d78` on `staging`. These are read-only deployment metadata observations, not a statement that production should be promoted to staging's latest code. The production branch remains separate.
+
+## 3. Work completed in this Phase 24 start
+
+- [x] Confirm Phase 23 documentation PR #95 merged into staging at `163cfde5df2e6fb2be39d2cbd8e62662491ee76e`; all backend, frontend, and Cloudflare Worker CI jobs passed.
+- [x] Inventory production and staging service states, replica counts, recent failures, dashboard items, and deployment provenance without accessing Railway variables.
+- [x] Identify monitoring gaps: no Railway metric monitors; current external uptime monitor checks process liveness only; frontend and dependency-aware external checks are not independently verified.
+- [x] Confirm the production backup cron last execution succeeded at 2026-12-11 06:04:21 UTC.
+- [x] Inspect the backup implementation and its documented recovery procedure. The archive is encrypted to an age public recipient, uploaded to private R2, downloaded, and byte-compared.
+- [x] Prepare a staging-only smoke workflow which waits for PostgreSQL/Redis dependency readiness, runs the existing security smoke suite, and verifies the staging frontend responds.
+- [ ] Merge the Phase 24 staging-smoke PR after all required checks pass; then verify the workflow runs against the live staging deployment.
+- [ ] Add a second external uptime monitor for `/api/status` and verify it alerts on dependency failure without inducing a production outage.
+- [ ] Complete an isolated restore from an actual encrypted R2 backup using the operator's offline age identity.
+- [ ] Review the unresolved security and configuration findings below.
+- [ ] Implement or document a workable alerting path for API 5xx/latency, worker/queue health, backup freshness, media Worker failures, and frontend availability.
+- [ ] Complete production go/no-go review; this requires a separate explicit approval and is not authorized by the current phase work.
+
+## 4. Security and privacy review — outstanding evidence
+
+These findings are carried forward from earlier audits and must not be silently treated as resolved:
+
+1. **Legacy authentication-token columns:** current hash-first/hash-only token handling and expiry improvements are present, but the older plaintext token columns and compatibility fallback reads were intentionally retained during rollout. Confirm production migration and rollout state without exporting token values. Removing columns or fallback reads requires a separate migration plan, staging validation, and explicit production migration approval.
+2. **Proxy/client-IP trust:** `trust proxy = 1` remains in code. Validate the Railway public-edge chain in staging with normal and deliberately forged forwarding headers before changing rate-limit identity. Do not increase trust or guess a CIDR.
+3. **Vercel/Railway origin configuration:** exact production URL variable scopes/values were not independently inspected. The operator retains control of all variable values; confirm names/scopes and intended origins privately in the provider dashboards without pasting values into chat.
+4. **Legacy/unused credentials:** older API-side R2/backup credential names may be unused. Do not inspect or remove variables as part of this work; the operator must decide whether to map consumers and approve any cleanup.
+5. **Media Worker live adversarial validation:** CI adversarial tests exist, but deployed negative-path validation and Worker-specific alerting/observability are not established by this inventory.
+6. **Logging:** allowlisted error metadata is implemented. Continue to guard against future logging of request bodies, cookies, bearer tokens, raw auth tokens, connection strings, or provider payloads.
+7. **Railway Postgres warnings:** one unresolved warning was reported for each environment. Its details have not been inspected. Resolve or explicitly classify both before launch sign-off.
+
+## 5. Recovery and backup acceptance
+
+Production backup workflow:
+- Separate Railway `database-backup` cron has `BACKUP_VERIFIED` log markers on seven consecutive daily runs from December 5 through December 11, 2026. The December 11 marker was logged at 06:04:23 UTC; Railway reported the cron execution succeeded at 06:04:21 UTC.
+- The backup script runs `pg_dump`, validates the custom-format archive with `pg_restore --list`, encrypts using age, uploads to private R2, downloads the object, and verifies exact byte/size/SHA-256 equality.
+- The separate backup service's successful run is not proof that the offline private age identity is available or that the archive restores.
+
+Required isolated restore:
+1. Operator downloads a recent encrypted `.dump.age` object from the private R2 bucket to a trusted machine.
+2. Operator uses the offline age private identity; never upload or paste the identity/passphrase into ChatGPT, GitHub, or Railway.
+3. Decrypt to a protected local file with restrictive permissions.
+4. Restore into a disposable PostgreSQL instance of a compatible major version, never production.
+5. Verify `pg_restore --list`, schema/table presence, representative row counts, and application-level read checks.
+6. Destroy the disposable database and securely remove plaintext dump files after evidence is recorded.
+
+Do not run restore against a production or staging database. The restore test should use a separate local or isolated temporary database and must not overwrite an existing database.
+
+## 6. Initial constrained-launch SLOs and response targets
+
+These are the Phase 23 starting objectives; Phase 24 must make their telemetry, routing, ownership, and response procedures real.
+
+| Signal | Objective / trigger | Action |
+|---|---|---|
+| API monthly availability | 99.9% objective; 43.8-minute monthly error budget | Track monthly; incident review for sustained outage |
+| API/feed latency | p95 ≤500 ms; p99 ≤1,000 ms | Warn p95 >500 ms for 10 min; investigate p99 >1,000 ms for 10 min |
+| API 5xx | <0.5% rolling 5 min | Escalate >1% for 5 min with adequate request volume |
+| Socket disconnects | <5% unexpected disconnects per 5 min | Alert >5%; investigate reconnect p95 >5 sec |
+| PostgreSQL connections | <80% configured maximum | Warn >80% for 10 min |
+| PostgreSQL pool acquisition | p95 <50 ms | Alert >50 ms for 5 min or persistent queue >10 |
+| Redis | Dependency PING successful | Escalate sustained dependency failure >1 min |
+| Worker queue age | Oldest latency-sensitive job <5 min | Warn >5 min; escalate >15 min; instrument if not available |
+| Backup freshness | At least one verified backup within 26 hours | Escalate missed/failed scheduled run |
+| Monthly spend anomaly | Baseline two-project Railway usage $9.53 | Warn >150% (~$14.30); critical review >200% (~$19.07) |
+
+The $9.53 figure is a historical usage baseline, not a user-approved budget ceiling or a forecast. The operator must approve a monthly spend ceiling before production scale-up. Alert thresholds should be tuned after observing representative production traffic and must include a minimum request count to avoid noise.
+
+## 7. Release and rollback acceptance
+
+Before any production release:
+- CI passes on the exact commit to be released.
+- Staging deployment SHA is recorded and its staging smoke workflow passes.
+- Database migration is reviewed for expand/contract compatibility, locking, runtime, and rollback/recovery; migrations are never run automatically as a side effect of merge.
+- Backup freshness is verified and a recent isolated restore has passed.
+- Rollback target and rollback procedure are documented; schema changes must remain compatible with the rollback application version.
+- Production smoke workflow and post-deploy manual checks are ready.
+- Operator explicitly approves the production release, maintenance window if needed, and any migration.
+- Production API, Worker, Postgres, Redis, backup service, frontend, and media Worker are checked after release.
+
+No production deploy or migration is authorized by this checklist.
+
+## 8. Next operator actions
+
+1. In Railway's dashboard, review the unresolved Postgres warning for production and staging and report the warning title/category only; do not share variables or values.
+2. Review the staged-but-uncommitted staging environment patch in Railway's pending-changes view. Do not accept it or expose variable values; report whether it is intentionally pending or can be discarded.
+3. Add an UptimeRobot HTTP monitor for `https://ssnew-production.up.railway.app/api/status` alongside the existing `/health` monitor. It should alert on non-2xx responses; no outage simulation is needed. Keep the existing five-minute cadence unless a different plan is already available.
+4. For the restore drill, confirm whether Docker Desktop is available on the trusted machine where the offline age identity is stored. Do not send the identity or passphrase.
+
+These are the only user actions needed to unblock the next concrete Phase 24 tasks. No secret or variable values are requested.
+
+## 9. Phase 24 completion rule
+
+Phase 24 is complete only after monitoring and alert delivery are verified, an isolated restore has passed, security residuals are resolved or explicitly accepted, release/rollback procedures are rehearsed, and the operator approves the constrained production launch. Passing CI and having healthy services alone do not constitute launch approval.

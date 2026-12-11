@@ -1,6 +1,6 @@
 # SportSmack — Overall Platform Upgrade Roadmap
 
-**Last updated:** 2026-12-11 (Phase 23 complete; security remediation PR #93 merged to staging)  
+**Last updated:** 2026-12-11 (Phase 24 started; staging smoke automation and launch-readiness inventory underway)  
 **Current program:** Phase 24 — launch and operational acceptance  
 **Operating rule:** all load, chaos, and recovery exercises are staging-only. Production changes require their own review, deploy gate, and smoke verification.
 
@@ -11,7 +11,7 @@
 | 21 | Reliability, backups, outage/recovery/security runbooks | Complete | 100% | Maintain scheduled backups and periodically verify restore procedure |
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
 | 23 | Capacity validation and scale-readiness certification | Complete | 100% | Maintain measured evidence and monitor operating guardrails; Cloudflare invoice is a deferred Jan 10, 2027 billing follow-up |
-| 24 | Launch and operational acceptance | Not started | 0% | Production readiness review, alerting/on-call, restore drill, security/privacy review, release/rollback runbooks, launch gates |
+| 24 | Launch and operational acceptance | In progress | ~15% | Verify staging smoke workflow, dependency-aware monitoring, isolated restore, security residuals, alert delivery, release/rollback and operator go/no-go |
 | 25 | Growth and scale-out | Not started | 0% | Instrument real-user demand, capacity-triggered scale-out, cost controls, regional/partitioning roadmap, progressive growth validation |
 
 Completion estimates are project-management estimates, not capacity measurements or guarantees.
@@ -40,9 +40,9 @@ The detailed, evidence-linked checklist is maintained in [Phase 23 capacity vali
 
 **Immediate sequence:** reconcile the Cloudflare charge after Jan 10; decide whether to build a guarded staging-only replica-specific crash-injection mechanism (Railway has no supported healthy-replica restart selector); finalize SLO/alert and cost guardrails; then publish Phase 23 capacity certification. Keep production untouched and staging API pool 10 / Worker pool 3 unchanged unless new evidence justifies a change.
 
-## Phase 24 — Launch and operational acceptance (not started)
+## Phase 24 — Launch and operational acceptance (in progress)
 
-Phase 24 begins only after Phase 23's evidence-based capacity closeout. Planned work:
+Phase 23 is closed. Phase 24 is now active; the detailed live checklist is [Phase 24 production launch readiness](phase-24-production-launch-readiness.md). The first read-only service/monitoring inventory is complete, and a staging-only smoke workflow is prepared in the Phase 24 PR. Planned work:
 
 1. **Production readiness review:** verify production/staging configuration parity where intended, secrets hygiene, deployment provenance, database migration safety, and dependency health.
 2. **Operational ownership:** define service ownership, incident severity, escalation/on-call expectations, support workflow, and communication templates.
