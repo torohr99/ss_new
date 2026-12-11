@@ -11,7 +11,7 @@
 | 21 | Reliability, backups, outage/recovery/security runbooks | Complete | 100% | Maintain scheduled backups and periodically verify restore procedure |
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
 | 23 | Capacity validation and scale-readiness certification | Complete | 100% | Maintain measured evidence and monitor operating guardrails; Cloudflare invoice is a deferred Jan 10, 2027 billing follow-up |
-| 24 | Launch and operational acceptance | In progress | ~30% | Restore a current automated R2 backup; resolve PostgreSQL warning details; verify external alert delivery; close remaining security residuals; rehearse rollback; obtain constrained-launch approval |
+| 24 | Launch and operational acceptance | In progress | ~45% (project estimate) | Complete proxy normal/forged-header validation and disable diagnostics; verify staging API source branch; verify post-maintenance PostgreSQL health; close security/privacy residuals; rehearse rollback; obtain constrained-launch approval |
 | 25 | Growth and scale-out | Not started | 0% | Instrument real-user demand, capacity-triggered scale-out, cost controls, regional/partitioning roadmap, progressive growth validation |
 
 Completion estimates are project-management estimates, not capacity measurements or guarantees.
@@ -156,3 +156,8 @@ Other Phase 24 gates remain: UptimeRobot notification delivery verification; pro
 ## 2026-12-11 — Phase 24 backup and uptime evidence update
 
 The automated December 11 R2 backup has passed an isolated local PostgreSQL 18 restore, structural validation, representative exact row counts, and a separate read check. The operator completed local cleanup of the disposable container and plaintext dump while retaining the encrypted backup and offline age identity. The operator confirms repeated successful production UptimeRobot checks of `/api/status`; notification routing and alert delivery remain to be verified. Production and staging APIs are 2/2 online with Workers, PostgreSQL, and Redis online; the production backup cron is ready. Remaining Phase 24 work is alert delivery, PostgreSQL maintenance follow-up/warning review, security/privacy acceptance, staging rollback rehearsal, staging patch disposition, and operator-approved constrained-launch traffic/spend limits. This does not authorize a broad launch or establish million-user capacity.
+
+
+## 2026-12-11 — Phase 24 recovery, monitoring, and proxy-test update
+
+The December 11 automated R2 backup has been successfully restored into isolated PostgreSQL 18, structurally validated, checked with representative row counts and a separate read, and the local plaintext/container cleanup is complete. The operator confirms repeated UptimeRobot `/api/status` checks and email notifications previously received. Staging proxy-diagnostic variables have been configured by the operator and the API redeployed; the live normal/forged-header comparison and subsequent diagnostics cleanup remain pending. Railway deployment metadata currently identifies the latest staging API deployment as `main` commit `78f7f7d`, while the staging Worker is on `staging` commit `ed8323f`; verify the API service source branch. Phase 24 remains in progress, with PostgreSQL maintenance/warning review, security/privacy acceptance, rollback rehearsal, staging patch disposition, and explicit constrained-launch traffic/spend limits outstanding. No production load test or broad launch is authorized.
