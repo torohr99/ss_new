@@ -1,6 +1,6 @@
 # SportSmack — Overall Platform Upgrade Roadmap
 
-**Last updated:** 2026-12-10 (after run #48450454186 and actual billing review)  
+**Last updated:** 2026-12-11 (Phase 23 final closeout; PR #93 pending required CI/merge)  
 **Current program:** Phase 23 — capacity validation and scale-readiness  
 **Operating rule:** all load, chaos, and recovery exercises are staging-only. Production changes require their own review, deploy gate, and smoke verification.
 
@@ -10,7 +10,7 @@
 |---|---|---:|---:|---|
 | 21 | Reliability, backups, outage/recovery/security runbooks | Complete | 100% | Maintain scheduled backups and periodically verify restore procedure |
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
-| 23 | Capacity validation and scale-readiness certification | In progress | ~90% | Confirm Cloudflare fixed subscription charge, decide on bounded abrupt/dependency-failure drill, finalize operating thresholds and cost guardrails, and publish workload-specific capacity certification |
+| 23 | Capacity validation and scale-readiness certification | Final technical closeout pending PR #93 | ~98% | Required CI success and merge of the Socket.IO dependency remediation PR into staging; Cloudflare invoice is a deferred Jan 10, 2027 billing follow-up |
 | 24 | Launch and operational acceptance | Not started | 0% | Production readiness review, alerting/on-call, restore drill, security/privacy review, release/rollback runbooks, launch gates |
 | 25 | Growth and scale-out | Not started | 0% | Instrument real-user demand, capacity-triggered scale-out, cost controls, regional/partitioning roadmap, progressive growth validation |
 
@@ -24,7 +24,7 @@ Completed: R2 backup bucket and scheduled database backups; outage/recovery/secu
 
 Completed: baseline load testing, feed/socket diagnostics, staging fixtures, observability, and the initial horizontal scaling foundation. The Phase 22 production promotion and smoke checks completed. Preserve its results as historical evidence; do not combine unlike fixture, script, or generator conditions into a single capacity claim.
 
-## Phase 23 — Capacity validation and scale-readiness (in progress; ~90%)
+## Phase 23 — Capacity validation and scale-readiness (final technical closeout pending PR #93)
 
 The detailed, evidence-linked checklist is maintained in [Phase 23 capacity validation roadmap](phase-23-capacity-validation-roadmap.md). Two comparable 1,000-VU passes after the staging API pool adjustment and two comparable 1,250-VU passes have now passed. The two 1,250 runs are #48441265015 (p95 53.63ms / p99 86.66ms) and #48450454186 (p95 140.32ms / p99 211.83ms); each used 25 shared staging accounts.
 
