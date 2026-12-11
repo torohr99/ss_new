@@ -24,6 +24,9 @@ Every result must include the exact script/commit, staging deployment SHA, fixtu
 
 ## Phase status
 
+**Overall disposition (2026-12-11):** all capacity and recovery experiments are complete. The operator-confirmed `/api/status` dependency check and exact-marker cleanup are complete. The only remaining technical gate is required CI success and merge of [PR #93](https://github.com/torohr99/ss_new/pull/93), which remediates the five high-severity Socket.IO transport dependency findings. Cloudflare invoice reconciliation is deferred to January 10, 2027 and is not a remaining load/recovery test.
+
+
 | Workstream | Objective | Current status | Exit gate |
 |---|---|---|---|
 | 23.1 Generator qualification | Prove the load generator can deliver the workload and expose synchronized host/process telemetry | **1,250-VU repeatability established for the feed-read profile.** Runs #48441265015 and #48450454186 both passed at 1,250 VUs with 25 shared accounts, 15-minute ramp, 15-minute hold, and 30-second ramp-down. Second-run host CPU averaged 12.02% (max 42.86%); k6 CPU averaged 46.48% of one core (max 134.78%); RSS averaged 686.48MB (max 966.3MB); open FDs peaked at 1,258 against 65,536. No host saturation observed. This qualifies this specific HTTP feed generator profile, not a different mixed or socket workload. |
