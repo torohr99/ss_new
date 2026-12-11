@@ -1,6 +1,6 @@
 # Phase 24 — production launch and operational acceptance
 
-**Status:** In progress — dependency remediation deployed to production and staging; post-deploy smoke checks passed; automated December 11 backup decrypted, with isolated restore validation pending.  
+**Status:** In progress — dependency remediation deployed and smoke checks passed; December 11 automated backup successfully restored into isolated PostgreSQL 18; final exact row-count/read validation pending.  
 **Branch:** `phase24-staging-smoke-and-launch-checklist`  
 **Production policy:** read-only inspection is allowed for this work. No production deployment, variable access/change, migration, restart, load test, or destructive restore is authorized by this document.
 
@@ -8,7 +8,7 @@
 
 - Production dependency remediation is deployed on `main` commit `78f7f7dad3b3281059976d91a16aad659e4181e8`; production smoke run #48807891091 passed on that commit.
 - Staging smoke run #48796591055 passed on staging commit `032f60d8a044b708363b255eac4fe455c918594e`; the staging smoke automation is merged. PR #105's documentation follow-up is merged at `82e8d219dbaf6fcd362f10e97d629c52b7ccbad4`.
-- The December 11 automated R2 backup was downloaded, SHA-256 verified, decrypted, and confirmed to be a valid PostgreSQL custom-format archive. It has **not** yet been restored: the isolated target database currently exists but has zero tables. Restore validation remains open.
+- The December 11 automated R2 backup was downloaded, SHA-256 verified, decrypted, and successfully restored into an isolated PostgreSQL 18 database (pg_restore exit code 0). Structural validation found all 28 expected public tables, 98 indexes, 236 constraints, 13 Prisma migration records, no invalid/unvalidated constraints, and a ready PostgreSQL server. The first representative-count query failed because mixed-case identifiers were not preserved through the PowerShell/Docker command-line quoting; this is a validation-command issue, not a restore error. Exact representative counts and a harmless read remain pending.
 - Both PostgreSQL services report the scheduled Railway security update for CVE-2026-116304 (high), during Saturday 10:00–Sunday 18:00 UTC. Do not restart either database to clear the notice; verify service and API health after the maintenance window.
 - The production UptimeRobot `/api/status` monitor is reported as added, but its first successful check and notification routing remain unverified.
 - Source review confirms profile images are intentionally served publicly by the Media Worker, while post images require an authenticated API privacy check and a short-lived signed Worker read. The operator must explicitly accept public-by-URL profile-image behavior. Profile-image cache invalidation is data-center-local; with the current 24-hour cache lifetime, deletion may remain visible in another data center until that cache entry expires.
@@ -306,10 +306,29 @@ This replaces the earlier unknown-warning classification. It is a scheduled prov
 
 ### Updated remaining Phase 24 gates
 
-1. Complete the isolated restore of the decrypted December 11 automated backup; validate archive contents, schema, indexes/constraints, migrations, representative row counts, and a harmless read; then securely remove the local plaintext dump and disposable container after evidence is recorded.
+1. **Restore performed successfully.** Finish exact representative row counts and a harmless read against the isolated December 11 restore; then securely remove the local plaintext dump and disposable container after evidence is recorded.
 2. After Railway's CVE maintenance window, verify both PostgreSQL services and application dependency health; retain the Railway snapshot as an additional recovery layer, not a substitute for R2 restore validation.
 3. Verify UptimeRobot /api/status first successful check and notification routing without simulating an outage.
 4. Complete or explicitly accept the proxy trust, legacy auth-token, media Worker, public-image, cache/deletion, and logging residuals.
 5. Review the empty-summary staging patch in Railway without inspecting or sharing variable values; decide whether it is intentionally pending or safe to discard.
 6. Rehearse release/rollback procedures in staging, including migration compatibility and recovery criteria.
 7. Approve explicit constrained-launch traffic/concurrency and monthly spend ceilings, then record operator go/no-go. No broad launch or production load test is authorized by this checklist.
+
+### 2026-12-11 — automated backup isolated restore performed
+
+- Automated backup object: `s3://sportsmack-db-backups/database-backups/sportsmack-production-20261211T060417Z.dump.age`.
+- Encrypted object SHA-256 independently matched the downloaded file: `ef9fe65aceb0844ee1902c1133083971be292a2b31d0d6a7a7ee596a104761df`.
+- The operator decrypted the object using the existing offline age identity. The private identity was not uploaded or shared.
+- Restored successfully with `pg_restore --no-owner --no-acl --exit-on-error` into disposable local Docker PostgreSQL 18 database `sportsmack_automated_restore_20261211`; command exit code was 0.
+- Structural checks: 28 public tables, 98 indexes, 236 constraints, 13 `_prisma_migrations` records, zero invalid/unvalidated constraints, and `pg_isready` accepting connections.
+- The migration history includes the expected completed/rolled-back records; latest completed migration is `zzzz_20261129182500_add_game_chat_discipline`.
+- The initial representative row-count SQL failed because the mixed-case quoted identifiers were lost in the PowerShell-to-Docker command argument path. No evidence indicates a restore failure. Exact row counts and a harmless read are still required before the recovery gate can be marked complete.
+- Keep the disposable container and plaintext dump until final validation is recorded. Then remove the local plaintext dump and container; retain the encrypted R2 backup.
+
+### 2026-12-11 — refreshed read-only Railway status
+
+- Production: API 2/2 online; Worker, PostgreSQL, Redis online; database-backup service ready. No failed deployments in the 24-hour inspection window.
+- Staging: API 2/2 online; Worker, PostgreSQL, Redis online. No failed deployments in the 24-hour inspection window.
+- One unresolved warning remains on each PostgreSQL service; neither was changed or restarted.
+- Staging pending patch `a3f44d51-ced4-4ff2-b683-05822ad3f7ef` remains staged with an empty changes list. It was not inspected for variable values, accepted, discarded, or modified.
+- No Railway variable values were accessed.
