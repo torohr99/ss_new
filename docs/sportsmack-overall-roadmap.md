@@ -1,6 +1,6 @@
 # SportSmack — Overall Platform Upgrade Roadmap
 
-**Last updated:** 2026-12-11 (Phase 24 staging smoke automation validated; production and restore gates remain)  
+**Last updated:** 2026-12-11 (production and staging dependency patches deployed; post-deploy staging smoke passed)  
 **Current program:** Phase 24 — launch and operational acceptance  
 **Operating rule:** all load, chaos, and recovery exercises are staging-only. Production changes require their own review, deploy gate, and smoke verification.
 
@@ -11,7 +11,7 @@
 | 21 | Reliability, backups, outage/recovery/security runbooks | Complete | 100% | Maintain scheduled backups and periodically verify restore procedure |
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
 | 23 | Capacity validation and scale-readiness certification | Complete | 100% | Maintain measured evidence and monitor operating guardrails; Cloudflare invoice is a deferred Jan 10, 2027 billing follow-up |
-| 24 | Launch and operational acceptance | In progress | ~20% | Deploy and verify patched staging runtime; remediate dev-only minimatch finding; dependency-aware monitoring; isolated restore; security residuals; alert delivery; release/rollback and operator go/no-go |
+| 24 | Launch and operational acceptance | In progress | ~30% | Restore a current automated R2 backup; resolve PostgreSQL warning details; verify external alert delivery; close remaining security residuals; rehearse rollback; obtain constrained-launch approval |
 | 25 | Growth and scale-out | Not started | 0% | Instrument real-user demand, capacity-triggered scale-out, cost controls, regional/partitioning roadmap, progressive growth validation |
 
 Completion estimates are project-management estimates, not capacity measurements or guarantees.
@@ -42,7 +42,7 @@ The detailed, evidence-linked checklist is maintained in [Phase 23 capacity vali
 
 ## Phase 24 — Launch and operational acceptance (in progress)
 
-Phase 23 is closed. Phase 24 is active; the detailed live checklist is [Phase 24 production launch readiness](phase-24-production-launch-readiness.md). The read-only infrastructure inventory is complete, and the staging smoke workflow has passed its first live staging API/dependency/frontend checks. The Railway staging API has not yet deployed the newer staging commit, and production still needs the separately reviewed Socket.IO patch. Planned work:
+Phase 23 is closed. Phase 24 is active; the detailed live checklist is [Phase 24 production launch readiness](phase-24-production-launch-readiness.md). The read-only infrastructure inventory is complete. Both production and staging now run the patched dependency tree; the staging API/Worker are on the intended `staging` branch, and post-deployment staging smoke run #48796174392 passed dependency readiness, both audits, backend security smoke tests, and frontend reachability. The production API/Worker/backup service are online on the approved `main` deployment. Remaining work is recovery, monitoring, residual security review, rollback rehearsal, and go/no-go. Planned work:
 
 1. **Production readiness review:** verify production/staging configuration parity where intended, secrets hygiene, deployment provenance, database migration safety, and dependency health.
 2. **Operational ownership:** define service ownership, incident severity, escalation/on-call expectations, support workflow, and communication templates.

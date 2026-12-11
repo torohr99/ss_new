@@ -137,14 +137,14 @@ Before any production release:
 - Operator explicitly approves the production release, maintenance window if needed, and any migration.
 - Production API, Worker, Postgres, Redis, backup service, frontend, and media Worker are checked after release.
 
-No production deploy or migration is authorized by this checklist.
+The December 11 dependency-only production deployment was explicitly approved by the operator. Its configured pre-deploy `npx prisma migrate deploy` step found 10 migrations and reported `No pending migrations to apply.` Any future production deployment or migration still requires explicit operator approval.
 
 ## 8. Next operator actions
 
 1. In Railway's dashboard, review the unresolved Postgres warning for production and staging and report the warning title/category only; do not share variables or values.
 2. Review the staged-but-uncommitted staging environment patch in Railway's pending-changes view. Do not accept it or expose variable values; report whether it is intentionally pending or can be discarded.
-3. Add an UptimeRobot HTTP monitor for `https://ssnew-production.up.railway.app/api/status` alongside the existing `/health` monitor. It should alert on non-2xx responses; no outage simulation is needed. Keep the existing five-minute cadence unless a different plan is already available.
-4. On the trusted Windows machine, verify `docker --version`, `age --version`, and `Test-Path (Join-Path $env:APPDATA 'age\\sportsmack-backup-identity.txt')`. Do not send the identity or passphrase. The previous manual restore used Docker successfully; the only reason to verify again is to confirm the tools and identity are still present.
+3. The operator reports the production UptimeRobot `/api/status` monitor has been added alongside `/health`; verify its first successful check and notification contact in UptimeRobot. Do not simulate an outage.
+4. On the trusted Windows machine, verify `docker --version`, `age --version`, and `Test-Path (Join-Path $env:APPDATA 'age\\sportsmack-backup-identity.txt')`. Do not send the identity or passphrase. The previous manual restore used Docker successfully; this only confirms the tools and identity are still present.
 
 These are the only user actions needed to unblock the next concrete Phase 24 tasks. No secret or variable values are requested.
 
@@ -220,3 +220,35 @@ Operator follow-up: open each Postgres service's Notifications/Issues area in Ra
 - PR #97 merged to `main` at `ae633acb84090f66ff8d623efe7b70ba68bc122c`, applying Engine.IO 6.6.13, `ws` 8.23.2, and `minimatch` 11.0.12. Its backend, frontend, and Worker CI passed. Production API/Worker/backup deployments completed on this commit; production API and Worker were online afterward.
 - PR #101 removed an accidentally carried staging-only test script from the production package manifest. It merged to `main` at `78f7f7dad3b3281059976d91a16aad659e4181e8`; the follow-up production API/Worker/backup deployment is in progress and must be confirmed healthy before calling production remediation fully live.
 - Production deployment logs showed two blocked CORS requests from a Vercel preview origin. These are expected denials under the production origin policy; do not add that preview origin to production CORS merely to quiet the log.
+
+## 2026-12-11 — latest deployed remediation and post-deploy staging validation
+
+### Dependency security is now patched on both deployed branches
+- PR #99 merged to `staging` and its staging smoke workflow reported zero vulnerabilities in both `npm audit --omit=dev` and the complete dependency tree.
+- PR #97 merged to `main`, applying Engine.IO 6.6.13, `ws` 8.23.2, and `minimatch` 11.0.12. The production backend, frontend, and Worker CI jobs passed.
+- PR #101 removed a staging-only test script that had been unintentionally included in the production manifest. The final production deployment is commit `78f7f7dad3b3281059976d91a16aad659e4181e8`.
+- Production API, Worker, and backup service deployments on that commit all completed successfully. Railway reports API 2/2 online, Worker online, PostgreSQL online, Redis online, and backup cron ready. Production API runtime logs contained no error-level entries after this deployment.
+- The production pre-deploy migration command found 10 migrations and explicitly reported `No pending migrations to apply.` No database schema change was included in these dependency-only PRs.
+- Production lockfile now resolves Engine.IO 6.6.13, `ws` 8.23.2, and `minimatch` 11.0.12.
+
+### Staging runtime deployment and smoke test are now verified
+- The staging API and Worker both deploy from the `staging` branch. The Worker had been following `main`; this source-branch drift was corrected.
+- Staging API and Worker both successfully deployed commit `ed8323f8c9379c2f87a402e40e292d7982687640`. API is 2/2 online; Worker is online.
+- Post-deployment staging smoke run [#48796174392](https://github.com/torohr99/ss_new/actions/runs/48796174392) passed every step: production-only audit, complete dependency-tree audit, API/PostgreSQL/Redis readiness, backend security smoke tests, and frontend reachability.
+- The staging smoke log explicitly reports zero vulnerabilities for `npm audit --omit=dev` and no advisories in the complete dependency tree.
+
+### Production dependency-health monitor
+- Operator reports that the UptimeRobot monitor for `https://ssnew-production.up.railway.app/api/status` has been added alongside the existing `/health` monitor. Alert delivery/notification contact has not yet been independently tested.
+
+### Automated backup artifact selected for the remaining restore drill
+- The most recent scheduled artifact is `s3://sportsmack-db-backups/database-backups/sportsmack-production-20261211T060417Z.dump.age`.
+- Its encrypted size was 1,547,665 bytes and SHA-256 was `ef9fe65aceb0844ee1902c1133083971be292a2b31d0d6a7a7ee596a104761df`.
+- The backup job logged `BACKUP_VERIFIED` after downloading the object and matching it byte-for-byte. This still does not replace the automated-artifact decrypt-and-restore drill.
+
+### Remaining known infrastructure warnings
+- Railway still reports one warning (zero criticals) on each PostgreSQL service. The read-only interface does not expose the notification details. The actual warning title/body is still needed from the Railway dashboard; do not infer that the Tini log warning is the notification.
+- The staging environment still has an empty-summary staged patch from December 9. It has not been accepted or discarded. Review it in the dashboard before changing it.
+
+### Current release status
+- Dependency security patch is deployed in production and staging; both environments report their services online.
+- This does not authorize a broad launch. Phase 24 still requires the automated-artifact restore, confirmation/response path for PostgreSQL warnings, alert delivery verification, final security residual review, rollback rehearsal, and operator go/no-go for constrained launch.
