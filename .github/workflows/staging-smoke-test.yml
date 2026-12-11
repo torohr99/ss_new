@@ -1,6 +1,13 @@
 name: Staging Smoke Test
 
 on:
+  pull_request:
+    branches:
+      - staging
+    paths:
+      - "SportSmack/backend/**"
+      - "SportSmack/frontend/**"
+      - ".github/workflows/staging-smoke-test.yml"
   push:
     branches:
       - staging
@@ -40,6 +47,37 @@ jobs:
       - name: Install backend dependencies
         working-directory: SportSmack/backend
         run: npm ci
+
+      - name: Enforce zero production dependency vulnerabilities
+        working-directory: SportSmack/backend
+        run: npm audit --omit=dev
+
+      - name: Report remaining full-tree dependency advisories
+        working-directory: SportSmack/backend
+        run: |
+          npm audit --json > /tmp/sportsmack-npm-audit.json || true
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const report = JSON.parse(fs.readFileSync('/tmp/sportsmack-npm-audit.json', 'utf8'));
+          const entries = Object.entries(report.vulnerabilities || {});
+          if (entries.length === 0) {
+            console.log('No dependency advisories in the complete dependency tree.');
+          } else {
+            for (const [name, item] of entries) {
+              console.log(JSON.stringify({
+                package: name,
+                severity: item.severity,
+                direct: item.isDirect,
+                range: item.range,
+                via: item.via,
+                fixAvailable: item.fixAvailable
+              }));
+            }
+          }
+          if ((report.metadata?.vulnerabilities?.critical || 0) > 0) {
+            throw new Error('Critical dependency advisories remain.');
+          }
+          NODE
 
       - name: Wait for staging API dependency readiness
         env:
