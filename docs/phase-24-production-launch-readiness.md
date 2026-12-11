@@ -1,8 +1,22 @@
 # Phase 24 — production launch and operational acceptance
 
-**Status:** In progress — baseline inventory complete; staging smoke automation prepared.  
+**Status:** In progress — dependency remediation deployed to production and staging; post-deploy smoke checks passed; automated December 11 backup decrypted, with isolated restore validation pending.  
 **Branch:** `phase24-staging-smoke-and-launch-checklist`  
 **Production policy:** read-only inspection is allowed for this work. No production deployment, variable access/change, migration, restart, load test, or destructive restore is authorized by this document.
+
+## Current acceptance snapshot — 2026-12-11 (authoritative over earlier baseline notes)
+
+- Production dependency remediation is deployed on `main` commit `78f7f7dad3b3281059976d91a16aad659e4181e8`; production smoke run #48807891091 passed on that commit.
+- Staging smoke run #48796591055 passed on staging commit `032f60d8a044b708363b255eac4fe455c918594e`; the staging smoke automation is merged. PR #105's documentation follow-up is merged at `82e8d219dbaf6fcd362f10e97d629c52b7ccbad4`.
+- The December 11 automated R2 backup was downloaded, SHA-256 verified, decrypted, and confirmed to be a valid PostgreSQL custom-format archive. It has **not** yet been restored: the isolated target database currently exists but has zero tables. Restore validation remains open.
+- Both PostgreSQL services report the scheduled Railway security update for CVE-2026-116304 (high), during Saturday 10:00–Sunday 18:00 UTC. Do not restart either database to clear the notice; verify service and API health after the maintenance window.
+- The production UptimeRobot `/api/status` monitor is reported as added, but its first successful check and notification routing remain unverified.
+- Source review confirms profile images are intentionally served publicly by the Media Worker, while post images require an authenticated API privacy check and a short-lived signed Worker read. The operator must explicitly accept public-by-URL profile-image behavior. Profile-image cache invalidation is data-center-local; with the current 24-hour cache lifetime, deletion may remain visible in another data center until that cache entry expires.
+- The auth-token implementation writes hashes for newly issued tokens, but legacy plaintext token columns and compatibility fallback reads remain. Do not remove them until the backfill/expiry/rollout state is verified and a staged migration plan is approved.
+- Proxy trust remains `trust proxy = 1`. The staging diagnostic endpoint is gated by `RAILWAY_PROJECT_NAME=SportSmack-Staging`, the explicit enable flag, and a separate 32-byte key; no live normal-versus-forged-header validation or cleanup evidence has been recorded.
+- No Railway variable values were accessed for this work. The empty-summary staged Railway patch remains untouched pending operator disposition.
+
+The dated history below records the sequence of earlier work. Where an earlier baseline statement conflicts with this snapshot or a later dated addendum, this snapshot and the latest dated evidence take precedence.
 
 ## 1. Phase objective and exit criteria
 
