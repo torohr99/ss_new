@@ -309,7 +309,7 @@ export default function PostCard({ post }) {
         throw new Error(data.message || 'Failed to submit report.');
       }
 
-      setModerationMessage('Report submitted. Thank you for helping keep SportSmack safe.');
+      setModerationMessage(`Report #${data.reportId} submitted. Thank you for helping keep SportSmack safe.`);
       setShowReportForm(false);
       setReportDetails('');
     } catch (error) {

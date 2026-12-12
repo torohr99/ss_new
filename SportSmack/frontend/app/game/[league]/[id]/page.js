@@ -671,7 +671,7 @@ export default function GameHubPage({ params }) {
                           }
                 
                           alert(
-                            'Report submitted to the moderation queue.'
+                            `Report #${data.reportId} submitted to the moderation queue.`
                           );
                         } catch (error) {
                           console.error(
