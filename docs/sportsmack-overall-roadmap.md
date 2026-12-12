@@ -195,3 +195,11 @@ PR #113 adds structured safe-metadata logging to three backend files. CI and sta
 The operator successfully rolled back the staging API to the prior successful deployment and redeployed the latest staging commit. The post-deploy status check reported the API, database, and Redis all OK. This completes the staging rollback/recovery rehearsal but does not constitute a database restore or corruption-recovery test.
 
 The Phase 24 logging PR now replaces direct raw error-object logging in additional backend services and socket handlers with allowlisted metadata and removes free-form Prisma error-event messages. Remaining error-message-only diagnostics require review, so repository-wide logging sign-off remains open. Other Phase 24 gates remain profile-image privacy acceptance and live validation, auth-token rollout/backfill confirmation, and operator-approved constrained-launch ceilings.
+
+## 2026-12-12 — profile-image decision and Phase 24 logging expansion
+
+The operator accepts that profile pictures may be publicly accessible by URL, unlike post images. The Worker source implements this distinction: profile images are public with a 24-hour cache directive; post images require authenticated API privacy checks and a short-lived signed read token. Worker unit tests and CI pass, but live deployed negative-path validation still needs the public Worker base URL and known test object paths. No environment variables or signing secrets were inspected.
+
+New verification and reset tokens are stored as hashes. Legacy plaintext compatibility remains; the production aggregate snapshot showed no legacy verification rows and one expired legacy reset row. The backfill has not been run and should not be run solely to hash an expired token. No production data was changed.
+
+A second targeted logging sweep sanitizes free-form exception messages/provider payloads in reviewed production runtime paths and is pending CI/staging validation in PR phase24-error-message-redaction. A conservative constrained-pilot proposal is 100 concurrent authenticated users, 25 RPS sustained, 50 RPS burst for up to five minutes, with no scale-out beyond two API replicas until reviewed. Monthly incremental spend ceiling and live Worker validation remain operator gates.
