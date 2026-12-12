@@ -1,32 +1,35 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-function loadFreshMetrics(replicaId = 'metrics-test-replica') {
+function loadFreshMetrics() {
   const modulePath = require.resolve('../services/metrics');
+  delete require.cache[modulePath];
+  return require('../services/metrics');
+}
+
+function snapshotWithReplica(metrics, replicaId) {
   const previousReplicaId = process.env.RAILWAY_REPLICA_ID;
   process.env.RAILWAY_REPLICA_ID = replicaId;
-  delete require.cache[modulePath];
-
-  const metrics = require('../services/metrics');
-
-  if (previousReplicaId === undefined) {
-    delete process.env.RAILWAY_REPLICA_ID;
-  } else {
-    process.env.RAILWAY_REPLICA_ID = previousReplicaId;
+  try {
+    return metrics.snapshot();
+  } finally {
+    if (previousReplicaId === undefined) {
+      delete process.env.RAILWAY_REPLICA_ID;
+    } else {
+      process.env.RAILWAY_REPLICA_ID = previousReplicaId;
+    }
   }
-
-  return metrics;
 }
 
 test('records bounded latency histogram and replica attribution', () => {
-  const metrics = loadFreshMetrics('replica-test-1');
+  const metrics = loadFreshMetrics();
 
   metrics.recordRequest(200, 8);
   metrics.recordRequest(200, 80);
   metrics.recordRequest(503, 700);
   metrics.recordRequest(404, 12000);
 
-  const snapshot = metrics.snapshot();
+  const snapshot = snapshotWithReplica(metrics, 'replica-test-1');
 
   assert.equal(snapshot.replicaId, 'replica-test-1');
   assert.equal(snapshot.requests, 4);
@@ -69,7 +72,6 @@ test('empty snapshot reports no fabricated latency percentiles', () => {
     p99: null
   });
 });
-
 
 test('route groups use fixed method and prefix allowlists only', () => {
   const metrics = loadFreshMetrics();
