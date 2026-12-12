@@ -107,7 +107,7 @@ router.post('/', async (req, res) => {
       ...invitation,
       invitationToken: rawToken,
       signupUrl: process.env.FRONTEND_URL
-        ? `${process.env.FRONTEND_URL.replace(/\/$/, '')}/signup?invite=${encodeURIComponent(rawToken)}`
+        ? `${process.env.FRONTEND_URL.replace(/\/$/, '')}/signup#invite=${encodeURIComponent(rawToken)}`
         : null
     });
   } catch (error) {
