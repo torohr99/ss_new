@@ -1,7 +1,7 @@
 # SportSmack — Overall Platform Upgrade Roadmap
 
-**Last updated:** 2026-12-12 (staging API branch corrected; proxy validation passed; backup restore/cleanup and UptimeRobot notification delivery confirmed)  
-**Current program:** Phase 24 — launch and operational acceptance  
+**Last updated:** 2026-12-12 (Phase 24 technical closeout; Phase 25 kickoff; Phase 26 contact links verified; Phase 27 moderation role validation pending)  
+**Current program:** Phase 25 — measured growth and scale-out  
 **Operating rule:** all load, chaos, and recovery exercises are staging-only. Production changes require their own review, deploy gate, and smoke verification.
 
 ## Executive status
@@ -11,8 +11,10 @@
 | 21 | Reliability, backups, outage/recovery/security runbooks | Complete | 100% | Maintain scheduled backups and periodically verify restore procedure |
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
 | 23 | Capacity validation and scale-readiness certification | Complete | 100% | Maintain measured evidence and monitor operating guardrails; Cloudflare invoice is a deferred Jan 10, 2027 billing follow-up |
-| 24 | Launch and operational acceptance | In progress | ~50% (project estimate) | Verify PostgreSQL after the scheduled maintenance window; close security/privacy residuals; rehearse staging rollback; approve constrained-launch traffic/spend ceilings |
-| 25 | Growth and scale-out | Not started | 0% | Instrument real-user demand, capacity-triggered scale-out, cost controls, regional/partitioning roadmap, progressive growth validation |
+| 24 | Infrastructure, security, backup/recovery and deployment readiness | Technically complete | 100% technical work | Constrained production pilot remains NO-GO / not authorized; no production load test or extra spend |
+| 25 | Measured growth and scale-out | Started | Kickoff / architecture baseline | Demand instrumentation, workload model, capacity triggers, cost controls, staged validation and regional roadmap |
+| 26 | Public site, editorial, privacy and terms readiness | In progress | Contact-link validation complete | Verify actual data flows, retention/deletion, legal review, content library and domain-based contact transition |
+| 27 | Moderation and advertising eligibility controls | Code merged; manual validation pending | Partial | Confirm ADMIN-role account, test moderation actions on disposable content, implement/test default-deny ad allowlist |
 
 Completion estimates are project-management estimates, not capacity measurements or guarantees.
 
@@ -26,44 +28,32 @@ Completed: baseline load testing, feed/socket diagnostics, staging fixtures, obs
 
 ## Phase 23 — Capacity validation and scale-readiness (complete)
 
-The detailed, evidence-linked checklist is maintained in [Phase 23 capacity validation roadmap](phase-23-capacity-validation-roadmap.md). Two comparable 1,000-VU passes after the staging API pool adjustment and two comparable 1,250-VU passes have now passed. The two 1,250 runs are #48441265015 (p95 53.63ms / p99 86.66ms) and #48450454186 (p95 140.32ms / p99 211.83ms); each used 25 shared staging accounts.
+The evidence-linked work is maintained in [Phase 23 capacity validation roadmap](phase-23-capacity-validation-roadmap.md) and [Phase 23 scale architecture/cost model](phase-23-scale-architecture-cost-model.md). Phase 23 is technically complete. Its validated claims remain workload-specific:
 
-- 23.1 Generator qualification: **100% complete for the 1,250-VU feed-read generator profile**; run #48450454186 host CPU averaged 12.02% (max 42.86%), k6 CPU averaged 46.48% of one core (max 134.78%), and RSS peaked at 966MB. No host saturation was observed.
-- 23.2 Repeatable feed baseline: **100% through 1,250 VUs for the exact read-only feed profile**; two comparable 1,000-VU passes and two 1,250-VU passes (#48441265015, #48450454186) passed latency, HTTP failure, and functional-check gates. All use 25 shared staging accounts.
-- 23.3 High-load investigation: **100%**; Prisma pool contention was confirmed at pool size 3 and resolved for the tested profile by staging API pool size 10. Second-run wait gauges peaked at 31/19 with mean waits ~0.52ms/0.53ms; feed samples were balanced across replicas.
-- 23.4 Progressive HTTP capacity: **100% through 1,250 VUs for the feed-read profile**; the 1,250-VU tier passed twice. No higher tier is authorized or measured.
-- 23.5 Mixed workload: **100% complete**. Stage A/B passed; 250 passive sockets and 10 active room sockets/one sender/20 messages verified; the 20 test messages were deleted (matched=20, deleted=20).
-- 23.6 Scaling decision: **98%**; staging API pool 10 and Worker pool 3 are retained; 2→1→2 planned scale-only recovery passed for 250 passive sockets. Actual Railway usage for Nov 5–Dec 5 was $6.56 production and $2.97 staging; Cloudflare Billable Usage/overage is $0 and the operator expects the Jan 10, 2027 renewal charge to remain $0 given negligible planned image storage, pending invoice verification. Vercel paid-plan spend is $0.
-- 23.7 Failure/recovery: **75%**; planned 2→1→2 scale-only recovery passed with 250/250 sockets, zero disconnects/reconnects, and successful Game Hub fanout/rejoin checks. Abrupt process crash and Redis/PostgreSQL interruption remain untested.
-- 23.8 Higher-scale architecture/cost model: **85%**; architecture bands and actual Railway billing baseline are documented. Million-concurrency architecture, mixed-workload validation, regional/failure-domain design, and scale cost projections remain unproven.
-- 23.9 Capacity certification: **78%**; repeatable 1,250-VU feed-read and planned 250-socket scale-in/out recovery are documented; Railway cost evidence is captured. Cloudflare invoice reconciliation after Jan 10, final operating thresholds, a decision on guarded replica-specific crash testing, and explicit capacity certification remain.
+- **Feed-read:** two comparable 1,000-VU passes and two 1,250-VU passes passed after the staging API pool adjustment to 10 per process; Worker pool remained 3. The two 1,250-VU runs were #48441265015 (837,443 requests, 449.9 req/s, p95 53.63 ms, p99 86.66 ms, zero HTTP failures) and #48450454186 (804,791 requests, 431.76 req/s, p95 140.32 ms, p99 211.83 ms, zero HTTP failures). Both reused 25 shared staging accounts.
+- **Mixed HTTP/realtime:** Stage B run #48327446138 passed 250 HTTP VUs (91,313 requests, 94.83 req/s, p95 114.94 ms, p99 174.81 ms, zero HTTP failures), 250 passive sockets, and 10 active Game Hub room sockets with one sender and 20 messages delivered/persisted exactly once.
+- **Scale behavior:** run #48431092053 passed planned staging API scale-in/out from two replicas to one and back during a 250-socket hold, with 250/250 sockets healthy and no reported errors, disconnects or reconnects. This validates graceful scaling, not abrupt crash failover.
+- **Recovery and dependency work:** controlled staging API process recovery, Redis/PostgreSQL restart and dependency checks, exact test-data cleanup, and the remaining closeout evidence are recorded in the Phase 23 roadmap. No production load or chaos tests were performed.
+- **Cost evidence:** Railway usage for Nov 5–Dec 5 was $6.56 production and $2.97 staging ($9.53 combined). This is historical usage, not a scale forecast or permission to spend more. Cloudflare invoice reconciliation is a Jan 10, 2027 follow-up.
+- **Limitations:** no evidence establishes 25k, 50k, 100k, or one million concurrent users/connections. VUs, shared accounts, passive sockets, active senders and unique people are distinct.
 
-**Immediate sequence:** reconcile the Cloudflare charge after Jan 10; decide whether to build a guarded staging-only replica-specific crash-injection mechanism (Railway has no supported healthy-replica restart selector); finalize SLO/alert and cost guardrails; then publish Phase 23 capacity certification. Keep production untouched and staging API pool 10 / Worker pool 3 unchanged unless new evidence justifies a change.
+Phase 23 is complete; Phase 25 carries the next scale-out work forward. Do not reopen Phase 23 merely to repeat already-passed workloads without a measured regression or a specifically approved new experiment.
 
-## Phase 24 — Launch and operational acceptance (in progress)
+## Phase 24 — Infrastructure, security, backup/recovery and deployment readiness (technical work complete)
 
-Phase 23 is closed. Phase 24 is active; the detailed live checklist is [Phase 24 production launch readiness](phase-24-production-launch-readiness.md). The read-only infrastructure inventory is complete. Both production and staging now run the patched dependency tree; the staging API/Worker are on the intended `staging` branch, and post-deployment staging smoke run #48796174392 passed dependency readiness, both audits, backend security smoke tests, and frontend reachability. The production API/Worker/backup service are online on the approved `main` deployment. Remaining work is recovery, monitoring, residual security review, rollback rehearsal, and go/no-go. Planned work:
+The Phase 24 technical work is complete and documented in [the Phase 24 completion record](phase24-completion-record.md). It includes backup/isolated restore, PostgreSQL maintenance verification, deployment rollback rehearsal, proxy trust validation, media Worker negative-path checks, staging account recovery, and targeted logging remediation. The constrained production pilot remains **NO-GO / not authorized**. The operator's incremental monthly spending ceiling is **$0**. No production load test, production data change, production migration, or advertising activation is authorized.
 
-1. **Production readiness review:** verify production/staging configuration parity where intended, secrets hygiene, deployment provenance, database migration safety, and dependency health.
-2. **Operational ownership:** define service ownership, incident severity, escalation/on-call expectations, support workflow, and communication templates.
-3. **Observability and alerting:** define SLOs and alerts for API availability/latency/errors, feed latency, Socket.IO connection health/reconnects, queue/worker lag, PostgreSQL pool waits/connections, Redis health, and provider failures.
-4. **Recovery readiness:** perform a production-safe backup restore rehearsal in an isolated environment; validate rollback and deployment recovery. No destructive production experiments.
-5. **Security and privacy acceptance:** review authentication/session/CSRF/CORS, authorization boundaries, abuse/rate limits, data retention/deletion, logging redaction, and incident response.
-6. **Release controls:** document canary/gradual release, smoke tests, rollback criteria, migration sequencing, and a launch go/no-go checklist.
-7. **Launch gate:** no launch approval based solely on synthetic VUs; require operational owners, verified recovery, monitoring, security sign-off, and a support plan.
+## Phase 25 — Measured growth and scale-out (started)
 
-## Phase 25 — Growth and scale-out (not started)
+The detailed kickoff, architecture inventory, evidence baseline, initial architecture decision records, workstreams, measurement sequence and exit criteria are maintained in [Phase 25 scale-out kickoff](phase-25-scale-out-kickoff.md). Phase 25 is demand-led: no infrastructure changes or new load tiers occur until a measured bottleneck, test plan, rollback, and budget gate are documented and approved. The million-plus concurrency goal remains an architecture objective, not a demonstrated capacity.
 
-Phase 25 is demand-led. Scale only when real traffic or repeatable load tests demonstrate a bottleneck.
+## Phase 26 — Public website, editorial, privacy and terms readiness (in progress)
 
-1. Establish production demand telemetry: DAU/MAU, peak concurrent authenticated users, requests/sec by route, active Socket.IO connections, active rooms, messages/sec, payload/bandwidth, queue lag, and geographic distribution.
-2. Define scale triggers and budgets before increasing replicas or database tiers. Include spend alerts and hard/soft usage limits.
-3. Scale stateless API and Socket.IO capacity horizontally; validate load-balancer affinity/transport behavior, cross-replica adapter fanout, connection draining, and reconnect storms.
-4. Introduce database read scaling, query/index work, caching, or partitioning only from query-level evidence. Protect write consistency and migration/rollback paths.
-5. Evaluate Redis topology, sharding/pub-sub capacity, and failure domains before very high connection counts.
-6. Separate asynchronous workloads and apply queue backpressure, retry/idempotency, and dead-letter handling where needed.
-7. Consider multi-region only after single-region limits, latency distribution, data consistency, and cost justify it.
-8. Validate each growth tier with representative mixed journeys and recovery tests; publish actual results and costs, not linear extrapolations.
+The public landing page, /insights, Privacy Policy, Terms, sitemap/robots behavior and centralized contact address are implemented on staging. The operator verified the homepage Contact link, Privacy contact link, Terms contact link, and successful email delivery to tor99runner@gmail.com. The address is temporary and can be changed centrally with NEXT_PUBLIC_CONTACT_EMAIL; domain-based privacy/support aliases are a future option with no paid service authorized. Remaining gates include provider/data-flow and retention verification, account/data deletion process, legal review, and a stronger original editorial library.
+
+## Phase 27 — Moderation and advertising eligibility controls (in progress)
+
+The reporting and admin moderation code is merged to staging. Manual moderation acceptance is blocked until a staging account with database role ADMIN is identified and used. The UI previously said "moderators" while the actual implementation grants access only to ADMIN; there is no separate MODERATOR role in the current schema/middleware. The operator must verify the intended staging account role using the read-only instructions in [Phase 27 validation record](phase27-moderation-validation.md). Do not change any account role until the operator explicitly selects the account. After access is confirmed, complete report queue, review, dismiss, and removal tests using disposable staging content only. The page-level default-deny advertising allowlist remains a separate required gate; no AdSense code or live ads are enabled.
 
 ## Capacity claims and guardrails
 

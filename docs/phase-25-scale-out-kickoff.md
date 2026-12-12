@@ -1,0 +1,165 @@
+# Phase 25 — measured growth and scale-out program
+
+**Kickoff date:** 2026-12-12  
+**Status:** Started — architecture inventory and evidence baseline documented; no infrastructure changes authorized or made.  
+**Primary environment:** staging for experiments; production telemetry only for passive observation.  
+**Incremental monthly spending authorization:** $0.  
+**Long-term aspiration:** support a million-plus concurrent-user product; this is an architecture objective, not a current capacity claim.
+
+## 1. Operating constraints and decision rules
+
+1. No production load tests, chaos tests, destructive tests, database changes, schema migrations, or broad launch under this phase without separate explicit approval.
+2. Do not inspect, export, request, or modify Railway variables or secret values. Use existing safe service metrics, health endpoints, deployment metadata, and operator-supplied evidence.
+3. No additional paid service, plan upgrade, external load generator, observability product, or recurring spend. Existing project baseline spend is not an authorization to increase it.
+4. Do not change API/Worker replica counts, pool sizes, Redis topology, database topology, regions, or service architecture merely to pursue a target number. Require a named bottleneck, an expected benefit, a rollback plan, and staging evidence first.
+5. Keep production on main and staging on staging. All load and recovery tests stay on staging and use narrowly scoped test data.
+6. Every capacity statement must identify the workload, topology, duration, data shape, generator, account pool, deployment SHA, and telemetry gaps. VUs, accounts, sockets, active senders, and unique humans are separate quantities.
+7. A phase gate may be marked complete only with a dated evidence record, code/deployment SHA where relevant, reproducible commands, outcome, and explicit limitations.
+
+## 2. Starting architecture inventory (2026-12-12)
+
+| Layer | Current known design | Phase 25 treatment |
+|---|---|---|
+| Web frontend | Next.js frontend deployed through Vercel; public landing/editorial pages and authenticated application routes | Observe request volume, bandwidth, cache behavior, build/deploy provenance, and frontend performance; no plan upgrade |
+| API | Node.js/Express + Socket.IO, currently two Railway API replicas in each environment | Keep stateless HTTP handlers; measure each replica separately; prove drain/reconnect/failover before increasing scale |
+| Realtime | WebSocket-only Socket.IO transport with Redis adapter and per-replica diagnostics | Measure passive connections separately from active senders, room fan-out, event rate, reconnect bursts, and adapter behavior |
+| Database | PostgreSQL with Prisma; API pool size 10 per staging API process in the Phase 23 validated profile; Worker pool 3 | Budget connections across all replicas and jobs; use query/pool evidence before read replicas, partitioning, or indexes |
+| Cache/pub-sub | Redis shared by API, Socket.IO adapter, and Worker paths | Measure command latency, Pub/Sub fan-out, client count, memory, reconnect and backpressure; do not shard without evidence |
+| Background work | Separate Worker service | Keep asynchronous work off request paths; measure queue age/depth, retries, idempotency and dead-letter behavior where applicable |
+| Media | Cloudflare Worker and R2 object storage | Measure delivery/cache hit/egress and keep post-image authorization independent from profile-image public-by-URL behavior |
+| Hosting/billing | Railway Hobby for API/Worker/Postgres/Redis; Vercel frontend; Cloudflare Worker/R2 | Existing bill is the baseline only; no new service or spend authorized |
+
+This inventory is based on the current repository and prior staging/production operational evidence. It is not a live audit of provider settings or environment variables. Confirm provider plan limits and current service topology in the dashboards before any future change; do not infer limits from old screenshots or snapshots.
+
+## 3. Validated capacity evidence carried forward
+
+### HTTP feed-read profile
+
+Two comparable 1,250-VU staging runs passed with 25 shared authenticated test accounts:
+
+| Run | Requests | Throughput | p95 | p99 | HTTP failures |
+|---|---:|---:|---:|---:|---:|
+| #48441265015 | 837,443 | 449.9 req/s | 53.63 ms | 86.66 ms | 0% |
+| #48450454186 | 804,791 | 431.76 req/s | 140.32 ms | 211.83 ms | 0% |
+
+These are two runs of the specific read-only feed scenario. The 25-account pool was reused across VUs. They do not represent 1,250 unique users, a mixed workload, or 1,250 sockets.
+
+### Realtime and mixed profile
+
+- Run #48327446138: 250 authenticated passive sockets held for 10 minutes with zero disconnects.
+- Run #48431092053: planned staging API scale 2→1→2 during a 250-socket hold; 250/250 remained healthy with zero reported connection errors, unexpected disconnects, or reconnects. This is graceful scale behavior, not abrupt crash failover.
+- Run #48327446138 Stage B mixed profile: 250 HTTP VUs generated 91,313 requests at 94.83 req/s, p95 114.94 ms / p99 174.81 ms, zero HTTP failures; 250 passive sockets; and 10 active Game Hub room sockets with one sender and 20 messages. Each message reached all room sockets exactly once and persisted once.
+
+These are separate bounded experiments and must not be summed into a single concurrent-user claim.
+
+### Historical operating-cost reference
+
+The recorded Railway usage for 2026-11-05 through 2026-12-05 was $6.56 production and $2.97 staging ($9.53 combined), with no backup usage charge in that period. This is historical usage, not a forecast or an approved budget. The operator's incremental spending ceiling remains $0/month. Any proposal that could increase recurring cost must stop for explicit approval before execution.
+
+## 4. Phase 25 workstreams and gates
+
+| Workstream | Objective | First deliverables | Exit evidence |
+|---|---|---|---|
+| 25.1 Demand and workload definition | Define what "concurrent" means for SportSmack | Metric dictionary for DAU/WAU/MAU, peak authenticated sessions, HTTP RPS by route, active sockets, active senders, room-size distribution, messages/sec, media bytes, queue age, and geography | Instrumentation tested for correctness, bounded cardinality, privacy, and overhead; real-user metrics reported separately from synthetic tests |
+| 25.2 Runtime observability | Identify which layer saturates first | Per-replica API CPU/RAM/event-loop/in-flight requests; route latency/error rate; pool acquisition wait and DB connections; Redis command/PubSub health; Worker queue age/retries; media/cache/egress | Correlated timestamped telemetry across generator, API replicas, DB, Redis, Worker, and edge; missing data explicitly labeled unknown |
+| 25.3 Scale triggers and guardrails | Avoid reactive or unbounded scale-out | Initial trigger matrix tied to SLOs, sustained duration, headroom, budget, and rollback | Each trigger has owner, action, spend impact, maximum scale, and rollback; no automatic paid scale-up under the current $0 ceiling |
+| 25.4 API horizontal scaling | Establish safe stateless API scale-out | Replica budget model including per-process Prisma/Redis clients, rate limits, load-balancer distribution, graceful drain, deployment rollout | Staging scale-out/in with representative mixed traffic, per-replica distribution, DB/Redis connection headroom, and recovery evidence |
+| 25.5 Realtime scaling | Separate connection density from active fan-out | Socket lifecycle, room ownership, sender rates, fan-out amplification, reconnect-storm and adapter telemetry | Intermediate socket tiers with representative room-size skew, active senders, cross-node exactly-once behavior, reconnect and failure recovery |
+| 25.6 Data and cache scaling | Keep PostgreSQL and Redis safe as traffic grows | Connection budget, query inventory, read/write ratios, hot-key and Pub/Sub model, consistency/invalidation requirements | Measured bottleneck and query plans before read replicas, partitioning, cache changes, Redis sharding or managed messaging |
+| 25.7 Async and media scaling | Isolate slow/variable work from request latency | Worker queue inventory, retry/idempotency/backpressure model, media bandwidth/cache metrics | Bounded queues, retry/dead-letter behavior, throughput and recovery evidence, cost per operation |
+| 25.8 Growth-tier validation | Build a defensible capacity curve | Repeatable staging workload profiles, distributed generator qualification, representative synthetic identities/data | Tier-by-tier HTTP, socket, active-sender, mixed, and failure tests; results and cost per workload; no linear extrapolation |
+| 25.9 Regional and partitioning strategy | Plan beyond a single region | Data residency/consistency, room partitioning, regional routing, failover and staffing tradeoffs | Architecture decision records and a costed proof-of-concept only after intermediate single-region gates |
+
+## 5. Proposed measurement sequence
+
+1. Reconcile existing metrics and instrumentation gaps without changing infrastructure.
+2. Define realistic product workload mixes from observed or explicitly approved assumptions: read/write ratio, feed refresh cadence, post/comment rate, active sender percentage, room-size distribution, media usage, and peak-time concentration.
+3. Verify the generator can sustain each profile and capture its own CPU, memory, sockets, file descriptors, network and event-loop delay.
+4. Repeat the existing validated baseline only when needed to detect regression; do not rerun high-volume tests merely to create activity.
+5. For a new tier, begin with a short staging-only validation, inspect every layer, then extend duration only after the preceding gate passes.
+6. Test HTTP, passive sockets, active senders, and mixed journeys independently before combining them.
+7. At each tier, test controlled scale-in/out, single-instance failure, dependency interruption, reconnect, room rejoin, exactly-once delivery, and persisted history where authorized.
+8. Stop increasing load when the generator, provider limit, DB/Redis headroom, latency/error SLO, or spend guardrail is reached.
+
+No new load tier is approved by this kickoff document. Each higher tier requires a written run plan and operator approval, even if the test uses staging.
+
+## 6. Initial scale-trigger framework (proposed, not activated)
+
+Use the Phase 23 objectives as starting SLOs, not as automatic scale commands:
+
+- API availability objective: 99.9%.
+- Normal API/feed latency objective: p95 ≤500 ms and p99 ≤1,000 ms.
+- API 5xx objective: below 0.5% over the defined rolling window.
+- PostgreSQL connections: investigate above 80% of configured maximum; correlate with pool wait and query latency.
+- Prisma pool acquisition: investigate p95 wait above 50 ms or a persistent queue.
+- Socket unexpected disconnects: investigate above 5% of connected clients in five minutes; measure reconnect p95.
+- Redis: dependency failures, Pub/Sub latency, client count, memory, evictions and reconnects.
+- Worker: oldest-job age, queue depth, retry rate and dead-letter count.
+- Cost: compare actual billable usage to the approved budget; under the current policy, any expected incremental recurring spend above $0 is a stop-and-ask condition.
+
+A threshold breach should first trigger diagnosis and load shedding/rate limiting where appropriate. It must not silently increase paid resources. Autoscaling, if ever introduced, must have explicit min/max bounds, cooldown, budget enforcement, and a tested manual override/rollback.
+
+## 7. Architecture decisions — initial records
+
+### ADR-25-001: Keep REST API and Socket.IO co-located for now
+
+**Decision:** retain the current API + Socket.IO process topology until telemetry shows event-loop/CPU or connection-density interference.  
+**Reason:** existing tests prove bounded workloads, but do not show a current need for a separate realtime fleet. Premature service separation adds deployment, networking, authentication, observability and cost complexity.  
+**Revisit when:** mixed tests show persistent resource contention, uneven replica distribution, or an unacceptable failure blast radius.
+
+### ADR-25-002: Preserve PostgreSQL and Redis topology until measured
+
+**Decision:** no read replica, database partitioning, Redis sharding, or managed Pub/Sub migration in the kickoff.  
+**Reason:** Phase 23 feed tests passed with the current staging pool adjustment; the available evidence does not identify a current DB/Redis saturation limit for the validated workload.  
+**Revisit when:** query-level timing, pool waits, connection budgets, Pub/Sub latency, memory, or recovery evidence demonstrates a specific bottleneck.
+
+### ADR-25-003: No automatic paid scale-out under the $0 incremental ceiling
+
+**Decision:** no new paid resource or automatic scale-up that can create incremental recurring spend.  
+**Reason:** explicit operator budget constraint.  
+**Revisit when:** operator explicitly changes the budget and approves a costed capacity plan.
+
+## 8. Risks and unresolved inputs
+
+- Real DAU/MAU, peak authenticated sessions, active-sender share, room-size distribution, geographic distribution, media bandwidth, and product growth curve are not yet measured.
+- Existing load tests use a 25-account shared pool; future tests need representative identity/data isolation and account lifecycle controls.
+- 250 passive sockets and a 10-socket active Game Hub test do not establish high-rate realtime fan-out capacity.
+- Existing Railway metrics snapshots and a single historical billing period are insufficient for a reliable monthly scale cost forecast.
+- The current Hobby/Vercel/Cloudflare setup is not a certified million-concurrency architecture. Multi-region, data partitioning, operational staffing, and provider fit remain future design work.
+- No capacity estimate for 25k, 50k, 100k, or 1M concurrent users/connections is currently supported.
+
+## 9. Change and evidence log
+
+| Date | Change | Evidence / reference | Decision |
+|---|---|---|---|
+| 2026-12-12 | Phase 25 kickoff; current architecture, Phase 23 workload evidence, budget constraints, workstreams and initial ADRs recorded | Phase 23 roadmap; runs #48441265015, #48450454186, #48327446138, #48431092053 | Documentation-only kickoff; no infrastructure or production change |
+
+## 10. Phase 25 completion criteria
+
+Phase 25 is not complete until the platform has a demand-based workload model, tested and privacy-safe instrumentation, explicit capacity and spend guardrails, repeatable tiered HTTP/realtime/mixed tests, validated scale-in/out and failure recovery, measured cost per workload tier, and documented regional/partitioning decisions. A million-user claim requires representative multi-region proof and cannot be inferred from the existing 1,250-VU feed tests.
+
+
+## 11. Source-level observability audit — 2026-12-12
+
+This is a read-only source review of the staging branch; it does not inspect provider settings, environment-variable values, or production data.
+
+| Component | Existing implementation | Gap / Phase 25 action |
+|---|---|---|
+| API request metrics | Process-local counters for total requests, 5xx count, status-code counts, requests taking at least 500 ms, total/average duration and process memory | Counters reset on process restart; average latency is not p50/p95/p99; there is no route-level dimension or cross-replica aggregation in this module. The admin metrics endpoint is protected and returns one process snapshot. Design a safe aggregation/reporting path before relying on these counters for SLOs. |
+| API runtime / sockets | Per-replica log snapshots at roughly 60-second intervals when traffic or pressure exists: active sockets, cumulative and interval connects/disconnects, active HTTP requests, event-loop delay p50/p95/max, event-loop utilization, process CPU, RSS and heap | Useful per-replica diagnostic foundation. Need durable time-series retention/correlation and alert ownership; keep logs low-cardinality and free of user/socket identifiers. |
+| Prisma pool | Optional per-replica counters, gauges and wait/duration histograms every 10 seconds; source requires explicit staging guard conditions and a supported Prisma metrics API | It is intentionally not always on. Preserve staging-only gating; do not enable production diagnostics or inspect/change environment variables as part of this kickoff. Include connection budget and missing-sample reporting in future run artifacts. |
+| Worker | Single-active-worker lock with renewal; runs live-game processing, fantasy scheduling and pending chat-report processing; chat report work is polled every 30 seconds | Source review did not identify a unified queue-age/depth/retry/dead-letter metrics surface. Inventory each scheduler's own state and expose bounded operational metrics before treating worker lag as measurable. |
+| Redis | Shared command client, Socket.IO publisher/subscriber clients, Worker command/emitter clients, Redis-backed rate-limit stores and worker lock | Need per-role client counts, command latency, Pub/Sub publish/fanout, reconnects, memory and eviction telemetry correlated to the same UTC window. |
+| PostgreSQL | Prisma query timing logs at a 500 ms threshold; Prisma pool diagnostics are optional/staging guarded; application uses pooled connections | Need query-class/route correlation without SQL parameters or personal data, pool-wait percentiles, connection-budget accounting across API/Worker/admin/migration clients, and measured plans for hot queries. |
+| Admin metrics access | GET /api/admin/metrics requires authentication and ADMIN role; response is a single process-local snapshot | This endpoint is not an unauthenticated public telemetry feed and does not aggregate both API replicas. A moderator account is not a prerequisite for ordinary Phase 25 source review, but will be needed for the UI moderation test. |
+
+### Immediate 25.1 implementation order
+
+1. Define a metric dictionary and source/owner for every metric before adding more counters.
+2. Decide how to aggregate per-replica logs and process-local snapshots using existing no-cost platform capabilities; document retention and alert limitations.
+3. Add route labels only from a fixed allowlist (not arbitrary URL paths), and never log user IDs, emails, tokens, message/post content, SQL parameters or raw IP addresses.
+4. Add worker and Redis health/lag metrics only where the underlying scheduler/queue semantics support an accurate measurement; do not invent a queue depth for timer-driven work.
+5. Add tests for bounded cardinality, reset behavior, replica attribution, and zero sensitive-data logging.
+6. Validate the overhead under the existing staging baseline before considering any higher load tier.
+
+No instrumentation code, provider configuration, or service topology was changed by this audit.

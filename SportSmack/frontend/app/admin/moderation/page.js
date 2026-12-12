@@ -62,7 +62,7 @@ export default function AdminModerationPage() {
 
   if (authLoading) return <main className="page-container"><p>Loading account…</p></main>;
   if (!user) return <main className="page-container"><h1 className="page-title">Sign in required</h1><p>Sign in with an administrator account to review reports.</p></main>;
-  if (user.role !== 'ADMIN') return <main className="page-container"><h1 className="page-title">Access restricted</h1><p>This area is available to SportSmack moderators only.</p></main>;
+  if (user.role !== 'ADMIN') return <main className="page-container"><h1 className="page-title">Access restricted</h1><p>Moderator access requires the SportSmack ADMIN role. Your current account does not have that role. Check your account role at <code>/api/auth/me</code> or contact the site operator.</p></main>;
 
   return (
     <main className="page-container" style={{ maxWidth: 1000 }}>
