@@ -1,3 +1,5 @@
+import { SITE_CONTACT_EMAIL } from '../../lib/siteConfig';
+
 export const metadata = {
   title: 'Terms of Service | SportSmack',
   description: 'Terms governing use of the SportSmack platform.'
@@ -92,10 +94,11 @@ export default function TermsPage() {
 
       <h2 className="section-title">Contact and final review</h2>
       <p>
-        Before these terms are finalized, SportSmack must publish a verified
-        operator/contact address and confirm its governing-law, dispute-resolution,
-        account suspension, appeal, and account deletion procedures. This draft is
-        not legal advice and is not a substitute for review by qualified counsel.
+        Questions about these terms, service concerns, or legal notices may be sent to
+        <a href={'mailto:' + SITE_CONTACT_EMAIL}>{SITE_CONTACT_EMAIL}</a>. These draft
+        terms still require confirmation of governing law, dispute resolution,
+        account suspension, appeal, and account deletion procedures, followed by
+        review from qualified counsel. They are not legal advice.
       </p>
     </article>
   );
