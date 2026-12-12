@@ -192,3 +192,23 @@ k6 run .\\SportSmack\\load-tests\\phase24-production-readonly-baseline.js --summ
 ```
 
 Do not run this simultaneously with other tests. Stop/cancel immediately for any security signal, unexpected 5xx/503, DB/Redis degradation, OOM/restart, or cost alert. The script's success only demonstrates the health endpoint and its database/Redis dependencies under this narrow read-only rate profile. It is not a user-journey capacity test, mixed-workload test, or certification of the 25-person cohort. The script has been prepared but **not executed** against production.
+
+
+## 11. Production rollback baseline captured — 2026-12-12
+
+The current production deployment baseline was read from Railway deployment metadata and the GitHub commit status. No production service was modified.
+
+| Component | Current successful deployment | Commit / branch |
+|---|---|---|
+| Railway production API | `75a1aa1b-2334-4002-9dcd-33a26f39fe09` | `78f7f7dad3b3281059976d91a16aad659e4181e8` / `main` |
+| Railway production Worker | `8fb07b41-5625-42a7-9d69-510570133f75` | `78f7f7dad3b3281059976d91a16aad659e4181e8` / `main` |
+| Vercel production frontend | Deployment `311urPGBEJSiVrWvX1Jfn3WCScw2` (successful GitHub status) | `78f7f7dad3b3281059976d91a16aad659e4181e8` / `main` |
+
+These are the last-known-good production rollback targets as of this check. Before any future pilot start, refresh the IDs and verify they remain available; do not assume a prior deployment remains retained indefinitely.
+
+### Staging rollout state
+
+- Staging API deployment `18914287-ffb2-4968-8856-de055f95be33` succeeded on `b224533d5f940c510d55e6c0b58ce00cdd6acd0b`.
+- The new Prisma Invitation migration has **not yet been applied** to staging. The operator was asked to run `npx prisma migrate deploy` through Railway SSH inside the staging API container. Do not exercise registration until that migration succeeds.
+- Vercel reported `Deployment rate limited — retry in 24 hours` for the invitation branch preview and the report-ID follow-up preview. Frontend CI builds passed, but the updated staging frontend UI is not yet confirmed deployed. Do not upgrade Vercel solely to bypass this limit without a cost decision.
+- PR #123 report-ID feedback change merged to staging at `514d9c9d0fccc9bb2bb7b24065cbae4353b2c0a8`; CI and staging smoke passed. It changes only frontend report success messages; no API redeployment is required.
