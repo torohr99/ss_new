@@ -671,7 +671,7 @@ export default function GameHubPage({ params }) {
                           }
                 
                           alert(
-                            'Report submitted. The message will be automatically reviewed.'
+                            'Report submitted to the moderation queue.'
                           );
                         } catch (error) {
                           console.error(
