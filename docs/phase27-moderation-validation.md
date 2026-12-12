@@ -100,13 +100,18 @@ Prerequisites: use the staging Vercel deployment and staging API; sign in as a v
 | Report submission | Attempted | Operator created/reported a post; no admin queue access yet |
 | Admin authorization | Passed | `/api/auth/me` returned HTTP 200, username `trohr`, role `ADMIN`; moderation queue opened |
 | Report queue and post removal | Passed (partial) | Operator viewed reports, removed a disposable post and confirmed it disappeared from the social feed |
-| Review/dismiss/comment/user/chat and duplicate-report behavior | Not yet tested | Additional disposable reports and target types required |
+| Mark Reviewed / Dismiss | Passed | Operator confirmed report resolves while content remains visible |
+| Post removal dependencies | Passed | Operator confirmed post, comment and like all removed |
+| Comment removal | Passed | Operator confirmed parent post remains |
+| User/Game Hub report and duplicate-report workflows | Pending manual acceptance | Automated route/queue tests added on invitation branch; staging deploy still required |
+| Earlier report missing from queue | Unresolved | Need correlate POST response/report ID/status in same staging environment |
 | Default-deny ad allowlist | Not implemented/validated | Required before any AdSense application or ad serving |
 
 ## 5. Remaining gates
 
-- Identify an existing staging ADMIN account or obtain explicit approval for a selected disposable staging account to be promoted.
-- Complete the manual moderation acceptance test above.
+- Correlate a uniquely marked report POST response and resulting report ID with the same staging API pending queue to resolve the earlier missing-report anomaly.
+- Complete manual user-report and Game Hub chat-report checks; verify duplicate pending reports return 409 for the same reporter/target.
+- Deploy and run the new automated moderation report/queue tests on staging.
 - Audit the role model and future least-privilege policy. If separate moderator and administrator privileges are desired, implement a deliberate role/permission design rather than granting broad ADMIN access casually.
 - Implement and test a default-deny page-level ad eligibility allowlist. All UGC, authenticated, admin, authentication and account pages must remain excluded.
 - Continue editorial content, provider/retention verification and legal review before any AdSense application.
@@ -134,3 +139,15 @@ The operator completed the following additional tests on staging using disposabl
 - Verify duplicate-report behavior: a second pending report by the same reporter for the same target should return the documented conflict response, while a distinct reporter's report should be independently recorded.
 - Investigate the missing earlier report with a unique test marker and confirm that the frontend's POST response is successful and that the resulting report is present in the same staging API's pending queue.
 - No production moderation actions or data changes.
+
+
+## 7. Automated report-path coverage added — 2026-12-12
+
+On branch `phase24-invitation-gate`, new backend route tests exercise:
+- USER report creation and appearance in the administrator pending queue with the correct target preview.
+- GAME_MESSAGE report creation and preview.
+- Duplicate pending report rejection for the same reporter/target.
+- Independent report creation by a different reporter.
+- Self-report rejection and missing-target rejection.
+
+These are mocked route-level integration tests, not proof of the currently deployed staging behavior. They will run in backend CI and must be followed by a staging deployment and live disposable-content check. The original earlier-report anomaly remains unresolved until a report ID from the POST response is correlated with the GET queue.
