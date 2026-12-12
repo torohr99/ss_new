@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-12  
 **Environment:** staging only  
-**Status:** staging ADMIN authorization verified for trohr; report queue and post removal smoke test passed; review/dismiss/comment/user/chat and duplicate-report checks remain open.  
+**Status:** staging ADMIN authorization verified for trohr; post review, dismissal, post removal (including comments/likes), and comment removal verified; one report-visibility anomaly and user/chat/duplicate-report checks remain open.  
 **Production changes:** none.  
 **Incremental spending authorization:** $0/month.
 
@@ -99,7 +99,7 @@ Prerequisites: use the staging Vercel deployment and staging API; sign in as a v
 | Contact address links | Passed | Operator tested homepage, Privacy Policy and Terms; sent email received |
 | Report submission | Attempted | Operator created/reported a post; no admin queue access yet |
 | Admin authorization | Passed | `/api/auth/me` returned HTTP 200, username `trohr`, role `ADMIN`; moderation queue opened |
-| Report queue and post removal | Passed (partial) | Operator viewed reported posts, removed a disposable test post, and confirmed it disappeared from the social feed |
+| Report queue and post removal | Passed (partial) | Operator viewed reports, removed a disposable post and confirmed it disappeared from the social feed |
 | Review/dismiss/comment/user/chat and duplicate-report behavior | Not yet tested | Additional disposable reports and target types required |
 | Default-deny ad allowlist | Not implemented/validated | Required before any AdSense application or ad serving |
 
@@ -112,3 +112,25 @@ Prerequisites: use the staging Vercel deployment and staging API; sign in as a v
 - Continue editorial content, provider/retention verification and legal review before any AdSense application.
 
 No production role, user, content, database or advertising setting has been changed. No Railway variable has been inspected.
+
+
+## 6. Additional operator validation — 2026-12-12
+
+The operator completed the following additional tests on staging using disposable content:
+
+| Test | Result | Observed behavior |
+|---|---|---|
+| Mark Reviewed | Passed | The report was removed from the pending moderation queue; the underlying post correctly remained visible in the social feed. |
+| Dismiss | Passed | The report was dismissed; the underlying post correctly remained visible in the social feed. |
+| Remove post with comment and like | Passed | The post, its comment and its like were all removed. |
+| Remove comment | Passed | The reported comment was removed while its parent post remained. |
+
+**Unresolved report-visibility anomaly:** The operator reported an earlier test post, then reported a later test post. The later report appeared in the pending moderation queue, but the earlier report did not appear even after Refresh. The operator then successfully marked the later report reviewed. The source implementation currently fetches up to 100 PENDING reports ordered oldest-first and the frontend requests the queue with `cache: 'no-store'`; it does not filter by target preview availability. Therefore, the observed ordering is not explained by the intended queue filter alone. We do not yet know whether the earlier report was actually persisted as PENDING in the same staging environment, was resolved elsewhere, or was created against a different API environment. Do not classify report visibility as fully validated until a new uniquely marked report is observed end-to-end and its report ID/status can be correlated.
+
+### Remaining manual tests
+
+- Report a disposable user and verify the report appears with the correct target preview; do not remove or delete the account.
+- Report a disposable Game Hub chat message and verify queue visibility and safe removal.
+- Verify duplicate-report behavior: a second pending report by the same reporter for the same target should return the documented conflict response, while a distinct reporter's report should be independently recorded.
+- Investigate the missing earlier report with a unique test marker and confirm that the frontend's POST response is successful and that the resulting report is present in the same staging API's pending queue.
+- No production moderation actions or data changes.
