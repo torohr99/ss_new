@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 'use strict';
 
 const redis = require('../lib/redis');
@@ -68,10 +69,7 @@ async function acquireSlot() {
      *
      * Fail open rather than crashing requests.
      */
-    console.error(
-      'Gemini guard Redis error:',
-      error.message
-    );
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
 
     return true;
   }
@@ -86,10 +84,7 @@ async function recordRateLimit() {
       RATE_LIMIT_BACKOFF_SECONDS
     );
   } catch (error) {
-    console.error(
-      'Gemini backoff Redis error:',
-      error.message
-    );
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
   }
 }
 
@@ -101,10 +96,7 @@ async function isBackoffActive() {
       )
     );
   } catch (error) {
-    console.error(
-      'Gemini backoff check Redis error:',
-      error.message
-    );
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
 
     return false;
   }
