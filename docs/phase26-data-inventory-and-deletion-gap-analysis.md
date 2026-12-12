@@ -125,3 +125,10 @@ The actual deletion workflow also needs to account for indirect relations throug
 For a disposable staging account, create one record for each direct relation above (and representative indirect fantasy/chat relationships), then verify the expected behavior under a proposed deletion policy. Capture row counts before/after and R2 object keys without printing signed URLs or secrets. The test must explicitly decide which data is deleted, anonymized, transferred, or retained for moderation/audit obligations. Verify that media object deletion is performed only after database changes succeed, and record the behavior for backup copies (logical backup expiry is not immediate erasure).
 
 No account deletion was run as part of this source review.
+
+
+## 10. Current Phase 26 gate — 2026-12-12
+
+No end-to-end account deletion test or account deletion implementation was performed during this update. The schema-level foreign-key inventory remains the starting point; it is not proof of the live PostgreSQL FK actions. The next gate is a disposable staging account populated with representative records for each restrictive relation and indirect fantasy/chat/media relationship. Record exact before/after counts and choose delete, anonymize, transfer or retain semantics before writing a deletion workflow. Verify R2 object cleanup only after successful database handling and document that logical backups may retain copies until expiry. Do not test against the operator's real account or production.
+
+The staging API and its PostgreSQL/Redis dependencies are healthy after the Phase 24 invitation migration, but this does not validate account deletion. Provider-side retention/contracts/regions, browser cookie and analytics inventory, and qualified legal review remain outstanding. No additional spend is authorized.
