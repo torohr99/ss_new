@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const axios = require('axios');
 const prisma = require('../lib/prisma');
 
@@ -280,10 +281,7 @@ async function processPendingChatReports(
         )
       );
     } catch (error) {
-      console.error(
-        `Chat moderation failed for report ${report.id}:`,
-        error.message
-      );
+      console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
     }
   }
 
