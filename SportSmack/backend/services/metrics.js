@@ -2,6 +2,36 @@ const LATENCY_BUCKETS_MS = Object.freeze([
   10, 25, 50, 100, 250, 500, 1000, 2500, 5000
 ]);
 
+const ROUTE_GROUP_PREFIXES = Object.freeze([
+  '/api/admin/moderation',
+  '/api/admin/metrics',
+  '/api/auth',
+  '/api/users',
+  '/api/moderation',
+  '/api/teams',
+  '/api/media',
+  '/api/posts',
+  '/api/search',
+  '/api/sports',
+  '/api/fantasy',
+  '/api/ai',
+  '/api/gamecast',
+  '/api'
+]);
+const ALLOWED_METHODS = new Set([
+  'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'
+]);
+
+function classifyRouteGroup(method, requestPath) {
+  const normalizedMethod = ALLOWED_METHODS.has(method) ? method : 'OTHER';
+  const safePath = typeof requestPath === 'string' ? requestPath : '';
+  const prefix = ROUTE_GROUP_PREFIXES.find(candidate =>
+    safePath === candidate || safePath.startsWith(candidate + '/')
+  ) || 'other';
+
+  return `${normalizedMethod} ${prefix}`;
+}
+
 const metrics = {
   startedAt: new Date(),
   requests: 0,
@@ -10,8 +40,9 @@ const metrics = {
   totalDurationMs: 0,
   slowRequests: 0,
   latencyBuckets: Array(LATENCY_BUCKETS_MS.length + 1).fill(0),
+  routeGroups: {},
 
-  recordRequest(statusCode, durationMs = 0) {
+  recordRequest(statusCode, durationMs = 0, method = 'OTHER', requestPath = '') {
     this.requests += 1;
 
     const normalizedStatus = Number.isInteger(statusCode)
@@ -29,6 +60,9 @@ const metrics = {
       : 0;
 
     this.totalDurationMs += duration;
+
+    const routeGroup = classifyRouteGroup(method, requestPath);
+    this.routeGroups[routeGroup] = (this.routeGroups[routeGroup] || 0) + 1;
 
     if (duration >= 500) {
       this.slowRequests += 1;
@@ -99,6 +133,8 @@ const metrics = {
       },
       latencyHistogram,
       statusCodes: { ...this.statusCodes },
+      // Fixed method/prefix labels only; never expose raw paths or identifiers.
+      routeGroups: { ...this.routeGroups },
       memory: process.memoryUsage()
     };
   }
