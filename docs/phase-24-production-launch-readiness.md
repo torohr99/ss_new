@@ -410,3 +410,14 @@ Post-maintenance PostgreSQL verification is complete. Backup restore evidence an
 
 
 **Approximate project-management completion estimate as of 2026-12-12: 60%.** This is not a technical readiness score or launch approval. Post-maintenance PostgreSQL verification and aggregate legacy-token inventory are now complete; the remaining security acceptance, full logging audit, staging rollback rehearsal, and constrained-launch gates still prevent sign-off.
+
+
+## 2026-12-12 — staging rollback/recovery rehearsal and expanded logging remediation
+
+The operator reports that the staging API was successfully rolled back to the previously identified successful deployment (commit `2fcc623b359afdabec81a1936dd01980a15bab74`) and then successfully redeployed from the latest staging commit. The post-restore `/api/status` response was `status=OK`, `database=OK`, and `redis=OK`, timestamp `2026-12-12T18:00:40.230Z`, uptime 13 seconds. This closes the staging rollback/recovery rehearsal gate at the level of deployment and dependency-health evidence. The test did not exercise a database restore or prove recovery from data corruption.
+
+The Phase 24 logging remediation was expanded beyond the original teams/users/admin changes. Direct raw error-object logging was replaced with the existing allowlisted `safeErrorMetadata` helper in the cache service, fantasy/chat socket handlers, fantasy seeder, process launcher, and Prisma error-event handler. The Prisma error-event log no longer emits the free-form event message. The original teams/users/admin changes were also cleaned up; the account-deletion catch path in users now uses safe metadata. No request bodies, tokens, cookies, or full exception objects are intentionally logged by these changed catch paths.
+
+The source audit also found remaining `error.message`-only diagnostics in several backend integrations/services and seed/maintenance scripts. Although these do not serialize the complete Error object, free-form messages can contain upstream or implementation details. Treat the repository-wide logging audit as **partially complete**, not closed, until those remaining message-only paths are reviewed and normalized where appropriate. CI was re-triggered for the expanded PR head; merge only after all required checks finish successfully.
+
+The profile-image public-by-URL acceptance/live R2 validation, auth-token rollout/backfill decision, and explicit constrained-launch traffic/spend ceilings remain open. No production deployment, production data change, migration, or production load test was performed.
