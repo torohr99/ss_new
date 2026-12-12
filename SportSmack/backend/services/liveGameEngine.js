@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const sportsApi = require('./sportsApi');
 const gamePolls = require('./gamePolls');
 const liveGameAnalysis =
@@ -44,10 +45,7 @@ class LiveGameEngine {
     this.intervalId = setInterval(
       () => {
         this.processLiveGames().catch(error => {
-          console.error(
-            'Live-game polling cycle failed:',
-            error.message
-          );
+          console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
         });
       },
       30000
@@ -60,10 +58,7 @@ class LiveGameEngine {
     // Run once immediately instead of
     // waiting 30 seconds after startup.
     this.processLiveGames().catch(error => {
-      console.error(
-        'Initial live-game processing error:',
-        error.message
-      );
+      console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
     });
   }
 
@@ -117,10 +112,7 @@ class LiveGameEngine {
             );
           }
         } catch (error) {
-          console.error(
-            `Error processing ${league}:`,
-            error.message
-          );
+          console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
         }
       }
     })();
@@ -306,10 +298,7 @@ class LiveGameEngine {
             liveAnalysis
           );
         } catch (error) {
-          console.error(
-            `Live AI analysis failed for ${league}/${gameId}:`,
-            error.message
-          );
+          console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
         }
       }
 
@@ -398,10 +387,7 @@ class LiveGameEngine {
        * Don't allow one bad game/API response
        * to stop the entire live-game engine.
        */
-      console.error(
-        `Error processing live game ${league}/${gameId}:`,
-        error.message
-      );
+      console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
     }
   }
 
@@ -532,10 +518,7 @@ class LiveGameEngine {
       );
 
     } catch (error) {
-      console.error(
-        'Error emitting dynamic poll:',
-        error.message
-      );
+      console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
     }
   }
 }
