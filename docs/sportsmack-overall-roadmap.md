@@ -1,6 +1,6 @@
 # SportSmack — Overall Platform Upgrade Roadmap
 
-**Last updated:** 2026-12-11 (production and staging dependency patches deployed; post-deploy staging smoke passed)  
+**Last updated:** 2026-12-12 (staging API branch corrected; proxy validation passed; backup restore/cleanup and UptimeRobot notification delivery confirmed)  
 **Current program:** Phase 24 — launch and operational acceptance  
 **Operating rule:** all load, chaos, and recovery exercises are staging-only. Production changes require their own review, deploy gate, and smoke verification.
 
@@ -11,7 +11,7 @@
 | 21 | Reliability, backups, outage/recovery/security runbooks | Complete | 100% | Maintain scheduled backups and periodically verify restore procedure |
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
 | 23 | Capacity validation and scale-readiness certification | Complete | 100% | Maintain measured evidence and monitor operating guardrails; Cloudflare invoice is a deferred Jan 10, 2027 billing follow-up |
-| 24 | Launch and operational acceptance | In progress | ~45% (project estimate) | Complete proxy normal/forged-header validation and disable diagnostics; verify staging API source branch; verify post-maintenance PostgreSQL health; close security/privacy residuals; rehearse rollback; obtain constrained-launch approval |
+| 24 | Launch and operational acceptance | In progress | ~50% (project estimate) | Disable/remove staging diagnostics and verify endpoint 404; verify PostgreSQL after the active maintenance window; close security/privacy residuals; rehearse rollback; obtain constrained-launch approval |
 | 25 | Growth and scale-out | Not started | 0% | Instrument real-user demand, capacity-triggered scale-out, cost controls, regional/partitioning roadmap, progressive growth validation |
 
 Completion estimates are project-management estimates, not capacity measurements or guarantees.
@@ -161,3 +161,10 @@ The automated December 11 R2 backup has passed an isolated local PostgreSQL 18 r
 ## 2026-12-11 — Phase 24 recovery, monitoring, and proxy-test update
 
 The December 11 automated R2 backup has been successfully restored into isolated PostgreSQL 18, structurally validated, checked with representative row counts and a separate read, and the local plaintext/container cleanup is complete. The operator confirms repeated UptimeRobot `/api/status` checks and email notifications previously received. Staging proxy-diagnostic variables have been configured by the operator and the API redeployed; the live normal/forged-header comparison and subsequent diagnostics cleanup remain pending. Railway deployment metadata currently identifies the latest staging API deployment as `main` commit `78f7f7d`, while the staging Worker is on `staging` commit `ed8323f`; verify the API service source branch. Phase 24 remains in progress, with PostgreSQL maintenance/warning review, security/privacy acceptance, rollback rehearsal, staging patch disposition, and explicit constrained-launch traffic/spend limits outstanding. No production load test or broad launch is authorized.
+
+
+## 2026-12-12 — Phase 24 proxy validation and staging alignment
+
+The operator corrected the staging API service source branch to `staging`; Railway confirms the latest successful API deployment is commit `2fcc623b359afdabec81a1936dd01980a15bab74`, with both replicas online. PR #110 merged documentation updates into staging at `700302633ff3bd64642a9008dae52112bf214bc8`. The live proxy test passed six normal/forged pairs (12 successful requests), sampled both API replicas, and showed no change to Express's interpreted client IP (`expressIp` and `expressIps`) under forged forwarding headers. Keep `trust proxy = 1`; remove the temporary diagnostic settings and verify the route returns 404 after redeploy.
+
+The automated December 11 R2 restore, structural/data validation, and local cleanup are complete. The operator confirms repeated UptimeRobot `/api/status` checks and email notifications previously received. December 12 Railway status shows production and staging APIs 2/2, all Workers/PostgreSQL/Redis online, no recent failed deployments, and the production backup cron succeeded at 06:01:32 UTC. Each PostgreSQL service still has one warning during the scheduled CVE-2026-116304 maintenance window; verify after Sunday 18:00 UTC. The staging environment has no pending patch/work item. Remaining Phase 24 gates are diagnostic cleanup, post-maintenance DB verification/warning classification, Media Worker/profile-image privacy acceptance, legacy auth-token cleanup plan, logging review, staging rollback/recovery rehearsal, and explicit constrained-launch traffic/spend approval. No production load test, broad launch, or million-concurrency certification is authorized.
