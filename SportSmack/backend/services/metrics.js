@@ -4,6 +4,7 @@ const LATENCY_BUCKETS_MS = Object.freeze([
 
 const ROUTE_GROUP_PREFIXES = Object.freeze([
   '/api/admin/moderation',
+  '/api/admin/invitations',
   '/api/admin/metrics',
   '/api/auth',
   '/api/users',
