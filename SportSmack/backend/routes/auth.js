@@ -660,7 +660,8 @@ router.post('/login', async (req, res) => {
       username: user.username,
       email: user.email,
       profile_pic: user.profile_pic,
-      postPrivacy: user.postPrivacy || 'FRIENDS_ONLY'
+      postPrivacy: user.postPrivacy || 'FRIENDS_ONLY',
+      role: user.role
     });
 
   } catch (error) {
@@ -920,7 +921,8 @@ router.get('/me', authMiddleware, async (req, res) => {
           created_at: true,
           profile_pic: true,
           postPrivacy: true,
-          isVerified: true
+          isVerified: true,
+          role: true
         }
       });
 

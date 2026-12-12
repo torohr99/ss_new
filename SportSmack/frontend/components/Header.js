@@ -14,12 +14,22 @@ export default function Header() {
           SportSmack
         </Link>
         {user && (
-          <Link href="/scores" style={{ textDecoration: 'none', color: 'var(--text-secondary)', fontWeight: '500' }}>
-            Scores
-          </Link>
+          <>
+            <Link href="/feed" style={{ textDecoration: 'none', color: 'var(--text-secondary)', fontWeight: '500' }}>
+              Community
+            </Link>
+            <Link href="/scores" style={{ textDecoration: 'none', color: 'var(--text-secondary)', fontWeight: '500' }}>
+              Scores
+            </Link>
+            {user.role === 'ADMIN' && (
+              <Link href="/admin/moderation" style={{ textDecoration: 'none', color: 'var(--text-secondary)', fontWeight: '500' }}>
+                Moderation
+              </Link>
+            )}
+          </>
         )}
       </div>
-      
+
       {user && <GlobalSearch />}
 
       <div className="header-actions" style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>

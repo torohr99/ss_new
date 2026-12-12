@@ -1,12 +1,120 @@
+export const metadata = {
+  title: 'Privacy Policy | SportSmack',
+  description: 'How SportSmack collects, uses, and protects information.'
+};
+
 export default function PrivacyPage() {
   return (
-    <main>
-      <h1>Privacy Policy</h1>
-
+    <article className="page-container" style={{ maxWidth: 900 }}>
+      <h1 className="page-title">SportSmack Privacy Policy</h1>
+      <p><strong>Last updated: December 12, 2026</strong></p>
       <p>
-        SportSmack privacy policy
-        coming soon.
+        This policy describes the information SportSmack processes when you visit the
+        website or use an account. SportSmack is a sports community platform with
+        accounts, posts, comments, profiles, messaging, and fantasy features.
       </p>
-    </main>
+
+      <h2 className="section-title">Information you provide</h2>
+      <ul>
+        <li>Account information such as username, email address, and password credentials.</li>
+        <li>Profile information and profile images you choose to provide.</li>
+        <li>Posts, comments, messages, reports, team preferences, fantasy league activity, and other content or interactions you submit.</li>
+        <li>Information you include when contacting us or reporting content.</li>
+      </ul>
+      <p>
+        Passwords are stored as password hashes rather than readable passwords.
+        Authentication and account-recovery tokens are security credentials and are
+        handled separately from ordinary profile content.
+      </p>
+
+      <h2 className="section-title">Information processed when you use SportSmack</h2>
+      <p>
+        Our website, API, database, and infrastructure providers may process technical
+        information needed to deliver and secure the service, such as IP address,
+        browser/device information, request metadata, timestamps, security events,
+        and diagnostic logs. The exact retention periods depend on the relevant
+        service and operational requirements; SportSmack should publish a more
+        specific retention schedule as those periods are verified.
+      </p>
+
+      <h2 className="section-title">How information is used</h2>
+      <ul>
+        <li>To create and authenticate accounts and provide requested features.</li>
+        <li>To display posts, comments, profiles, friendships, game conversations, and fantasy features according to the applicable settings and permissions.</li>
+        <li>To send account verification, password-reset, and service-related email.</li>
+        <li>To prevent abuse, investigate reports, enforce our Terms, secure the service, and troubleshoot reliability issues.</li>
+        <li>To maintain, improve, and support SportSmack.</li>
+      </ul>
+
+      <h2 className="section-title">Service providers</h2>
+      <p>
+        SportSmack uses third-party infrastructure and service providers to operate
+        the website and its features. These include providers for web hosting and
+        deployment, application/database infrastructure, media storage and delivery,
+        and transactional email. Those providers process information as needed to
+        provide their services. The provider list and applicable processing terms
+        should be reviewed and kept current as the platform changes.
+      </p>
+
+      <h2 className="section-title">Public and shared content</h2>
+      <p>
+        Content you publish may be visible to other users or, depending on the
+        feature and privacy settings, to the public. Profile images are currently
+        designed to be accessible to anyone who has the image URL. Do not upload
+        images or publish information that you expect to remain confidential.
+        Blocking and reporting tools do not make previously viewed or copied content
+        disappear from other users' devices.
+      </p>
+
+      <h2 className="section-title">Cookies and similar technologies</h2>
+      <p>
+        SportSmack uses browser storage/cookies as needed for authentication,
+        security, and service functionality. Your browser controls can help you
+        manage cookies, although disabling essential technologies may prevent
+        sign-in or other features from working.
+      </p>
+
+      <h2 className="section-title">Advertising</h2>
+      <p>
+        SportSmack is preparing for a possible United States-first advertising
+        program. Third-party advertising, Google AdSense, advertising cookies, and
+        personalized advertising are not represented as active by this policy.
+        If advertising is introduced, this policy and any required consent or
+        preference controls will be updated before ads are enabled. We will identify
+        the advertising vendors and describe their data practices at that time.
+      </p>
+
+      <h2 className="section-title">Retention and account requests</h2>
+      <p>
+        Information is retained for as long as needed to operate the service,
+        maintain security, resolve disputes, meet legal obligations, and enforce
+        our policies. A detailed retention schedule and a verified account/data
+        deletion request process must be published before broad public launch.
+        Some records may need to be retained for security, fraud prevention, or
+        legal reasons.
+      </p>
+
+      <h2 className="section-title">Children</h2>
+      <p>
+        SportSmack is not intended for children under 13, and we do not knowingly
+        seek to collect personal information from children under 13. If you believe
+        a child has provided personal information, contact the site operator so
+        the matter can be reviewed.
+      </p>
+
+      <h2 className="section-title">Changes and contact</h2>
+      <p>
+        We may update this policy as features, providers, and legal requirements
+        change. The effective date above will be revised when material changes are
+        published. Before this policy is treated as final, SportSmack must publish
+        a verified privacy contact address and confirm its provider list, retention
+        periods, account deletion workflow, and advertising/analytics configuration.
+      </p>
+      <p>
+        This document is an operational draft for product readiness and is not
+        legal advice. It must receive legal review and be reconciled with the
+        production system before AdSense application or production advertising.
+      </p>
+    </article>
   );
 }
