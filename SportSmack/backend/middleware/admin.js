@@ -38,7 +38,7 @@ async function adminMiddleware(
 
     next();
   } catch (error) {
-    logger.error({ error: safeErrorMetadata(error) }, "Admin middleware error");;
+    logger.error({ error: safeErrorMetadata(error) }, "Admin middleware error");
 
     return res.status(500).json({
       message:
