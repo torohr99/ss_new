@@ -14,7 +14,11 @@ export default function Signup() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.hash.slice(1));
-    setInvitationToken(params.get('invite') || '');
+    const token = params.get('invite') || '';
+    setInvitationToken(token);
+    if (token) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
   }, []);
 
   const handleSubmit = async (e) => {
