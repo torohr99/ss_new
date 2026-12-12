@@ -68,6 +68,7 @@ jobs:
       - name: Test request and feed diagnostics
         run: |
           npm run test:request-timing
+          npm run test:metrics
           npm run test:feed-diagnostics
           npm run test:prisma-pool-diagnostics
 
