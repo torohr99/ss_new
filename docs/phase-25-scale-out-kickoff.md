@@ -163,3 +163,27 @@ This is a read-only source review of the staging branch; it does not inspect pro
 6. Validate the overhead under the existing staging baseline before considering any higher load tier.
 
 No instrumentation code, provider configuration, or service topology was changed by this audit.
+
+
+## 12. Phase 25.1 implementation update — 2026-12-12
+
+The first bounded API metrics increment is implemented on branch `phase25-1-api-metrics-contract`:
+
+- Replaced average-only latency visibility with a fixed, process-local latency histogram using 10, 25, 50, 100, 250, 500, 1,000, 2,500, 5,000 ms and +Inf buckets.
+- Exposes p50/p95/p99 **upper-bound estimates** derived from those buckets; values above 5,000 ms are reported as an overflow (`null` percentile bound), not fabricated as an exact quantile.
+- Adds a replica identifier from the existing Railway/Render runtime identity, with a local fallback.
+- Retains process-local request/error/status/slow-request counters and memory snapshot.
+- Adds tests for histogram bucket accumulation, percentile-bound semantics, invalid-duration normalization, bounded status labels, empty snapshots and replica attribution.
+- Adds `npm run test:metrics` to backend CI.
+
+Privacy/cardinality properties: no request URL, route, user ID, email, token, IP, post/comment/message content or SQL data is captured by this metrics module. Histogram dimensions are fixed; status-code keys are bounded by HTTP status values. The counters reset on process restart and remain per-replica; this is not a durable cross-replica time series.
+
+**Validation status:** implementation and CI wiring committed to the PR branch; GitHub Actions validation is pending. No staging deployment, provider setting, environment variable, infrastructure topology, or production behavior has been changed.
+
+### Remaining 25.1 tasks
+
+1. Run CI and correct any failures.
+2. Validate snapshot compatibility with the existing protected admin metrics endpoint and ensure the UI does not mislabel histogram upper bounds as exact percentiles.
+3. Add a fixed allowlist of route groups only after reviewing actual route definitions; arbitrary paths and identifiers remain prohibited.
+4. Define the no-cost aggregation/retention path using already available Railway metrics/logs without accessing variables or adding a paid service.
+5. Add cross-replica and restart-window interpretation to the runbook; measure overhead on the existing staging profile before proposing another load test.
