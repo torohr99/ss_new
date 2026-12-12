@@ -187,3 +187,10 @@ Privacy/cardinality properties: no request URL, route, user ID, email, token, IP
 3. Add a fixed allowlist of route groups only after reviewing actual route definitions; arbitrary paths and identifiers remain prohibited.
 4. Define the no-cost aggregation/retention path using already available Railway metrics/logs without accessing variables or adding a paid service.
 5. Add cross-replica and restart-window interpretation to the runbook; measure overhead on the existing staging profile before proposing another load test.
+
+
+### 25.1 follow-on — fixed route-group counters
+
+The implementation now also records request counts by a fixed allowlist of HTTP method + API mount prefix (for example, `GET /api/posts`). Unknown methods are normalized to `OTHER`; unknown paths collapse to a bounded fallback group. Raw paths, path parameters, query strings, usernames, IDs, and content are never returned as metric labels. The group count is therefore bounded by the finite method and prefix lists. Tests explicitly pass fake numeric IDs and arbitrary suffixes and verify they never appear in the snapshot.
+
+This is still process-local, cumulative since process start, and exposed only through the existing ADMIN-protected metrics endpoint. It does not yet provide rolling windows, cross-replica aggregation, durable retention, or SLO alerting.
