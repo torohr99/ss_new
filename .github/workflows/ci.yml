@@ -121,8 +121,11 @@ jobs:
       - name: Check cache service
         run: node --check services/cache.js
 
-      - name: Check authentication routes
-        run: node --check routes/auth.js
+      - name: Check authentication and invitation routes
+        run: |
+          node --check routes/auth.js
+          node --check routes/adminInvitations.js
+          npm run test:invitations
 
       - name: Test auth token security helpers
         run: npm run test:auth-token
