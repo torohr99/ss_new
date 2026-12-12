@@ -244,3 +244,6 @@ An inert default-deny page eligibility helper and frontend CI tests have been ad
 
 
 - **Production baseline prepared:** `SportSmack/load-tests/phase24-production-readonly-baseline.js` is hard-pinned to the production API and runs only GET `/api/status` with a 1→5 RPS, 10-minute ramp. It checks API, PostgreSQL and Redis health and aborts on latency/error thresholds. It has not been run; this is a dependency-health baseline, not a user-journey capacity certification.
+
+
+- **Rollback baseline recorded:** production API and Worker are both on main SHA `78f7f7dad3b3281059976d91a16aad659e4181e8`; their successful Railway deployment IDs and the successful Vercel production deployment ID are recorded in `phase24-production-pilot-plan.md`. The new staging API invitation migration is still pending operator execution; staging Vercel previews are rate-limited for 24 hours, so the new invitation UI is not yet live.
