@@ -1,6 +1,6 @@
 # SportSmack — Overall Platform Upgrade Roadmap
 
-**Last updated:** 2026-12-12 (Phase 25.1 API metrics implementation in PR; Phase 27 staging ADMIN promotion authorized and pending)  
+**Last updated:** 2026-12-12 (Phase 25.1 API metrics/route groups in PR; Phase 27 staging report/removal smoke test passed)  
 **Current program:** Phase 25 — measured growth and scale-out  
 **Operating rule:** all load, chaos, and recovery exercises are staging-only. Production changes require their own review, deploy gate, and smoke verification.
 
@@ -12,9 +12,9 @@
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
 | 23 | Capacity validation and scale-readiness certification | Complete | 100% | Maintain measured evidence and monitor operating guardrails; Cloudflare invoice is a deferred Jan 10, 2027 billing follow-up |
 | 24 | Infrastructure, security, backup/recovery and deployment readiness | Technically complete | 100% technical work | Constrained production pilot remains NO-GO / not authorized; no production load test or extra spend |
-| 25 | Measured growth and scale-out | Started — 25.1 instrumentation in progress | Kickoff + first API histogram implementation | CI validation, fixed route groups, no-cost aggregation/retention, workload model, guardrails and staged validation |
+| 25 | Measured growth and scale-out | Started — 25.1 instrumentation in progress | Kickoff + first API histogram implementation | CI validation, no-cost aggregation/retention, workload model, guardrails and staged validation |
 | 26 | Public site, editorial, privacy and terms readiness | In progress | Contact-link validation complete | Verify actual data flows, retention/deletion, legal review, content library and domain-based contact transition |
-| 27 | Moderation and advertising eligibility controls | Code merged; staging role promotion pending | Partial | Apply authorized exact-match ADMIN promotion to trohr in staging, test moderation actions on disposable content, implement/test default-deny ad allowlist |
+| 27 | Moderation and advertising eligibility controls | Code merged; staging role promotion pending | Partial | Complete remaining moderation actions on disposable content, document trohr ADMIN access, implement/test default-deny ad allowlist |
 
 Completion estimates are project-management estimates, not capacity measurements or guarantees.
 
@@ -206,3 +206,10 @@ The operator's profile-picture public-by-URL acceptance is recorded. Remaining P
 Phase 25.1 now has its first implementation on branch `phase25-1-api-metrics-contract`: the API metrics service records a fixed-bucket, per-replica latency histogram and exposes percentile upper-bound estimates (not exact quantiles), while preserving bounded status/error/request counters. Focused tests cover histogram accumulation, overflow behavior, invalid durations, empty snapshots and replica attribution; backend CI now invokes the test. The PR's CI result is pending. The metric remains process-local and resets on restart; cross-replica aggregation, retention, fixed route groups and overhead validation remain open. No Railway settings, variables, topology, production service or staging deployment have been changed.
 
 For Phase 27, the operator confirmed the staging query for ADMIN accounts returned no rows and explicitly authorized promotion of the account matching username `trohr` and email `tor99runner@gmail.com` in staging only. The role update has not been executed because the available Railway integration in this session exposes platform metrics/database health but no direct SQL execution against the live staging database. A guarded exact-match SQL statement must be run by the operator in staging PostgreSQL; after that, verify the account's role through `/api/auth/me` and complete the moderation acceptance tests using disposable staging content. No production role or data change is authorized.
+
+
+## 2026-12-12 — Operator validation update
+
+- Phase 27: the staging account `trohr` is now confirmed as ADMIN by the authenticated API (`/api/auth/me`, HTTP 200). The operator opened the moderation queue, removed a disposable reported post, and verified it disappeared from the social feed. This validates report-queue visibility and the post-removal path only; mark-reviewed, dismiss, comment/user/chat targets, and duplicate-report handling remain open.
+- Phase 25.1: fixed method + API-prefix route-group counters have been added to the PR branch. The groups are bounded and never expose raw request paths or path parameters. CI is being rerun after a transient PostgreSQL service-container startup timeout in one attempt.
+- Phase 26: contact email links and delivery have been verified. Privacy/Terms remain operational drafts pending actual provider/retention/deletion verification and legal review.
