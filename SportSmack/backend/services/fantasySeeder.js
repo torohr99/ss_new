@@ -1,5 +1,6 @@
 const axios = require('axios');
 const prisma = require('../lib/prisma');
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 
 const {
   getCurrentFantasySeason,
@@ -963,8 +964,7 @@ async function seedFantasyPlayers() {
 
   } catch (error) {
     console.error(
-      'Fantasy seeding failed:',
-      error
+      'Fantasy seeding failed:', safeErrorMetadata(error)
     );
 
     throw error;
