@@ -212,3 +212,10 @@ These are the last-known-good production rollback targets as of this check. Befo
 - The new Prisma Invitation migration has **not yet been applied** to staging. The operator was asked to run `npx prisma migrate deploy` through Railway SSH inside the staging API container. Do not exercise registration until that migration succeeds.
 - Vercel reported `Deployment rate limited — retry in 24 hours` for the invitation branch preview and the report-ID follow-up preview. Frontend CI builds passed, but the updated staging frontend UI is not yet confirmed deployed. Do not upgrade Vercel solely to bypass this limit without a cost decision.
 - PR #123 report-ID feedback change merged to staging at `514d9c9d0fccc9bb2bb7b24065cbae4353b2c0a8`; CI and staging smoke passed. It changes only frontend report success messages; no API redeployment is required.
+
+
+## 11. Staging invitation migration result — 2026-12-12
+
+The operator successfully applied `zzzz_20261212190000_add_pilot_invitations` to the staging PostgreSQL database using Prisma 5.22.0. Prisma reported all migrations successfully applied. The staging API then returned HTTP 200 from `/api/status` with `database=OK` and `redis=OK`; Railway reported the API deployment `18914287-ffb2-4968-8856-de055f95be33` successful with 2/2 replicas online and no active environment warnings or recent deployment failures. No Prisma major-version upgrade was performed.
+
+This confirms the schema migration was applied, not that the invitation workflow is accepted. Still required on staging: verify admin issue/list/revoke, one-time email-bound registration, rejection of missing/mismatched/expired/revoked/reused tokens, concurrent replay protection, email-failure cleanup, the 25-slot cap, and public signup denial. Do not invite pilot users or migrate production until all staging tests pass and the separate pilot NO-GO checklist is cleared. The updated Vercel frontend is still subject to the free daily deployment limit. No production migration or spend change occurred.
