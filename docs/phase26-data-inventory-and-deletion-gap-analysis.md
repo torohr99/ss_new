@@ -3,7 +3,7 @@
 **Updated:** 2026-12-12  
 **Scope:** source-level review of the staging branch; no production data or variables accessed.  
 **Status:** preliminary inventory; provider contracts, actual retention settings, and end-to-end deletion remain unverified.  
-**Spending:** $0/month incremental ceiling remains in force.
+**Spending:** no additional spend is approved yet; the operator is open to a costed proposal and must explicitly approve any increase before it is incurred.
 
 ## 1. Data categories identified in application source
 
@@ -42,7 +42,7 @@ No Railway variables or secret values were inspected for this review. This is an
 
 The backend currently exposes an authenticated `DELETE /api/users/me` route. It calls `prisma.user.delete` directly and clears the authentication cookie on success. The Account Settings page currently has no visible delete-account control.
 
-The Prisma User model has relationships to many records (posts, comments, likes, friendships, reports, notifications, fantasy records, bracket picks, teams, etc.). Several required relations do not declare cascade deletion in the schema. The route does not visibly orchestrate deletion of related records, owned media objects, or backup copies. Consequently:
+The Prisma User model has relationships to many records (posts, comments, likes, friendships, reports, notifications, fantasy records, bracket picks, teams, etc.). Several required relations do not declare cascade deletion in the schema. The route does not visibly orchestrate deletion of related records, owned media objects, or backup copies. The User schema includes multiple required relations without `onDelete: Cascade` (including posts, comments, likes, friendships, user-team links, notifications, badges and fantasy ownership/participation); therefore a direct user delete may fail with a foreign-key constraint for populated accounts. Other relations explicitly cascade or set null, so the exact outcome depends on the account's related records and database FK behavior. No staging end-to-end deletion test has been performed. Consequently:
 
 1. Do not claim that account deletion has been end-to-end validated.
 2. Do not expose a new settings button until the FK behavior and all related-data semantics have been tested against a disposable staging account.
@@ -83,3 +83,12 @@ The following schedule must be completed from actual provider settings and opera
 2. Add a staging-only integration test that attempts deletion with each relation type and reports exactly which constraints prevent deletion.
 3. Inventory provider-side log/backup retention through public product documentation and operator-visible settings without reading or changing secrets.
 4. Keep the existing contact email as a temporary contact only; confirm it is monitored. No paid email service is approved.
+
+
+## 8. Additional schema-level findings — 2026-12-12
+
+A focused review of the deployed staging source confirms that `DELETE /api/users/me` is a direct `prisma.user.delete({ where: { id: req.user.id } })` followed by clearing the `smack_auth` cookie. It does not first enumerate or delete dependent records, and it does not invoke the R2 media deletion path.
+
+The Prisma schema confirms a mixed deletion policy: some relations use `onDelete: Cascade` or `SetNull`, while many required relations rely on default restrictive foreign-key behavior. For an account with authored posts, comments, likes, friendships, notifications, badges, team links or fantasy relationships, the direct delete can fail rather than cleanly erase the account. Even if a particular account deletion succeeds, this route does not demonstrate that owned R2 objects or backup copies are deleted.
+
+**Decision:** treat account deletion as unavailable/unverified for the pilot. Do not test it on a real account and do not add a user-facing deletion button. Next engineering step is a disposable staging matrix that records each relation, FK action, expected retention/anonymization treatment, object-storage cleanup, and backup expiry. Only after that should a transactionally safe deletion workflow and UI be designed.
