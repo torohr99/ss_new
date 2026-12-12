@@ -3,12 +3,12 @@
 **Kickoff date:** 2026-12-12  
 **Status:** Started — architecture inventory and evidence baseline documented; no infrastructure changes authorized or made.  
 **Primary environment:** staging for experiments; production telemetry only for passive observation.  
-**Incremental monthly spending authorization:** $0.  
+**Incremental monthly spending authorization:** no additional spend is approved yet; the operator is open to a costed proposal and must explicitly approve any increase before it is incurred.  
 **Long-term aspiration:** support a million-plus concurrent-user product; this is an architecture objective, not a current capacity claim.
 
 ## 1. Operating constraints and decision rules
 
-1. No production load tests, chaos tests, destructive tests, database changes, schema migrations, or broad launch under this phase without separate explicit approval.
+1. The operator has now explicitly authorized a bounded production pilot and/or production load test in principle. This is not blanket authorization for an unbounded run: first document and agree audience, workload, hard traffic/user caps, monitoring, rollback, operator coverage, and a cost ceiling. No production load test or pilot traffic begins until that run plan is finalized and confirmed. Destructive tests, database changes, schema migrations, and broad launch still require separate explicit approval.
 2. Do not inspect, export, request, or modify Railway variables or secret values. Use existing safe service metrics, health endpoints, deployment metadata, and operator-supplied evidence.
 3. No additional paid service, plan upgrade, external load generator, observability product, or recurring spend. Existing project baseline spend is not an authorization to increase it.
 4. Do not change API/Worker replica counts, pool sizes, Redis topology, database topology, regions, or service architecture merely to pursue a target number. Require a named bottleneck, an expected benefit, a rollback plan, and staging evidence first.
@@ -54,7 +54,7 @@ These are separate bounded experiments and must not be summed into a single conc
 
 ### Historical operating-cost reference
 
-The recorded Railway usage for 2026-11-05 through 2026-12-05 was $6.56 production and $2.97 staging ($9.53 combined), with no backup usage charge in that period. This is historical usage, not a forecast or an approved budget. The operator's incremental spending ceiling remains $0/month. Any proposal that could increase recurring cost must stop for explicit approval before execution.
+The recorded Railway usage for 2026-11-05 through 2026-12-05 was $6.56 production and $2.97 staging ($9.53 combined), with no backup usage charge in that period. This is historical usage, not a forecast or an approved budget. The operator has clarified that $0/month is not necessarily an absolute ceiling. No additional recurring spend is approved yet: any forecasted overage, plan upgrade, paid tool, or recurring service must be costed and presented for explicit approval before execution. Historical spend of $9.53 combined is context only, not a forecast or an approved budget.
 
 ## 4. Phase 25 workstreams and gates
 
@@ -62,7 +62,7 @@ The recorded Railway usage for 2026-11-05 through 2026-12-05 was $6.56 productio
 |---|---|---|---|
 | 25.1 Demand and workload definition | Define what "concurrent" means for SportSmack | Metric dictionary for DAU/WAU/MAU, peak authenticated sessions, HTTP RPS by route, active sockets, active senders, room-size distribution, messages/sec, media bytes, queue age, and geography | Instrumentation tested for correctness, bounded cardinality, privacy, and overhead; real-user metrics reported separately from synthetic tests |
 | 25.2 Runtime observability | Identify which layer saturates first | Per-replica API CPU/RAM/event-loop/in-flight requests; route latency/error rate; pool acquisition wait and DB connections; Redis command/PubSub health; Worker queue age/retries; media/cache/egress | Correlated timestamped telemetry across generator, API replicas, DB, Redis, Worker, and edge; missing data explicitly labeled unknown |
-| 25.3 Scale triggers and guardrails | Avoid reactive or unbounded scale-out | Initial trigger matrix tied to SLOs, sustained duration, headroom, budget, and rollback | Each trigger has owner, action, spend impact, maximum scale, and rollback; no automatic paid scale-up under the current $0 ceiling |
+| 25.3 Scale triggers and guardrails | Avoid reactive or unbounded scale-out | Initial trigger matrix tied to SLOs, sustained duration, headroom, budget, and rollback | Each trigger has owner, action, spend impact, maximum scale, and rollback; no automatic paid scale-up until a specific budget is approved |
 | 25.4 API horizontal scaling | Establish safe stateless API scale-out | Replica budget model including per-process Prisma/Redis clients, rate limits, load-balancer distribution, graceful drain, deployment rollout | Staging scale-out/in with representative mixed traffic, per-replica distribution, DB/Redis connection headroom, and recovery evidence |
 | 25.5 Realtime scaling | Separate connection density from active fan-out | Socket lifecycle, room ownership, sender rates, fan-out amplification, reconnect-storm and adapter telemetry | Intermediate socket tiers with representative room-size skew, active senders, cross-node exactly-once behavior, reconnect and failure recovery |
 | 25.6 Data and cache scaling | Keep PostgreSQL and Redis safe as traffic grows | Connection budget, query inventory, read/write ratios, hot-key and Pub/Sub model, consistency/invalidation requirements | Measured bottleneck and query plans before read replicas, partitioning, cache changes, Redis sharding or managed messaging |
