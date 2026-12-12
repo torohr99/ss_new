@@ -151,3 +151,8 @@ On branch `phase24-invitation-gate`, new backend route tests exercise:
 - Self-report rejection and missing-target rejection.
 
 These are mocked route-level integration tests, not proof of the currently deployed staging behavior. They will run in backend CI and must be followed by a staging deployment and live disposable-content check. The original earlier-report anomaly remains unresolved until a report ID from the POST response is correlated with the GET queue.
+
+
+## 8. Report ID feedback improvement — 2026-12-12
+
+A follow-up branch `phase27-report-id-feedback` updates the social PostCard and Game Hub chat report success messages to display the report ID returned by `POST /api/moderation/report`. This allows an operator to correlate a specific client submission with the ADMIN pending queue and is intended to help resolve the earlier missing-report anomaly. It does not change report creation, queue ordering, or moderation semantics. CI and staging deployment are pending.
