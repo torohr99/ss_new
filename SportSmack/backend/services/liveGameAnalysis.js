@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const axios = require('axios');
 const cache = require('./cache');
 const geminiGuard = require('./geminiGuard');
@@ -220,10 +221,7 @@ async function generateLiveAnalysis(
       analysis =
         JSON.parse(content);
     } catch (error) {
-      console.error(
-        'Failed to parse live AI analysis:',
-        content
-      );
+      console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
 
       throw new Error(
         'AI returned invalid live-analysis JSON.'
@@ -314,10 +312,7 @@ async function generateLiveAnalysis(
       return null;
     }
 
-    console.error(
-      `Live AI generation failed for ${league}/${gameId}:`,
-      error.message
-    );
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
 
     return null;
   }
