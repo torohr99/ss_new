@@ -1,4 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
+const logger = require('./logger');
 
 const globalForPrisma = globalThis;
 
@@ -39,17 +40,13 @@ prisma.$on('query', event => {
 });
 
 prisma.$on('error', event => {
-  console.error(
-    {
-      message: event.message,
-      target: event.target
-    },
-    'Prisma query error'
+  logger.error(
+    'Prisma query error',
+    { target: event.target }
   );
 });
 
 const { startPrismaPoolDiagnostics } = require('./prismaPoolDiagnostics');
-const logger = require('./logger');
 startPrismaPoolDiagnostics(prisma, logger);
 
 module.exports = prisma;
