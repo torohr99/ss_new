@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 'use strict';
 
 const sportsApi =
@@ -62,10 +63,7 @@ async function pollActiveGames() {
     }
 
   } catch (error) {
-    console.error(
-      'Live game poller error:',
-      error.message
-    );
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
   }
 }
 
@@ -244,10 +242,7 @@ async function updateGamePoll(
       );
 
   } catch (error) {
-    console.error(
-      `Live poll update failed for ${league}/${gameId}:`,
-      error.message
-    );
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
   }
 }
 
