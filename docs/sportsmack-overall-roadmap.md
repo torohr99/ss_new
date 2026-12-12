@@ -1,6 +1,6 @@
 # SportSmack — Overall Platform Upgrade Roadmap
 
-**Last updated:** 2026-12-12 (Phase 24 technical closeout; Phase 25 kickoff; Phase 26 contact links verified; Phase 27 moderation role validation pending)  
+**Last updated:** 2026-12-12 (Phase 25.1 API metrics implementation in PR; Phase 27 staging ADMIN promotion authorized and pending)  
 **Current program:** Phase 25 — measured growth and scale-out  
 **Operating rule:** all load, chaos, and recovery exercises are staging-only. Production changes require their own review, deploy gate, and smoke verification.
 
@@ -12,9 +12,9 @@
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
 | 23 | Capacity validation and scale-readiness certification | Complete | 100% | Maintain measured evidence and monitor operating guardrails; Cloudflare invoice is a deferred Jan 10, 2027 billing follow-up |
 | 24 | Infrastructure, security, backup/recovery and deployment readiness | Technically complete | 100% technical work | Constrained production pilot remains NO-GO / not authorized; no production load test or extra spend |
-| 25 | Measured growth and scale-out | Started | Kickoff / architecture baseline | Demand instrumentation, workload model, capacity triggers, cost controls, staged validation and regional roadmap |
+| 25 | Measured growth and scale-out | Started — 25.1 instrumentation in progress | Kickoff + first API histogram implementation | CI validation, fixed route groups, no-cost aggregation/retention, workload model, guardrails and staged validation |
 | 26 | Public site, editorial, privacy and terms readiness | In progress | Contact-link validation complete | Verify actual data flows, retention/deletion, legal review, content library and domain-based contact transition |
-| 27 | Moderation and advertising eligibility controls | Code merged; manual validation pending | Partial | Confirm ADMIN-role account, test moderation actions on disposable content, implement/test default-deny ad allowlist |
+| 27 | Moderation and advertising eligibility controls | Code merged; staging role promotion pending | Partial | Apply authorized exact-match ADMIN promotion to trohr in staging, test moderation actions on disposable content, implement/test default-deny ad allowlist |
 
 Completion estimates are project-management estimates, not capacity measurements or guarantees.
 
@@ -199,3 +199,10 @@ A second targeted logging sweep sanitizes free-form exception messages/provider 
 PR #114 (`phase24-error-message-redaction`) was merged into `staging` as commit `4170f2abb481095b85232610d6548c15c5f3fe44` after all required checks passed: backend, frontend, Cloudflare Worker tests/bundle, Vercel status, and staging API/frontend smoke. The staging smoke workflow passed on PR head `62ec1fc85fc24faa84d4207167abaaf52e1f8b39`. This supersedes the earlier note that the second logging sweep was awaiting validation/merge.
 
 The operator's profile-picture public-by-URL acceptance is recorded. Remaining Phase 24 launch blockers are live deployed Worker negative-path verification (requires only the public image URLs, not signing secrets), staging account-recovery verification before retiring legacy token compatibility, and an operator-approved monthly incremental spend ceiling. The proposed constrained-pilot traffic ceilings remain provisional and are not launch authorization. No production deploy, production data change, or production load test was performed.
+
+
+## 2026-12-12 — Phase 25.1 implementation and Phase 27 authorization update
+
+Phase 25.1 now has its first implementation on branch `phase25-1-api-metrics-contract`: the API metrics service records a fixed-bucket, per-replica latency histogram and exposes percentile upper-bound estimates (not exact quantiles), while preserving bounded status/error/request counters. Focused tests cover histogram accumulation, overflow behavior, invalid durations, empty snapshots and replica attribution; backend CI now invokes the test. The PR's CI result is pending. The metric remains process-local and resets on restart; cross-replica aggregation, retention, fixed route groups and overhead validation remain open. No Railway settings, variables, topology, production service or staging deployment have been changed.
+
+For Phase 27, the operator confirmed the staging query for ADMIN accounts returned no rows and explicitly authorized promotion of the account matching username `trohr` and email `tor99runner@gmail.com` in staging only. The role update has not been executed because the available Railway integration in this session exposes platform metrics/database health but no direct SQL execution against the live staging database. A guarded exact-match SQL statement must be run by the operator in staging PostgreSQL; after that, verify the account's role through `/api/auth/me` and complete the moderation acceptance tests using disposable staging content. No production role or data change is authorized.
