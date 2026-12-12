@@ -220,3 +220,8 @@ From an authenticated staging ADMIN session, inspect `/api/admin/metrics` and ve
 4. The endpoint remains inaccessible to non-admin users.
 
 No Railway variables or secret values should be opened for this check.
+
+
+## 15. Follow-up instrumentation change — pilot administration route
+
+The invitation-gate branch adds `/api/admin/invitations` to the fixed route-group allowlist and extends the metrics unit test with a fake invitation ID. The metric label remains `GET /api/admin/invitations`; the numeric ID is never exposed. This change will be validated with the branch CI and should be deployed to staging with the invitation feature so the instrumentation continues to cover new API mount points.
