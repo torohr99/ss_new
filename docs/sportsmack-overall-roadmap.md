@@ -203,3 +203,9 @@ The operator accepts that profile pictures may be publicly accessible by URL, un
 New verification and reset tokens are stored as hashes. Legacy plaintext compatibility remains; the production aggregate snapshot showed no legacy verification rows and one expired legacy reset row. The backfill has not been run and should not be run solely to hash an expired token. No production data was changed.
 
 A second targeted logging sweep sanitizes free-form exception messages/provider payloads in reviewed production runtime paths and is pending CI/staging validation in PR phase24-error-message-redaction. A conservative constrained-pilot proposal is 100 concurrent authenticated users, 25 RPS sustained, 50 RPS burst for up to five minutes, with no scale-out beyond two API replicas until reviewed. Monthly incremental spend ceiling and live Worker validation remain operator gates.
+
+## 2026-12-12 — final logging-sweep merge status
+
+PR #114 (`phase24-error-message-redaction`) was merged into `staging` as commit `4170f2abb481095b85232610d6548c15c5f3fe44` after all required checks passed: backend, frontend, Cloudflare Worker tests/bundle, Vercel status, and staging API/frontend smoke. The staging smoke workflow passed on PR head `62ec1fc85fc24faa84d4207167abaaf52e1f8b39`. This supersedes the earlier note that the second logging sweep was awaiting validation/merge.
+
+The operator's profile-picture public-by-URL acceptance is recorded. Remaining Phase 24 launch blockers are live deployed Worker negative-path verification (requires only the public image URLs, not signing secrets), staging account-recovery verification before retiring legacy token compatibility, and an operator-approved monthly incremental spend ceiling. The proposed constrained-pilot traffic ceilings remain provisional and are not launch authorization. No production deploy, production data change, or production load test was performed.

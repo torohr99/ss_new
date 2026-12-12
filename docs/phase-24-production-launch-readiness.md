@@ -437,3 +437,9 @@ The second logging sweep replaced free-form exception messages and provider resp
 The constrained-launch gate remains open. A conservative pilot proposal for operator review is no more than 100 concurrent authenticated users, 25 requests/second sustained, a 50 requests/second burst ceiling for no more than five minutes, and no automatic scale-out beyond two API replicas until the pilot is reviewed. The monthly incremental spend ceiling must be explicitly set by the operator before launch. These are proposed guardrails, not measured capacity guarantees or an authorization to launch.
 
 No production deployment, production data change, migration, or production load test was performed.
+
+## 2026-12-12 — final logging-sweep merge status
+
+PR #114 (`phase24-error-message-redaction`) was merged into `staging` as commit `4170f2abb481095b85232610d6548c15c5f3fe44` after all required checks passed: backend, frontend, Cloudflare Worker tests/bundle, Vercel status, and staging API/frontend smoke. The staging smoke workflow passed on PR head `62ec1fc85fc24faa84d4207167abaaf52e1f8b39`. This supersedes the earlier note that the second logging sweep was awaiting validation/merge.
+
+The operator's profile-picture public-by-URL acceptance is recorded. Remaining Phase 24 launch blockers are live deployed Worker negative-path verification (requires only the public image URLs, not signing secrets), staging account-recovery verification before retiring legacy token compatibility, and an operator-approved monthly incremental spend ceiling. The proposed constrained-pilot traffic ceilings remain provisional and are not launch authorization. No production deploy, production data change, or production load test was performed.
