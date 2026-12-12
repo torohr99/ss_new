@@ -76,14 +76,27 @@ async function getTargetPreview(report) {
  */
 router.get('/reports', async (req, res) => {
   try {
-    const reports = await prisma.report.findMany({
-      where: { status: 'PENDING' },
-      orderBy: { createdAt: 'asc' },
-      take: 100,
-      include: {
-        reporter: { select: { id: true, username: true } }
-      }
-    });
+    const [pendingCount, reports] = await Promise.all([
+      prisma.report.count({
+        where: { status: 'PENDING' }
+      }),
+      prisma.report.findMany({
+        where: { status: 'PENDING' },
+        // Keep the newest reports visible when the bounded queue is full.
+        orderBy: [
+          { createdAt: 'desc' },
+          { id: 'desc' }
+        ],
+        take: 100,
+        include: {
+          reporter: { select: { id: true, username: true } }
+        }
+      })
+    ]);
+
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Pending-Report-Count', String(pendingCount));
+    res.setHeader('Access-Control-Expose-Headers', 'X-Pending-Report-Count');
 
     const reportsWithTargets = await Promise.all(
       reports.map(async report => ({
