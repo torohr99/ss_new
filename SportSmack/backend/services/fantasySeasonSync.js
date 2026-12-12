@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const {
   getCurrentFantasySeason
 } = require('./fantasySeason');
@@ -108,10 +109,7 @@ async function syncCurrentFantasySeason() {
       total
     };
   } catch (error) {
-    console.error(
-      `Fantasy season ${season} synchronization failed:`,
-      error.message
-    );
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
 
     throw error;
   }
