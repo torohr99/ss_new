@@ -43,6 +43,7 @@ export const options = {
         delayAbortEval: '30s'
       }
     ],
+    dropped_iterations: ['count==0'],
     checks: [{
       threshold: 'rate>0.99',
       abortOnFail: true,
