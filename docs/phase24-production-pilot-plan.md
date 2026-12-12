@@ -177,3 +177,18 @@ Branch `phase24-invitation-gate` now contains the first implementation of the se
 - Tests cover missing/mismatched/expired/revoked/used tokens, concurrent replay, email failure cleanup, invitation cap, revocation, and token secrecy.
 
 **Important:** this is an unmerged staging-targeted implementation. The cap limits issued/registered accounts, not unique human beings; the operator must personally verify invitee identity and avoid sharing links. The current admin role is broad `ADMIN`, not least-privilege moderator. No production migration or deployment has occurred. CI and staging acceptance are required before pilot use.
+
+
+## 10. Read-only production baseline script — prepared, not executed
+
+The branch adds `SportSmack/load-tests/phase24-production-readonly-baseline.js`. It is hard-pinned to the production API host and calls only `GET /api/status`, which performs a PostgreSQL `SELECT 1` and Redis `PING`. It does not log in, write data, or exercise social/fantasy/media endpoints.
+
+The run is a 10-minute ramp with two-minute stages at 1, 2, 3, 4 and 5 requests/second, capped at 5 RPS and 10 preallocated/maximum VUs. It has five-second request timeouts and abort thresholds for >1% request failures, p95 >=1,000 ms, p99 >=2,500 ms, or checks <=99% after a 30-second evaluation delay.
+
+Run from the repository root when the operator is present and actively watching production health/metrics:
+
+```powershell
+k6 run .\\SportSmack\\load-tests\\phase24-production-readonly-baseline.js --summary-export=phase24-production-baseline-summary.json
+```
+
+Do not run this simultaneously with other tests. Stop/cancel immediately for any security signal, unexpected 5xx/503, DB/Redis degradation, OOM/restart, or cost alert. The script's success only demonstrates the health endpoint and its database/Redis dependencies under this narrow read-only rate profile. It is not a user-journey capacity test, mixed-workload test, or certification of the 25-person cohort. The script has been prepared but **not executed** against production.
