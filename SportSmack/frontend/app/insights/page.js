@@ -28,7 +28,7 @@ const articles = [
       ['Begin with the game situation', 'Score, pace, possession, and opponent strength shape the statistics players accumulate. A team trailing by several scores may throw far more often than it normally would. A large lead can produce extra rushing attempts and fewer late-game passing opportunities.'],
       ['Look beyond totals', 'Efficiency measures such as yards per attempt, shooting percentage, turnovers, or conversion rate can add context to raw totals. They also have limitations: small samples swing widely, and one unusual event can distort a single-game rate.'],
       ['Check the distribution', 'Ask whether production was consistent or concentrated in one moment. A receiver with many targets but modest yardage had a different type of game from a receiver who scored on one long catch. Both can matter, but the repeatability may differ.'],
-      ['Compare role with result', 'A player's opportunities can be more stable than the final result. Minutes, snaps, touches, routes, shots, and assignments help explain whether a performance reflects a changed role or ordinary variation.'],
+      ['Compare role with result', 'A player’s opportunities can be more stable than the final result. Minutes, snaps, touches, routes, shots, and assignments help explain whether a performance reflects a changed role or ordinary variation.'],
       ['Use multiple games for trends', 'One game is a story; a series of games can suggest a trend. Even then, account for schedule strength, injuries, coaching changes, and sample size before drawing conclusions.']
     ]
   },
