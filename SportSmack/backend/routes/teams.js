@@ -60,7 +60,7 @@ router.get('/', authMiddleware, async (req, res) => {
           allTeamsToInsert = [...allTeamsToInsert, ...formattedTeams];
           console.log(`Successfully parsed ${formattedTeams.length} teams from ${config.label}`);
         } catch (leagueError) {
-          logger.error({ error: safeErrorMetadata(leagueError) }, "Team route operation failed");;
+          logger.error({ error: safeErrorMetadata(leagueError) }, "Team route operation failed");
         }
       }
 
@@ -89,7 +89,7 @@ router.get('/', authMiddleware, async (req, res) => {
 
     return res.json(teams);
   } catch (error) {
-    logger.error({ error: safeErrorMetadata(error) }, "Global team synchronization failed");;
+    logger.error({ error: safeErrorMetadata(error) }, "Global team synchronization failed");
     return res.status(500).json({ error: "Could not initialize multi-league team records" });
   }
 });
@@ -207,7 +207,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
       news
     });
   } catch (error) {
-    logger.error({ error: safeErrorMetadata(error) }, "Team route operation failed");;
+    logger.error({ error: safeErrorMetadata(error) }, "Team route operation failed");
     res.status(500).json({ message: 'Server error fetching team' });
   }
 });
@@ -238,7 +238,7 @@ router.post('/:id/follow', authMiddleware, async (req, res) => {
 
     res.json({ message: 'Followed team' });
   } catch (error) {
-    logger.error({ error: safeErrorMetadata(error) }, "Team route operation failed");;
+    logger.error({ error: safeErrorMetadata(error) }, "Team route operation failed");
     res.status(500).json({ message: 'Server error following team' });
   }
 });
@@ -263,7 +263,7 @@ router.delete('/:id/follow', authMiddleware, async (req, res) => {
 
     res.json({ message: 'Unfollowed team' });
   } catch (error) {
-    logger.error({ error: safeErrorMetadata(error) }, "Team route operation failed");;
+    logger.error({ error: safeErrorMetadata(error) }, "Team route operation failed");
     res.status(500).json({ message: 'Server error unfollowing team' });
   }
 });
