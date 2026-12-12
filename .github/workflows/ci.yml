@@ -213,6 +213,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Test default-deny ad page eligibility
+        run: npm run test:ad-eligibility
+
       - name: Lint frontend
         run: npm run lint
 
