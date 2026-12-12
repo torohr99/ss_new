@@ -8,6 +8,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 export default function AdminModerationPage() {
   const { user, loading: authLoading } = useAuth();
   const [reports, setReports] = useState([]);
+  const [pendingTotal, setPendingTotal] = useState(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -24,6 +25,8 @@ export default function AdminModerationPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Unable to load reports.');
       setReports(Array.isArray(data) ? data : []);
+      const totalHeader = response.headers.get('X-Pending-Report-Count');
+      setPendingTotal(totalHeader === null ? null : Number(totalHeader));
     } catch (loadError) {
       setError(loadError.message || 'Unable to load reports.');
     } finally {
@@ -76,11 +79,15 @@ export default function AdminModerationPage() {
       {error && <p role="alert" style={{ padding: '0.75rem', marginBottom: '1rem', border: '1px solid #b91c1c', borderRadius: 8 }}>{error}</p>}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-        <strong>{reports.length} pending report{reports.length === 1 ? '' : 's'}</strong>
+        <strong>{pendingTotal === null ? reports.length : `${reports.length} of ${pendingTotal}`} pending report{pendingTotal === 1 ? '' : 's'}</strong>
         <button type="button" className="btn btn-secondary" onClick={loadReports} disabled={loading}>
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
+
+      {pendingTotal !== null && pendingTotal > reports.length && (
+        <p role="status">Showing the 100 newest pending reports. Older pending reports are not included in this view.</p>
+      )}
 
       {!loading && reports.length === 0 && (
         <div className="placeholder-post"><p>No pending reports.</p></div>
