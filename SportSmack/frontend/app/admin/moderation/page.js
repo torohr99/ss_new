@@ -67,6 +67,7 @@ export default function AdminModerationPage() {
   return (
     <main className="page-container" style={{ maxWidth: 1000 }}>
       <h1 className="page-title">Community moderation</h1>
+      <p><a href="/admin/invitations">Manage pilot invitations</a></p>
       <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
         Review user reports. Removing a post also removes its comments and likes. Removing a user account is not available from this queue.
       </p>
