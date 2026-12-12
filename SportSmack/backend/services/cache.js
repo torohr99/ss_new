@@ -1,4 +1,5 @@
 const redis = require('../lib/redis');
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 
 const PREFIX = 'ss:cache:';
 const LOCK_PREFIX = 'ss:cache-lock:';
@@ -23,7 +24,7 @@ async function getJson(key) {
     } catch (error) {
       console.error(
         `Redis cache parse error for ${redisKey}:`,
-        error
+        safeErrorMetadata(error)
       );
 
       await redis.del(redisKey);
