@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('./safeErrorMetadata');
 const Redis = require('ioredis');
 
 const redisUrl = process.env.REDIS_URL;
@@ -21,10 +22,7 @@ redis.on('ready', () => {
 });
 
 redis.on('error', error => {
-  console.error(
-    'Redis connection error:',
-    error.message
-  );
+  console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
 });
 
 redis.on('close', () => {
