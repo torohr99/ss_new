@@ -27,7 +27,8 @@
     "test:socket-load": "node scripts/phase22SocketLoad.js",
     "test:socket": "node --test tests/socketDiagnostics.js tests/chatRoomMembership.js",
     "test:socket-integration": "node --check scripts/phase22SocketIntegration.js && node scripts/phase22SocketIntegration.js",
-    "test:metrics": "node --test tests/metrics.js"
+    "test:metrics": "node --test tests/metrics.js",
+    "test:invitations": "node --test tests/invitationRoutes.js tests/authTokenRoutes.js"
   },
   "engines": {
     "node": ">=22 <25"
