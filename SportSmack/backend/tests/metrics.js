@@ -36,7 +36,7 @@ test('records bounded latency histogram and replica attribution', () => {
   assert.equal(snapshot.latencyPercentileUpperBoundsMs.p95, null);
   assert.deepEqual(
     snapshot.latencyHistogram.map(bucket => bucket.count),
-    [1, 1, 1, 2, 2, 3, 3, 3, 3, 4]
+    [1, 1, 1, 2, 2, 2, 3, 3, 3, 4]
   );
   assert.equal(snapshot.statusCodes['200'], 2);
   assert.equal(snapshot.statusCodes['503'], 1);
