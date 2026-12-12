@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SITE_CONTACT_EMAIL } from '../lib/siteConfig';
 
 const features = [
   {
@@ -55,6 +56,7 @@ export default function Home() {
         <Link href="/privacy">Privacy Policy</Link>
         <Link href="/terms">Terms of Service</Link>
         <Link href="/insights">Sports Insights</Link>
+        <a href={'mailto:' + SITE_CONTACT_EMAIL}>Contact</a>
       </footer>
     </div>
   );

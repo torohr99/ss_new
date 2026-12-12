@@ -83,3 +83,10 @@ No AdSense application, publisher ID, live ad script, or production ad serving u
 - Operator explicitly authorizes production activation.
 
 No additional recurring spend is authorized. Do not purchase a CMP, moderation service, or advertising service without a separate operator decision.
+
+
+### Public contact address
+
+The current operator-designated public contact address is tor99runner@gmail.com. The frontend reads it from one shared module, SportSmack/frontend/lib/siteConfig.js, and uses it on the Privacy Policy, Terms, and homepage contact link. This is a temporary personal address for testing and early operation; confirm it is monitored and suitable for public requests before broad launch.
+
+The contact can later be changed centrally by setting the Vercel build-time environment variable NEXT_PUBLIC_CONTACT_EMAIL for the relevant deployments, or by changing the fallback in the shared module. This is a public address, not a credential; never put mailbox passwords or SMTP credentials in it. Before switching, acquire and verify a domain you control, configure a mailbox or alias such as privacy@yourdomain (and optionally support@yourdomain), set up SPF/DKIM/DMARC if sending mail from the domain, test inbound and outbound delivery, and then update the public address. A free alias/forwarder may be sufficient initially; no paid mailbox or service is authorized under the current $0/month ceiling.

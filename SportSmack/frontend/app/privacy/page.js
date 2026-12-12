@@ -1,3 +1,5 @@
+import { SITE_CONTACT_EMAIL } from '../../lib/siteConfig';
+
 export const metadata = {
   title: 'Privacy Policy | SportSmack',
   description: 'How SportSmack collects, uses, and protects information.'
@@ -106,9 +108,13 @@ export default function PrivacyPage() {
       <p>
         We may update this policy as features, providers, and legal requirements
         change. The effective date above will be revised when material changes are
-        published. Before this policy is treated as final, SportSmack must publish
-        a verified privacy contact address and confirm its provider list, retention
-        periods, account deletion workflow, and advertising/analytics configuration.
+        published. SportSmack can be contacted about privacy questions, personal information requests,
+        or concerns about this policy at the public address below. The provider list,
+        retention periods, account deletion workflow, and advertising/analytics
+        configuration still require verification before this policy is final.
+      </p>
+      <p>
+        Privacy and data requests: <a href={'mailto:' + SITE_CONTACT_EMAIL}>{SITE_CONTACT_EMAIL}</a>.
       </p>
       <p>
         This document is an operational draft for product readiness and is not
