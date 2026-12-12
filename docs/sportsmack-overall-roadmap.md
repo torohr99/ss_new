@@ -176,3 +176,12 @@ The operator disabled the staging diagnostic feature, deleted its key, redeploye
 
 
 The December 12 source recheck closes no additional runtime gates, but narrows the outstanding privacy/security decisions: post images are protected by authenticated API privacy checks plus signed Worker reads; profile images alone are public-by-URL and may remain in a browser cache for up to 24 hours. Legacy plaintext verification/reset token compatibility remains in source (verification includes a null-expiry fallback), and raw error-object logging still exists in backend files outside the scoped review. Keep these items open pending operator acceptance and a tested migration/remediation plan.
+
+
+## 2026-12-12 — Phase 24 post-maintenance and security status
+
+The operator completed scheduled PostgreSQL maintenance on production and staging. Both PostgreSQL 18.7 services and both APIs (2/2 replicas) are online; Workers and Redis are online; no recent failed deployments or active database warnings/criticals were reported. Post-restart Prisma E57P01 connection-termination messages were transient and expected during the database shutdown; both databases subsequently accepted connections. Production has a small dead-tuple count in FantasyPlayerWeeklyScore that should be left to autovacuum rather than manually vacuumed now.
+
+Production aggregate token counts found zero legacy verification rows and one expired legacy reset-token row; there are no unexpired legacy reset tokens, no expiry-less legacy rows, and no hash rows currently stored. Token values were not selected. Preserve auth compatibility until the hash-first rollout/backfill and recovery behavior are confirmed; any production data cleanup requires separate approval.
+
+PR #113 adds structured safe-metadata logging to three backend files. CI and staging smoke passed, but Vercel remained pending at last observation, so it has not been merged. The approved staging rollback rehearsal is still pending because the Railway redeploy connector rejected the verified service ID; no rollback was performed. Phase 24 remains in progress and is not a broad-launch or million-concurrency certification. Remaining launch gates include the rollback/recovery rehearsal, broader sensitive-data logging audit, profile-image policy acceptance and deployed Media Worker validation, auth-token rollout confirmation, and explicit traffic/concurrency and spend ceilings.
