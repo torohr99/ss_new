@@ -42,7 +42,7 @@ This query returns no credentials or email addresses and makes no changes. Do no
 The operator has authorized changing only the account whose username is exactly `trohr` and whose email is exactly `tor99runner@gmail.com`, in the staging PostgreSQL database. Because this session has no direct SQL execution tool for the live staging database, the operator must execute this guarded statement in the **staging** database query interface:
 
 ~~~sql
-DO $
+DO $block$
 DECLARE
   matched_count integer;
 BEGIN
@@ -64,7 +64,7 @@ BEGIN
     AND email = 'tor99runner@gmail.com'
     AND role <> 'ADMIN';
 END
-$;
+$block$;
 
 SELECT username, role
 FROM "User"
