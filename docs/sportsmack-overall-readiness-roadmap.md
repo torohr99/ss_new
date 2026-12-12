@@ -144,3 +144,10 @@ PR #113 adds allowlisted structured error logging to three backend files. Backen
 
 
 **Approximate project-management completion estimate as of 2026-12-12: 60%.** This is not a technical readiness score or launch approval. Post-maintenance PostgreSQL verification and aggregate legacy-token inventory are now complete; the remaining security acceptance, full logging audit, staging rollback rehearsal, and constrained-launch gates still prevent sign-off.
+
+
+## 2026-12-12 — staging recovery rehearsal completed
+
+The operator reports a successful staging API rollback to the prior successful deployment followed by a successful deploy of the latest staging commit. The post-recovery `/api/status` response reported status, database, and Redis all OK (timestamp 2026-12-12T18:00:40.230Z; uptime 13 seconds). This closes the staging deployment rollback/recovery rehearsal gate; it is not a database restore or proof of recovery from data corruption.
+
+PR #113's safe logging remediation was broadened to cover raw error-object logging in the teams/users/admin paths, cache service, fantasy/chat socket handlers, fantasy seeder, process launcher, and Prisma error event logging. Remaining free-form `error.message` diagnostics still need review, so the full repository-wide logging audit remains open. The expanded PR's checks must pass before merge. Profile-image privacy acceptance/live validation, auth-token rollout/backfill decision, and constrained-launch traffic/spend ceilings remain outstanding.
