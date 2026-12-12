@@ -4,6 +4,7 @@ const gameAI = require('../services/gameAI');
 const liveGameEngine = require('../services/liveGameEngine');
 
 const prisma = require('../lib/prisma');
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const cache = require('../services/cache');
 
 async function userFollowsGameTeam(
@@ -185,7 +186,7 @@ module.exports = function(io) {
       socket.user = user;
       next();
     } catch (err) {
-      console.error('Socket auth error CAUGHT:', err);
+      console.error('Socket auth error CAUGHT:', safeErrorMetadata(err));
       next(new Error('Authentication error'));
     }
   });
@@ -434,7 +435,7 @@ module.exports = function(io) {
         });
 
       } catch (err) {
-        console.error('Error in join_game:', err);
+        console.error('Error in join_game:', safeErrorMetadata(err));
         callback({ success: false, message: 'Server error joining game' });
       }
     });
@@ -605,7 +606,7 @@ module.exports = function(io) {
         io.to(`game_${league}_${gameId}`).emit('new_message', msg);
         if (callback) callback({ success: true });
       } catch (err) {
-        console.error('Error sending message:', err);
+        console.error('Error sending message:', safeErrorMetadata(err));
         if (callback) callback({ success: false });
       }
     });
@@ -655,7 +656,7 @@ module.exports = function(io) {
         io.to(`game_${league}_${gameId}`).emit('new_message', msg);
         if (callback) callback({ success: true });
       } catch (err) {
-        console.error('Error creating poll:', err);
+        console.error('Error creating poll:', safeErrorMetadata(err));
         if (callback) callback({ success: false });
       }
     });
@@ -886,8 +887,7 @@ module.exports = function(io) {
     
       } catch (err) {
         console.error(
-          'Error voting on poll:',
-          err
+          'Error voting on poll:', safeErrorMetadata(err)
         );
     
         if (callback) {
