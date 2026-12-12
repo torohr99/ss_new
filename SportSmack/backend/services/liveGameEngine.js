@@ -25,6 +25,10 @@ class LiveGameEngine {
     
     // Prevent excessive AI poll generation.
     this.lastPollTimes = new Map();
+    this.systemUserLookupComplete = false;
+    this.systemUserId = null;
+    this.systemUserWarningLogged = false;
+    this.aiUnavailableWarningLogged = false;
 
     // Only generate a new poll at most once every 10 minutes.
     this.POLL_COOLDOWN_MS = 10 * 60 * 1000;
@@ -273,7 +277,17 @@ class LiveGameEngine {
           lastAnalysisTime >=
         this.AI_ANALYSIS_COOLDOWN_MS;
       
-      if (enoughTimePassed) {
+      if (
+        enoughTimePassed &&
+        !process.env.GEMINI_API_KEY
+      ) {
+        if (!this.aiUnavailableWarningLogged) {
+          console.warn(
+            'Live AI analysis is disabled because the optional AI provider is not configured.'
+          );
+          this.aiUnavailableWarningLogged = true;
+        }
+      } else if (enoughTimePassed) {
         try {
           const liveAnalysis =
             await liveGameAnalysis.generateLiveAnalysis(
@@ -456,17 +470,29 @@ class LiveGameEngine {
        * Find the SportSmack system user rather
        * than assuming user ID = 1.
        */
-      const systemUser =
-        await prisma.user.findFirst({
-          where: {
-            username: 'SportSmack'
-          }
-        });
+      if (!this.systemUserLookupComplete) {
+        const systemUser =
+          await prisma.user.findFirst({
+            where: {
+              username: 'SportSmack'
+            },
+            select: {
+              id: true
+            }
+          });
 
-      if (!systemUser) {
-        console.error(
-          'SportSmack system user not found.'
-        );
+        this.systemUserId =
+          systemUser?.id || null;
+        this.systemUserLookupComplete = true;
+      }
+
+      if (!this.systemUserId) {
+        if (!this.systemUserWarningLogged) {
+          console.warn(
+            'Automated live polls are disabled: the optional SportSmack system account is not provisioned.'
+          );
+          this.systemUserWarningLogged = true;
+        }
         return;
       }
 
@@ -479,7 +505,7 @@ class LiveGameEngine {
           data: {
             gameId: String(gameId),
             league: String(league),
-            userId: systemUser.id,
+            userId: this.systemUserId,
             type: 'poll',
 
             /*
