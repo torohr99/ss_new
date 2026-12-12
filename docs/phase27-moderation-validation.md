@@ -1,0 +1,74 @@
+# Phase 27 — moderation and advertising eligibility validation
+
+**Date:** 2026-12-12  
+**Environment:** staging only  
+**Status:** code merged; contact checks passed; moderation authorization test blocked pending identification of an ADMIN account.  
+**Production changes:** none.  
+**Incremental spending authorization:** $0/month.
+
+## 1. Deployed code and authorization behavior
+
+The moderation implementation is merged to staging at PR #116 commit 5a472d642aa389c36aa847e3ef6dae17d14c7f4d. The contact centralization/UI clarification follows in PR #117 commit 13d3717919e3f88eabda7454d419a6c8be11bed5.
+
+The User model has a string role with default USER. The frontend /admin/moderation page renders the queue only when its authenticated user has role === ADMIN. The backend adminMiddleware independently re-queries the user's database role and requires ADMIN. There is no separate MODERATOR role at present; in the current implementation, ADMIN is the moderator role. The normal seed script seeds teams, not admin accounts. No known moderator usernames are recorded in source/docs.
+
+## 2. Read-only way to identify the signed-in account's role
+
+On the staging frontend, while signed in, open browser Developer Tools → Console and run:
+
+~~~js
+fetch('https://sportsmack-api-staging-production.up.railway.app/api/auth/me', { credentials: 'include', cache: 'no-store' })
+  .then(async response => ({ status: response.status, body: await response.json() }))
+  .then(result => console.log({ status: result.status, username: result.body.username, role: result.body.role }));
+~~~
+
+This uses the existing authenticated /api/auth/me endpoint and prints only the HTTP status, username and role. It does not print cookies, JWTs, passwords, email addresses or any Railway variables. A successful response with role: 'ADMIN' is the account required for the moderation test. role: 'USER' means that account is not authorized. If the role appears stale after a role update, sign out and sign back in, then recheck.
+
+For a read-only list of staging admin usernames, the operator may run this query in the staging PostgreSQL data/query interface (not production):
+
+~~~sql
+SELECT id, username, role
+FROM "User"
+WHERE role = 'ADMIN'
+ORDER BY id;
+~~~
+
+This query returns no credentials or email addresses and makes no changes. Do not share account passwords or session data. If it returns no rows, there is currently no staging moderator account. Select the intended staging account explicitly before any role update; no role change is authorized by this record.
+
+## 3. Manual acceptance test — disposable staging data only
+
+Prerequisites: use the staging Vercel deployment and staging API; sign in as a verified ADMIN account. Do not use production.
+
+1. From a separate disposable staging user, create a clearly marked test post and comment. Use unique text such as PHASE27_MODERATION_TEST_<random suffix>; do not include personal information.
+2. Report the test post and comment. If testing user reporting, report only the disposable test user. Optionally submit one Game Hub chat report.
+3. As the ADMIN account, open /admin/moderation; confirm the pending queue, reason, details, reporter username and target preview are correct.
+4. On one disposable report, select Mark reviewed; verify it leaves the pending queue and its stored status becomes REVIEWED through the UI behavior.
+5. On another disposable report, select Dismiss report; verify it leaves the pending queue.
+6. On a third disposable content report, select Remove content; verify the content disappears. For a post, verify its comments and likes disappear too. Do not use the remove action on a real account or real user content.
+7. Verify any additional pending reports for the same removed target are resolved and no duplicate item remains.
+8. Record pass/fail and remove only exact-marker test data if it remains. Confirm exact matched/deleted/remaining counts; never run broad cleanup.
+
+## 4. Current evidence
+
+| Check | Result | Evidence |
+|---|---|---|
+| PR #116 CI | Passed | Run #49012621335; backend, frontend lint/build, Worker tests |
+| PR #116 pre-deploy smoke | Passed, but pre-merge deployment | Run #49012621276; not proof of PR #116 API deployment |
+| PR #116 staging deployment | Passed | Operator confirmed staging API SHA 5a472d642aa389c36aa847e3ef6dae17d14c7f4d; /api/status reported API/DB/Redis OK |
+| PR #117 CI | Passed | Run #49013827855; backend, frontend lint/build, Worker tests |
+| PR #117 post-merge staging smoke | Passed | Run #49013928273 |
+| Contact address links | Passed | Operator tested homepage, Privacy Policy and Terms; sent email received |
+| Report submission | Attempted | Operator created/reported a post; no admin queue access yet |
+| Admin authorization | Blocked | No signed-in staging account with confirmed ADMIN role identified yet |
+| Review/dismiss/remove actions | Not tested | Requires ADMIN access and disposable content |
+| Default-deny ad allowlist | Not implemented/validated | Required before any AdSense application or ad serving |
+
+## 5. Remaining gates
+
+- Identify an existing staging ADMIN account or obtain explicit approval for a selected disposable staging account to be promoted.
+- Complete the manual moderation acceptance test above.
+- Audit the role model and future least-privilege policy. If separate moderator and administrator privileges are desired, implement a deliberate role/permission design rather than granting broad ADMIN access casually.
+- Implement and test a default-deny page-level ad eligibility allowlist. All UGC, authenticated, admin, authentication and account pages must remain excluded.
+- Continue editorial content, provider/retention verification and legal review before any AdSense application.
+
+No production role, user, content, database or advertising setting has been changed. No Railway variable has been inspected.
