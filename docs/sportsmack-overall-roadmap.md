@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-12 (Phase 25.1 API metrics/route groups and Phase 27 default-deny ad eligibility in PR; Phase 27 staging report/removal smoke test passed)  
 **Current program:** Phase 25 — measured growth and scale-out  
-**Operating rule:** all load, chaos, and recovery exercises are staging-only. Production changes require their own review, deploy gate, and smoke verification.
+**Operating rule:** staging remains the default for experiments. The operator has explicitly authorized a bounded production pilot and/or production load test in principle; neither starts until its exact audience, traffic cap, workload, monitoring, rollback, responder and budget are agreed. Production data changes and broad launch still require separate approval.
 
 ## Executive status
 
@@ -11,10 +11,10 @@
 | 21 | Reliability, backups, outage/recovery/security runbooks | Complete | 100% | Maintain scheduled backups and periodically verify restore procedure |
 | 22 | Capacity baseline, diagnostics, and horizontal-scaling foundations | Complete | 100% | Preserve baseline evidence; reopen only for measured regressions |
 | 23 | Capacity validation and scale-readiness certification | Complete | 100% | Maintain measured evidence and monitor operating guardrails; Cloudflare invoice is a deferred Jan 10, 2027 billing follow-up |
-| 24 | Infrastructure, security, backup/recovery and deployment readiness | Technically complete | 100% technical work | Constrained production pilot remains NO-GO / not authorized; no production load test or extra spend |
-| 25 | Measured growth and scale-out | Started — 25.1 implementation in PR | Per-replica latency histogram and fixed route-group counters implemented on PR branch | CI validation, no-cost aggregation/retention, workload model, guardrails and staged validation |
-| 26 | Public site, editorial, privacy and terms readiness | In progress | Contact links verified; source-level data inventory and deletion gap analysis added | Verify provider contracts/retention, validate account deletion and media cleanup, legal review and content library |
-| 27 | Moderation and advertising eligibility controls | Partial validation passed | trohr ADMIN verified; report queue and post removal passed; empty default-deny ad allowlist added with CI tests | Complete remaining moderation actions on disposable content and review ad eligibility before any application |
+| 24 | Infrastructure, security, backup/recovery and deployment readiness | Technical work complete; pilot planning open | Technical work complete | Invitation gate absent; proposed caps and cost budget not yet approved; bounded production test plan and responder/rollback readiness remain open |
+| 25 | Measured growth and scale-out | Started — API metrics and fixed route groups in PR #119 | Initial instrumentation implementation on PR branch | Latest CI, staging deployment/overhead checks, aggregation/retention, workload model, guardrails and measured validation |
+| 26 | Public site, editorial, privacy and terms readiness | In progress | Contact links verified; preliminary source inventory and account-deletion gap confirmed | Disposable staging deletion matrix, R2/backup semantics, provider retention/regions, legal review and content library |
+| 27 | Moderation and advertising eligibility controls | Partial staging validation passed | Mark Reviewed, Dismiss, post removal with comment/like cleanup, and comment removal passed; default-deny ad allowlist remains empty | Investigate one missing report, then test user/chat/duplicate-report paths; no AdSense or live ads |
 
 Completion estimates are project-management estimates, not capacity measurements or guarantees.
 
@@ -41,7 +41,7 @@ Phase 23 is complete; Phase 25 carries the next scale-out work forward. Do not r
 
 ## Phase 24 — Infrastructure, security, backup/recovery and deployment readiness (technical work complete)
 
-The Phase 24 technical work is complete and documented in [the Phase 24 completion record](phase24-completion-record.md). It includes backup/isolated restore, PostgreSQL maintenance verification, deployment rollback rehearsal, proxy trust validation, media Worker negative-path checks, staging account recovery, and targeted logging remediation. The constrained production pilot remains **NO-GO / not authorized**. The operator's incremental monthly spending ceiling is **$0**. No production load test, production data change, production migration, or advertising activation is authorized.
+The Phase 24 technical work is complete and documented in [the Phase 24 completion record](phase24-completion-record.md). It includes backup/isolated restore, PostgreSQL maintenance verification, deployment rollback rehearsal, proxy trust validation, media Worker negative-path checks, staging account recovery, and targeted logging remediation. The operator has explicitly authorized planning and a bounded production pilot/load test in principle. The pilot remains **NO-GO for execution** until a server-enforced invitation gate exists, proposed audience/traffic caps and rollback/monitoring are confirmed, a human responder is available, production low-rate test scope is agreed, and the actual cost budget is approved. No incremental spend or plan upgrade is approved yet. See [Phase 24 production pilot proposal](phase24-production-pilot-plan.md).
 
 ## Phase 25 — Measured growth and scale-out (started)
 
@@ -53,7 +53,7 @@ The public landing page, /insights, Privacy Policy, Terms, sitemap/robots behavi
 
 ## Phase 27 — Moderation and advertising eligibility controls (in progress)
 
-The reporting and admin moderation code is merged to staging. The operator promoted the exact staging account trohr and verified HTTP 200 with role ADMIN at /api/auth/me; the operator opened /admin/moderation, viewed reports, removed a disposable test post, and confirmed it disappeared from the social feed. This validates queue access and post removal only. Mark-reviewed, dismiss, comment/user/chat targets and duplicate-report handling remain to be tested with disposable staging content. There is no separate MODERATOR role; ADMIN grants broader administrative access. An inert default-deny ad eligibility helper is now in the PR with an empty allowlist and frontend CI tests; no route is eligible, and no AdSense code or live ads are enabled.
+The reporting and admin moderation code is merged to staging. The operator promoted the exact staging account trohr and verified HTTP 200 with role ADMIN at /api/auth/me; the operator opened /admin/moderation, viewed reports, removed a disposable test post, and confirmed it disappeared from the social feed. This validates queue access and post removal only. The operator has since verified Mark Reviewed and Dismiss (the post correctly remains visible in both cases), removal of a post together with its comments and likes, and removal of a comment without deleting its parent post. One earlier report failed to appear while a later report did; source review shows the queue returns up to 100 PENDING reports oldest-first with no preview-based filtering, so the anomaly remains unexplained. User/chat reports and duplicate-report behavior remain to be tested. There is no separate MODERATOR role; ADMIN grants broader administrative access. An inert default-deny ad eligibility helper is now in the PR with an empty allowlist and frontend CI tests; no route is eligible, and no AdSense code or live ads are enabled.
 
 ## Capacity claims and guardrails
 
@@ -222,3 +222,13 @@ A preliminary source-level data inventory and deletion gap analysis is now inclu
 ## Phase 27 ad eligibility guardrail update — 2026-12-12
 
 An inert default-deny page eligibility helper and frontend CI tests have been added. The allowlist is intentionally empty, so **no route is currently ad-eligible**. The helper does not load AdSense or serve ads. The default-deny behavior is a code-level guardrail; the eventual integration still needs human page review, a complete route audit, and explicit operator authorization.
+
+
+## 2026-12-12 — consolidated pilot, moderation and cost decision update
+
+- **Phase 24:** the operator explicitly authorized a bounded production pilot and/or production load test in principle. This supersedes earlier statements that production testing was categorically unauthorized. It does not authorize an unbounded test or start pilot traffic. The proposal in phase24-production-pilot-plan.md recommends a 25-person invitation cohort, 10 concurrent active users, 5 RPS sustained, 10 RPS for at most 60 seconds, and a 7-day pilot with a 24-hour review. These numbers are proposals pending operator confirmation.
+- **Invitation gap:** source review found public registration at POST /api/auth/register and no server-side invitation gate. Private email invitations alone do not limit access. Build and stage-test a one-time, email-bound, expiring, revocable invitation-token flow before any pilot.
+- **Cost:** the current Railway workspace bill for Dec 5, 2026–Jan 5, 2027 showed $3.49 resource usage so far, $5.00 current bill, and $8.46 projected bill (tax excluded). The previous completed invoice was $10.61. The current usage hard limit is $10. This is live billing evidence, not permission to increase the limit. No additional spend or plan upgrade is approved; present a costed proposal before any overage/upgrade.
+- **Phase 25:** a test in the original PR revision failed because the test restored RAILWAY_REPLICA_ID before snapshot() read it. The test now scopes the replica ID around snapshot execution. The latest full CI and staging smoke for the updated PR head are running; the previous staging smoke passed. Vercel reports deployment rate-limited for 24 hours, so no current preview deployment is available.
+- **Phase 26:** source review confirms DELETE /api/users/me directly deletes the User record and clears the auth cookie; it does not orchestrate related-record or R2 cleanup. Multiple required Prisma relations lack cascade behavior, so populated account deletion may fail with FK constraints. Account deletion remains unavailable/unverified; no deletion UI should be exposed.
+- **Phase 27:** Mark Reviewed and Dismiss only resolve the report; they do not hide or remove the content. Post removal deletes comments and likes; comment removal preserves its parent post. The earlier missing report remains an unresolved report-creation/queue correlation issue.
