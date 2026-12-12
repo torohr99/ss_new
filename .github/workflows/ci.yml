@@ -86,6 +86,12 @@ jobs:
       - name: Check posts routes
         run: node --check routes/posts.js
 
+      - name: Check moderation routes
+        run: |
+          node --check routes/moderation.js
+          node --check routes/adminModeration.js
+
+
       - name: Check privacy and media routes
         run: |
           node --check services/postPrivacy.js
