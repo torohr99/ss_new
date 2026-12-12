@@ -124,6 +124,10 @@ test.after(async () => {
 });
 
 test.beforeEach(() => {
+  users.splice(0, users.length,
+    { id: 1, username: 'reporter-one' },
+    { id: 2, username: 'reported-user' }
+  );
   reports.length = 0;
   nextReportId = 1;
   currentUserId = 1;
