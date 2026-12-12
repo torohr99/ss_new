@@ -13,7 +13,7 @@ export default function Signup() {
   const { register } = useAuth();
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(window.location.hash.slice(1));
     setInvitationToken(params.get('invite') || '');
   }, []);
 
