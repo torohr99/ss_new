@@ -90,3 +90,11 @@ No additional recurring spend is authorized. Do not purchase a CMP, moderation s
 The current operator-designated public contact address is tor99runner@gmail.com. The frontend reads it from one shared module, SportSmack/frontend/lib/siteConfig.js, and uses it on the Privacy Policy, Terms, and homepage contact link. This is a temporary personal address for testing and early operation; confirm it is monitored and suitable for public requests before broad launch.
 
 The contact can later be changed centrally by setting the Vercel build-time environment variable NEXT_PUBLIC_CONTACT_EMAIL for the relevant deployments, or by changing the fallback in the shared module. This is a public address, not a credential; never put mailbox passwords or SMTP credentials in it. Before switching, acquire and verify a domain you control, configure a mailbox or alias such as privacy@yourdomain (and optionally support@yourdomain), set up SPF/DKIM/DMARC if sending mail from the domain, test inbound and outbound delivery, and then update the public address. A free alias/forwarder may be sufficient initially; no paid mailbox or service is authorized under the current $0/month ceiling.
+
+
+## Phase 27 validation log — 2026-12-12
+
+- Operator verified that the homepage Contact link, Privacy Policy email and Terms email open the intended mail client and that a sent message was received at the configured inbox.
+- Operator attempted to report a post but could not access /admin/moderation. Source review confirms the page and backend require the database role ADMIN; there is no separate MODERATOR role. The UI copy is being clarified to state the exact role requirement.
+- No moderator account names are recorded in source/docs; the normal seed script creates teams, not admin users. The live staging account table has not been queried and no account role has been changed. See phase27-moderation-validation.md for safe read-only role checks and the disposable-content acceptance procedure.
+- The default-deny advertising allowlist is still required. No AdSense code or live ads are enabled.
