@@ -241,3 +241,24 @@ The invitation-gate branch adds `/api/admin/invitations` to the fixed route-grou
 3. Define a no-cost aggregation/retention strategy with replica and restart attribution; no paid observability or plan upgrade is authorized.
 4. Inventory Redis client/command/PubSub metrics, Worker scheduler/lag metrics where semantically valid, PostgreSQL connection/pool waits and query classes without sensitive data.
 5. Build representative workload mixes and generator qualification before requesting any new staging load tier. No additional tier is approved by this status update.
+
+
+## 2026-12-12 — runtime diagnostic and Worker investigation
+
+### Heap warning correction prepared
+
+The API warning compared `process.memoryUsage().heapUsed` with `heapTotal`. `heapTotal` is V8's currently committed heap, not its maximum heap ceiling; a normal small heap can therefore report 90% usage while absolute heap use remains tiny. The correction compares `heapUsed` with `v8.getHeapStatistics().heap_size_limit` and logs the limit and ratio. It does not treat RSS or the Railway container memory limit as known; those require separate container telemetry. This change must pass CI and deploy to staging before the new warning semantics are accepted.
+
+### Worker log findings
+
+Read-only staging Worker logs on 2026-12-12 show three independent conditions:
+
+1. **ESPN fantasy player seed:** the public ESPN Fantasy endpoint `lm-api-reads.fantasy.espn.com` returned HTTP 403 and an Akamai/EdgeSuite denial response. The code's error handler had been logging a truncated upstream response body, which is unnecessary and may expose provider HTML; the patch now logs only bounded HTTP status and error code. This is an upstream access denial, not a PostgreSQL/Redis failure. Do not add credentials or change provider access without a separate decision; retry/backoff and an alternate supported data source need evaluation.
+2. **Optional Gemini analysis:** `GEMINI_API_KEY` is absent in staging. Live analysis was throwing/logging on each live-game processing cycle. The patch skips this optional feature with a single warning per Worker process. Poll generation already has a deterministic fallback when Gemini is absent.
+3. **Automated poll persistence:** the Worker cannot find a database User with username `SportSmack`, required by `liveGameEngine.emitPoll` to persist generated polls. No seed/provisioning code for that system user was found in the inspected source. The patch caches the missing lookup and emits one warning rather than repeated errors. Automated polls remain unavailable until a deliberate system-account or data-model design is approved; do not create a user with an invented password or seed it in production.
+
+### No-cost, operator-run cross-replica aggregation
+
+The existing `GET /api/admin/metrics` endpoint returns cumulative, process-local snapshots and a `replicaId`. A zero-additional-cost interim approach is to poll the authenticated endpoint from the staging frontend browser, retain only the latest snapshot per distinct replica ID, and sum the disjoint per-replica counters/histogram buckets. Compute aggregate percentiles from the combined histogram, not by averaging replica percentiles. Keep each replica's `startedAt` and `uptimeSeconds`; discard comparisons across process restarts or non-overlapping windows. This is an operator-run diagnostic, not durable monitoring, alerting or an SLO system. No paid observability or new infrastructure is authorized.
+
+The staging admin endpoint must be called on the Railway API origin (not the Vercel frontend origin) using a credentialed browser fetch from the signed-in staging frontend. Verify both replica IDs over repeated requests. Do not copy cookies or tokens into messages.

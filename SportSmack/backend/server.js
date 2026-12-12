@@ -21,6 +21,7 @@ const csrfProtection =
 const logger = require('./lib/logger');
 const safeErrorMetadata = require('./lib/safeErrorMetadata');
 const metrics = require('./services/metrics');
+const v8 = require('node:v8');
 const setupSocketDiagnostics = require('./lib/socketDiagnostics');
 const redis = require('./lib/redis');
 const markRequestStarted = require('./lib/requestTiming');
@@ -559,22 +560,27 @@ setInterval(() => {
   const memory =
     process.memoryUsage();
 
-  const heapUsedPercent =
-    memory.heapTotal > 0
-      ? memory.heapUsed /
-        memory.heapTotal
+  // Compare against V8's configured heap ceiling, not heapTotal.
+  // heapTotal is the heap currently committed by V8 and can be small
+  // during normal operation, making heapUsed / heapTotal a misleading
+  // pressure signal that can warn at only a few dozen megabytes.
+  const heapLimit =
+    v8.getHeapStatistics().heap_size_limit;
+
+  const heapUsedPercentOfLimit =
+    heapLimit > 0
+      ? memory.heapUsed / heapLimit
       : 0;
 
   if (
-    heapUsedPercent >= 0.90
+    heapUsedPercentOfLimit >= 0.90
   ) {
     logger.warn(
       {
         heapUsed:
           memory.heapUsed,
 
-        heapTotal:
-          memory.heapTotal,
+        heapLimit,
 
         rss:
           memory.rss,
@@ -582,12 +588,12 @@ setInterval(() => {
         external:
           memory.external,
 
-        heapUsedPercent:
+        heapUsedPercentOfLimit:
           Math.round(
-            heapUsedPercent * 100
+            heapUsedPercentOfLimit * 100
           )
       },
-      'High Node.js heap usage'
+      'High Node.js heap usage relative to V8 heap limit'
     );
   }
 }, MEMORY_WARNING_INTERVAL_MS).unref();

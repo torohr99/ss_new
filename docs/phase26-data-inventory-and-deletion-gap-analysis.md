@@ -132,3 +132,20 @@ No account deletion was run as part of this source review.
 No end-to-end account deletion test or account deletion implementation was performed during this update. The schema-level foreign-key inventory remains the starting point; it is not proof of the live PostgreSQL FK actions. The next gate is a disposable staging account populated with representative records for each restrictive relation and indirect fantasy/chat/media relationship. Record exact before/after counts and choose delete, anonymize, transfer or retain semantics before writing a deletion workflow. Verify R2 object cleanup only after successful database handling and document that logical backups may retain copies until expiry. Do not test against the operator's real account or production.
 
 The staging API and its PostgreSQL/Redis dependencies are healthy after the Phase 24 invitation migration, but this does not validate account deletion. Provider-side retention/contracts/regions, browser cookie and analytics inventory, and qualified legal review remain outstanding. No additional spend is authorized.
+
+
+## 2026-12-12 — proposed disposable deletion-test approval gate
+
+No account deletion test data has been created. Before creating any disposable account, the operator must approve the following exact staging-only test plan:
+
+1. Create a clearly named disposable account through the staging invitation flow, plus a second disposable account for relationships. Use no personal content and do not reuse `trohr` or any real account.
+2. Populate representative rows for authored Post, Comment, Like, Notification, UserBadge, both Friendship directions, Block, UserTeam, GameMessage, GameChatDiscipline, Report as reporter, FantasyLeague owner, FantasyTeam user, BracketLeague owner and BracketPick user. Where a required parent entity is needed, create a clearly marked disposable parent. Do not create paid external services or invite real people.
+3. Upload disposable profile and post media through the normal staging UI/Worker path and record only the exact object keys (never signed URLs). Capture exact row counts and object-key inventory before deletion.
+4. First exercise the currently deployed direct `DELETE /api/users/me` endpoint once against the disposable account. Because the implementation is a single direct User delete and the schema contains restrictive relations, expect either an atomic FK failure or a delete that demonstrates only declared cascade/SetNull behavior. Do not assume it will orchestrate R2 cleanup.
+5. Verify whether the database operation was atomic; inspect every model count and the disposable account. If the user remains, clean up only rows carrying the unique test-account IDs/markers in dependency order. If the user is deleted, verify the cascade/SetNull matrix and remove only the exact remaining disposable parents/objects.
+6. Delete the exact R2 object keys using the supported Worker/media deletion path after the database outcome is known. Record that backup copies can persist until logical-backup expiry; do not attempt to mutate production backups.
+7. Record pass/fail, FK errors, remaining rows and object cleanup. No new deletion UI or implementation is authorized by this test alone.
+
+Safety boundaries: staging project/database only; two disposable accounts; exact IDs and unique marker; no production queries or changes; no broad `deleteMany` without exact predicates; no changes to real accounts; no Railway variable inspection; stop if the account identity or environment cannot be positively verified.
+
+**Approval requested:** the operator must explicitly approve this plan before we create either disposable account or any related test data. The first test is a controlled characterization of the current endpoint, not a claim that account deletion is safe or complete.

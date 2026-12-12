@@ -62,10 +62,18 @@ const prismaMock = {
       reports.push(report);
       return report;
     },
+    async count({ where }) {
+      return reports.filter(report => report.status === where.status).length;
+    },
     async findMany({ where, orderBy, take }) {
+      const descending = Array.isArray(orderBy)
+        ? orderBy[0]?.createdAt === 'desc'
+        : orderBy?.createdAt === 'desc';
       return reports
         .filter(report => report.status === where.status)
-        .sort((a, b) => a.createdAt - b.createdAt)
+        .sort((a, b) => descending
+          ? (b.createdAt - a.createdAt) || (b.id - a.id)
+          : (a.createdAt - b.createdAt) || (a.id - b.id))
         .slice(0, take);
     }
   }
@@ -218,6 +226,36 @@ test('a distinct reporter can submit an independent report for the same target',
   assert.equal(first.status, 201);
   assert.equal(second.status, 201);
   assert.equal(reports.length, 2);
+});
+
+
+test('bounded moderation queue returns the newest pending reports and exposes total count', async () => {
+  const baseTime = Date.now();
+  for (let id = 1; id <= 105; id += 1) {
+    reports.push({
+      id,
+      reporterId: 1,
+      targetType: 'USER',
+      targetId: '2',
+      reason: 'OTHER',
+      details: null,
+      status: 'PENDING',
+      createdAt: new Date(baseTime + id),
+      reporter: users[0]
+    });
+  }
+  nextReportId = 106;
+
+  const response = await fetch(baseUrl + '/api/admin/moderation/reports', {
+    cache: 'no-store'
+  });
+  const queue = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-pending-report-count'), '105');
+  assert.equal(queue.length, 100);
+  assert.equal(queue[0].id, 105);
+  assert.equal(queue.at(-1).id, 6);
 });
 
 test('reporting own account and nonexistent targets is rejected', async () => {
