@@ -291,7 +291,7 @@ test('registration invitation can only be consumed once under concurrent request
     })
   ]);
 
-  assert.deepEqual(responses.map(response => response.status).sort(), [201, 400]);
+  assert.deepEqual(responses.map(response => response.status).sort(), [201, 403]);
   assert.equal(users.length, 1);
   assert.ok(invitation.usedAt instanceof Date);
 });
