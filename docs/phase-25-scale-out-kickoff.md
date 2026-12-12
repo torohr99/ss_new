@@ -262,3 +262,12 @@ Read-only staging Worker logs on 2026-12-12 show three independent conditions:
 The existing `GET /api/admin/metrics` endpoint returns cumulative, process-local snapshots and a `replicaId`. A zero-additional-cost interim approach is to poll the authenticated endpoint from the staging frontend browser, retain only the latest snapshot per distinct replica ID, and sum the disjoint per-replica counters/histogram buckets. Compute aggregate percentiles from the combined histogram, not by averaging replica percentiles. Keep each replica's `startedAt` and `uptimeSeconds`; discard comparisons across process restarts or non-overlapping windows. This is an operator-run diagnostic, not durable monitoring, alerting or an SLO system. No paid observability or new infrastructure is authorized.
 
 The staging admin endpoint must be called on the Railway API origin (not the Vercel frontend origin) using a credentialed browser fetch from the signed-in staging frontend. Verify both replica IDs over repeated requests. Do not copy cookies or tokens into messages.
+
+
+### Post-deployment follow-up — 2026-12-12
+
+The first post-deploy Worker start waited for the prior Redis worker lock. The new process acquired the lock after approximately 50 seconds, then logged both `LiveGameEngine started` and `Fantasy scheduler started`, followed by `SportSmack worker ... started successfully`. This validates the graceful single-worker lock handoff for this deployment. Railway reports one running Worker replica and no active service warning/critical alerts.
+
+The ESPN HTTP 403 was transient in the observed window: the subsequent retry successfully loaded 1,067 current-season and 1,090 previous-season players from the primary ESPN Fantasy endpoint. No further 403 appeared in the inspected post-deploy window. Keep the upstream-body logging fix, but classify this as a transient upstream edge denial rather than a persistent integration outage. Do not add credentials or change the provider request policy based on this single event.
+
+After the Worker restart, the missing optional Gemini integration produced one warning, and missing `SportSmack` system account produced one warning; neither repeated per game. The AI live-analysis feature remains disabled in staging, while fallback poll generation works but cannot persist a chat poll until the system account is deliberately provisioned.
