@@ -1,6 +1,6 @@
 # SportSmack — Overall Platform Upgrade Roadmap
 
-**Last updated:** 2026-12-12 (Phase 25.1 API metrics/route groups in PR; Phase 27 staging report/removal smoke test passed)  
+**Last updated:** 2026-12-12 (Phase 25.1 API metrics/route groups and Phase 27 default-deny ad eligibility in PR; Phase 27 staging report/removal smoke test passed)  
 **Current program:** Phase 25 — measured growth and scale-out  
 **Operating rule:** all load, chaos, and recovery exercises are staging-only. Production changes require their own review, deploy gate, and smoke verification.
 
@@ -13,8 +13,8 @@
 | 23 | Capacity validation and scale-readiness certification | Complete | 100% | Maintain measured evidence and monitor operating guardrails; Cloudflare invoice is a deferred Jan 10, 2027 billing follow-up |
 | 24 | Infrastructure, security, backup/recovery and deployment readiness | Technically complete | 100% technical work | Constrained production pilot remains NO-GO / not authorized; no production load test or extra spend |
 | 25 | Measured growth and scale-out | Started — 25.1 instrumentation in progress | Kickoff + first API histogram implementation | CI validation, no-cost aggregation/retention, workload model, guardrails and staged validation |
-| 26 | Public site, editorial, privacy and terms readiness | In progress | Contact-link validation complete | Verify actual data flows, retention/deletion, legal review, content library and domain-based contact transition |
-| 27 | Moderation and advertising eligibility controls | Code merged; staging role promotion pending | Partial | Complete remaining moderation actions on disposable content, document trohr ADMIN access, implement/test default-deny ad allowlist |
+| 26 | Public site, editorial, privacy and terms readiness | In progress | Contact-link validation complete | Verify provider contracts/retention, validate account deletion and media cleanup, legal review, content library and domain-based contact transition |
+| 27 | Moderation and advertising eligibility controls | Code merged; staging role promotion pending | Partial | Complete remaining moderation actions on disposable content, document trohr ADMIN access, validate default-deny ad policy |
 
 Completion estimates are project-management estimates, not capacity measurements or guarantees.
 
@@ -213,3 +213,12 @@ For Phase 27, the operator confirmed the staging query for ADMIN accounts return
 - Phase 27: the staging account `trohr` is now confirmed as ADMIN by the authenticated API (`/api/auth/me`, HTTP 200). The operator opened the moderation queue, removed a disposable reported post, and verified it disappeared from the social feed. This validates report-queue visibility and the post-removal path only; mark-reviewed, dismiss, comment/user/chat targets, and duplicate-report handling remain open.
 - Phase 25.1: fixed method + API-prefix route-group counters have been added to the PR branch. The groups are bounded and never expose raw request paths or path parameters. CI is being rerun after a transient PostgreSQL service-container startup timeout in one attempt.
 - Phase 26: contact email links and delivery have been verified. Privacy/Terms remain operational drafts pending actual provider/retention/deletion verification and legal review.
+
+
+## Phase 26 source audit update — 2026-12-12
+
+A preliminary source-level data inventory and deletion gap analysis is now included at [Phase 26 data inventory and deletion gap analysis](phase26-data-inventory-and-deletion-gap-analysis.md). It identifies the current provider boundaries (Vercel, Railway, Cloudflare R2/Worker, Resend, and the sports data integration), the major account/social/fantasy/media data categories, and a critical account deletion gap: the backend exposes `DELETE /api/users/me`, but Account Settings has no delete control, the route directly calls `prisma.user.delete`, and related-record/media/backup deletion has not been validated. The policy must not claim verified end-to-end deletion. A disposable staging test matrix and referential-integrity review are required before enabling the UI flow or claiming compliance.
+
+## Phase 27 ad eligibility guardrail update — 2026-12-12
+
+An inert default-deny page eligibility helper and frontend CI tests have been added. The allowlist is intentionally empty, so **no route is currently ad-eligible**. The helper does not load AdSense or serve ads. The default-deny behavior is a code-level guardrail; the eventual integration still needs human page review, a complete route audit, and explicit operator authorization.
