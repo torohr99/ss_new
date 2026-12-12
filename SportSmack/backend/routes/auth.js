@@ -221,171 +221,179 @@ const sendPasswordResetEmail = async (
 // ------------------------------------------------------------
 
 // POST /api/auth/register
+// Pilot registration is invitation-only. The raw invitation token is never stored.
 router.post('/register', async (req, res) => {
+  let invitation = null;
+  let createdUser = null;
+  let consumedAt = null;
+
   try {
-    let { username, email, password } = req.body;
+    let { username, email, password, invitationToken } = req.body || {};
 
-    username =
-      typeof username === 'string'
-        ? username.trim()
-        : '';
+    username = typeof username === 'string' ? username.trim() : '';
+    email = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    password = typeof password === 'string' ? password : '';
+    invitationToken = typeof invitationToken === 'string' ? invitationToken.trim() : '';
 
-    email =
-      typeof email === 'string'
-        ? email.trim().toLowerCase()
-        : '';
-
-    password =
-      typeof password === 'string'
-        ? password
-        : '';
-
-    if (!username || !email || !password) {
+    if (!username || !email || !password || !invitationToken) {
       return res.status(400).json({
-        message:
-          'Please provide a username, email, and password.'
+        message: 'Please provide an invitation, username, email, and password.'
       });
     }
 
-    if (
-      username.length < 3 ||
-      username.length > 30
-    ) {
+    if (username.length < 3 || username.length > 30) {
       return res.status(400).json({
-        message:
-          'Username must be between 3 and 30 characters.'
+        message: 'Username must be between 3 and 30 characters.'
       });
     }
-    
+
     if (email.length > 254) {
-      return res.status(400).json({
-        message:
-          'Email address is too long.'
-      });
+      return res.status(400).json({ message: 'Email address is too long.' });
     }
-    
+
     if (password.length > 128) {
-      return res.status(400).json({
-        message:
-          'Password must not exceed 128 characters.'
-      });
+      return res.status(400).json({ message: 'Password must not exceed 128 characters.' });
     }
-    
+
     if (password.length < 8) {
-      return res.status(400).json({
-        message:
-          'Password must be at least 8 characters long.'
+      return res.status(400).json({ message: 'Password must be at least 8 characters long.' });
+    }
+
+    if (!isValidAuthToken(invitationToken)) {
+      return res.status(403).json({
+        message: 'A valid, unused invitation for this email address is required.'
       });
     }
 
-    // Check for an existing email or username.
-    const userExists = await prisma.user.findFirst({
+    const invitationTokenHash = hashAuthToken(invitationToken);
+    const now = new Date();
+
+    invitation = await prisma.invitation.findFirst({
       where: {
-        OR: [
-          { email },
-          { username }
-        ]
-      }
+        tokenHash: invitationTokenHash,
+        email,
+        expiresAt: { gt: now },
+        usedAt: null,
+        revokedAt: null
+      },
+      select: { id: true }
+    });
+
+    if (!invitation) {
+      return res.status(403).json({
+        message: 'A valid, unused invitation for this email address is required.'
+      });
+    }
+
+    const userExists = await prisma.user.findFirst({
+      where: { OR: [{ email }, { username }] }
     });
 
     if (userExists) {
       if (userExists.email === email) {
         return res.status(400).json({
-          message:
-            'An account with this email address already exists.'
+          message: 'An account with this email address already exists.'
         });
       }
 
       return res.status(400).json({
-        message:
-          'That username is already taken.'
+        message: 'That username is already taken.'
       });
     }
 
-    // Hash password.
     const salt = await bcrypt.genSalt(10);
-    const password_hash =
-      await bcrypt.hash(password, salt);
-
-    // Generate a cryptographically secure token.
+    const password_hash = await bcrypt.hash(password, salt);
     const verificationToken = generateAuthToken();
     const verificationTokenHash = hashAuthToken(verificationToken);
     const verificationTokenExpires = getVerificationTokenExpiry();
 
-    const user = await prisma.user.create({
-      data: {
-        username,
-        email,
-        password_hash,
-        isVerified: false,
-        verificationTokenHash,
-        verificationTokenExpires
+    consumedAt = new Date();
+    createdUser = await prisma.$transaction(async tx => {
+      const consumed = await tx.invitation.updateMany({
+        where: {
+          id: invitation.id,
+          tokenHash: invitationTokenHash,
+          email,
+          expiresAt: { gt: consumedAt },
+          usedAt: null,
+          revokedAt: null
+        },
+        data: { usedAt: consumedAt }
+      });
+
+      if (consumed.count !== 1) {
+        const error = new Error('INVITATION_NOT_AVAILABLE');
+        error.code = 'INVITATION_NOT_AVAILABLE';
+        throw error;
       }
-    });
+
+      return tx.user.create({
+        data: {
+          username,
+          email,
+          password_hash,
+          isVerified: false,
+          verificationTokenHash,
+          verificationTokenExpires
+        }
+      });
+    }, { isolationLevel: 'Serializable' });
 
     try {
-      // Send verification email.
-      await sendVerificationEmail(
-        user.email,
-        verificationToken
-      );
+      await sendVerificationEmail(createdUser.email, verificationToken);
     } catch (emailError) {
       console.error(
         'EMAIL VERIFICATION ERROR:',
         safeErrorMetadata(emailError)
       );
 
-      // Remove the account if the verification email could
-      // not be sent. This prevents an unusable account from
-      // occupying the email address.
-      try {
-        await prisma.user.delete({
+      // Roll back the newly created account and permanently revoke this
+      // invitation. The administrator can issue a fresh invitation.
+      await prisma.$transaction(async tx => {
+        await tx.user.delete({ where: { id: createdUser.id } });
+        await tx.invitation.updateMany({
           where: {
-            id: user.id
+            id: invitation.id,
+            usedAt: consumedAt,
+            revokedAt: null
+          },
+          data: {
+            usedAt: null,
+            revokedAt: new Date()
           }
         });
-      } catch (deleteError) {
-        console.error(
-          'Failed to delete user after email failure:',
-          safeErrorMetadata(deleteError)
-        );
-      }
+      });
 
       return res.status(500).json({
-        message:
-          'We could not send the verification email. Please try again later.'
+        message: 'We could not send the verification email. Please contact the pilot administrator for a replacement invitation.'
       });
     }
 
     return res.status(201).json({
       success: true,
-      message:
-        'Account created successfully. Please check your email and click the verification link before logging in.'
+      message: 'Account created successfully. Please check your email and click the verification link before logging in.'
     });
-
   } catch (error) {
-    console.error(
-      'Registration error:',
-      safeErrorMetadata(error)
-    );
+    if (error?.code === 'INVITATION_NOT_AVAILABLE') {
+      return res.status(403).json({
+        message: 'A valid, unused invitation for this email address is required.'
+      });
+    }
 
-    // Protect against simultaneous duplicate registrations
-    // despite the application-level check above.
-    if (error.code === 'P2002') {
+    console.error('Registration error:', safeErrorMetadata(error));
+
+    if (error?.code === 'P2002') {
       return res.status(400).json({
-        message:
-          'An account with that email or username already exists.'
+        message: 'An account with that email or username already exists.'
       });
     }
 
     return res.status(500).json({
-      message:
-        'Server error during registration.'
+      message: 'Server error during registration.'
     });
   }
 });
 
-// ------------------------------------------------------------
 // RESEND EMAIL VERIFICATION
 // ------------------------------------------------------------
 

@@ -178,15 +178,14 @@ The first bounded API metrics increment is implemented on branch `phase25-1-api-
 
 Privacy/cardinality properties: no request URL, route, user ID, email, token, IP, post/comment/message content or SQL data is captured by this metrics module. Histogram dimensions are fixed; status-code keys are bounded by HTTP status values. The counters reset on process restart and remain per-replica; this is not a durable cross-replica time series.
 
-**Validation status:** implementation and CI wiring committed to the PR branch; GitHub Actions validation is pending. No staging deployment, provider setting, environment variable, infrastructure topology, or production behavior has been changed.
+**Validation status:** superseded by the merged PR #119. Backend/frontend/Worker CI and staging smoke passed; the staging API was subsequently deployed successfully at merge commit 25147fded534e52df8a925f8f7c838767111f455. No production deployment, provider setting, environment variable, or infrastructure topology was changed.
 
 ### Remaining 25.1 tasks
 
-1. Run CI and correct any failures.
-2. Validate snapshot compatibility with the existing protected admin metrics endpoint and ensure the UI does not mislabel histogram upper bounds as exact percentiles.
-3. Add a fixed allowlist of route groups only after reviewing actual route definitions; arbitrary paths and identifiers remain prohibited.
-4. Define the no-cost aggregation/retention path using already available Railway metrics/logs without accessing variables or adding a paid service.
-5. Add cross-replica and restart-window interpretation to the runbook; measure overhead on the existing staging profile before proposing another load test.
+1. Inspect the deployed ADMIN-protected metrics endpoint from an authenticated staging session and confirm replica attribution and route-group values; confirm any displayed percentile values are labeled as histogram upper bounds.
+2. Define a no-cost aggregation/retention path using existing Railway metrics/logs without accessing variables or adding a paid service.
+3. Add cross-replica and restart-window interpretation to the runbook.
+4. Measure metrics overhead on the existing staging profile using a bounded no-new-load test or ordinary traffic observation; request approval before any additional load tier.
 
 
 ### 25.1 follow-on — fixed route-group counters
@@ -201,3 +200,28 @@ This is still process-local, cumulative since process start, and exposed only th
 The PR now records both fixed latency buckets and fixed method/API-prefix request groups. The server passes only the request method and path to the metrics service; the service emits a finite set of normalized labels and never serializes the original path. The existing `GET /api/admin/metrics` route remains behind both authentication and ADMIN authorization. The new histogram/route-group values are process-local and cumulative since process start; there is no durable aggregation or time-window rollup.
 
 A prior backend CI attempt failed during the PostgreSQL service-container readiness wait before dependency installation or the metrics test step. That was an infrastructure startup/runner cancellation, not a test assertion. A subsequent CI attempt passed on an earlier branch revision; the latest revision still requires its own full CI result before merge. No staging deployment has occurred for these metrics changes.
+
+
+## 14. PR #119 merged and staging deployment — 2026-12-12
+
+- PR #119 merged to staging at `25147fded534e52df8a925f8f7c838767111f455`.
+- Backend, frontend, and Worker CI passed; staging smoke workflow passed.
+- Railway staging API deployment `4da13e0c-49ff-425e-aacc-b6f116958717` completed successfully on the exact merge SHA. This was a staging-only deploy.
+- Metrics expose a per-process latency histogram, p50/p95/p99 *upper-bound estimates*, fixed method/API-prefix route groups, status counts, and replica identity through the existing ADMIN-protected endpoint.
+- No cross-replica aggregation, rolling time windows, durable retention, alerting, or exact quantiles are provided.
+- No production service was deployed or load-tested.
+
+### Remaining 25.1 operator validation
+
+From an authenticated staging ADMIN session, inspect `/api/admin/metrics` and verify:
+1. `replicaId` matches the response `X-Replica-ID`.
+2. `routeGroups` includes only finite method/prefix labels and no raw IDs, query strings, emails, or arbitrary paths.
+3. `latencyPercentileUpperBoundsMs` is understood as an upper-bound estimate from fixed histogram buckets, not an exact p95/p99.
+4. The endpoint remains inaccessible to non-admin users.
+
+No Railway variables or secret values should be opened for this check.
+
+
+## 15. Follow-up instrumentation change — pilot administration route
+
+The invitation-gate branch adds `/api/admin/invitations` to the fixed route-group allowlist and extends the metrics unit test with a fake invitation ID. The metric label remains `GET /api/admin/invitations`; the numeric ID is never exposed. This change will be validated with the branch CI and should be deployed to staging with the invitation feature so the instrumentation continues to cover new API mount points.

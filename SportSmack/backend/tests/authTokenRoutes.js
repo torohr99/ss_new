@@ -8,7 +8,9 @@ process.env.RESEND_API_KEY = 'test-only-resend-key';
 process.env.FRONTEND_URL = 'https://frontend.example.test';
 
 const users = [];
+const invitations = [];
 let nextId = 1;
+let nextInvitationId = 1;
 let sendMailError = null;
 
 function matchesWhere(user, where) {
@@ -28,6 +30,11 @@ function matchesWhere(user, where) {
     if (expected && typeof expected === 'object' && !(expected instanceof Date)) {
       if (Object.prototype.hasOwnProperty.call(expected, 'gt')) {
         if (!(actual instanceof Date) || actual <= expected.gt) return false;
+        continue;
+      }
+      if (Object.prototype.hasOwnProperty.call(expected, 'not')) {
+        if (expected.not === null && (actual === null || actual === undefined)) return false;
+        if (expected.not !== null && actual === expected.not) return false;
         continue;
       }
     }
@@ -72,6 +79,31 @@ const prismaMock = {
       if (index < 0) throw new Error('Record not found');
       return users.splice(index, 1)[0];
     }
+  },
+  invitation: {
+    async findFirst({ where }) {
+      return invitations.find(invitation => matchesWhere(invitation, where)) || null;
+    },
+    async updateMany({ where, data }) {
+      const invitation = invitations.find(candidate => matchesWhere(candidate, where));
+      if (!invitation) return { count: 0 };
+      Object.assign(invitation, data);
+      return { count: 1 };
+    },
+    async create({ data }) {
+      const invitation = { id: nextInvitationId++, ...data };
+      invitations.push(invitation);
+      return invitation;
+    },
+    async count({ where }) {
+      return invitations.filter(invitation => matchesWhere(invitation, where)).length;
+    },
+    async findMany() {
+      return invitations;
+    }
+  },
+  async $transaction(callback) {
+    return callback(prismaMock);
   }
 };
 
@@ -124,7 +156,9 @@ test.after(async () => {
 
 test.beforeEach(() => {
   users.length = 0;
+  invitations.length = 0;
   nextId = 1;
+  nextInvitationId = 1;
   sendMailError = null;
 });
 
@@ -147,6 +181,20 @@ function addUser(overrides = {}) {
   return user;
 }
 
+function addInvitation(email, token, overrides = {}) {
+  const invitation = {
+    id: nextInvitationId++,
+    email,
+    tokenHash: hashAuthToken(token),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    usedAt: null,
+    revokedAt: null,
+    ...overrides
+  };
+  invitations.push(invitation);
+  return invitation;
+}
+
 async function post(path, body) {
   return fetch(baseUrl + path, {
     method: 'POST',
@@ -155,18 +203,117 @@ async function post(path, body) {
   });
 }
 
-test('registration stores only the verification-token hash while emailing the raw token', async () => {
+test('registration requires an invitation bound to the normalized email', async () => {
   const response = await post('/api/auth/register', {
     username: 'new-test-user',
     email: 'new-test-user@example.com',
     password: 'new-secure-password'
   });
 
+  assert.equal(response.status, 400);
+  assert.equal(users.length, 0);
+});
+
+test('registration consumes a matching invitation atomically and stores only the verification-token hash', async () => {
+  const invitationToken = generateAuthToken();
+  const invitation = addInvitation('new-test-user@example.com', invitationToken);
+
+  const response = await post('/api/auth/register', {
+    username: 'new-test-user',
+    email: ' NEW-TEST-USER@example.com ',
+    password: 'new-secure-password',
+    invitationToken
+  });
+
   assert.equal(response.status, 201);
   assert.equal(users.length, 1);
+  assert.equal(invitation.usedAt instanceof Date, true);
   assert.equal(Object.hasOwn(users[0], 'verificationToken'), false);
   assert.match(users[0].verificationTokenHash, /^[a-f0-9]{64}$/);
   assert.ok(users[0].verificationTokenExpires instanceof Date);
+  assert.notEqual(invitation.tokenHash, invitationToken);
+});
+
+test('registration rejects invitation tokens bound to another email', async () => {
+  const invitationToken = generateAuthToken();
+  addInvitation('different@example.com', invitationToken);
+
+  const response = await post('/api/auth/register', {
+    username: 'new-test-user',
+    email: 'new-test-user@example.com',
+    password: 'new-secure-password',
+    invitationToken
+  });
+
+  assert.equal(response.status, 403);
+  assert.equal(users.length, 0);
+});
+
+test('registration rejects expired, revoked, and already-used invitations', async t => {
+  for (const [name, overrides] of [
+    ['expired', { expiresAt: new Date(Date.now() - 1000) }],
+    ['revoked', { revokedAt: new Date() }],
+    ['used', { usedAt: new Date() }]
+  ]) {
+    await t.test(name, async () => {
+      const invitationToken = generateAuthToken();
+      addInvitation('new-test-user@example.com', invitationToken, overrides);
+
+      const response = await post('/api/auth/register', {
+        username: 'new-test-user',
+        email: 'new-test-user@example.com',
+        password: 'new-secure-password',
+        invitationToken
+      });
+
+      assert.equal(response.status, 403);
+      assert.equal(users.length, 0);
+    });
+  }
+});
+
+test('registration invitation can only be consumed once under concurrent requests', async () => {
+  const invitationToken = generateAuthToken();
+  const invitation = addInvitation('new-test-user@example.com', invitationToken);
+
+  const responses = await Promise.all([
+    post('/api/auth/register', {
+      username: 'new-test-user-one',
+      email: 'new-test-user@example.com',
+      password: 'new-secure-password',
+      invitationToken
+    }),
+    post('/api/auth/register', {
+      username: 'new-test-user-two',
+      email: 'new-test-user@example.com',
+      password: 'new-secure-password',
+      invitationToken
+    })
+  ]);
+
+  const statuses = responses.map(response => response.status);
+  assert.equal(statuses.filter(status => status === 201).length, 1);
+  assert.ok(statuses.every(status => status === 201 || status === 400 || status === 403));
+  assert.equal(users.length, 1);
+  assert.ok(invitation.usedAt instanceof Date);
+});
+
+test('registration email failure deletes the new account and permanently revokes the invitation', async () => {
+  const invitationToken = generateAuthToken();
+  const invitation = addInvitation('mail-failure@example.com', invitationToken);
+  sendMailError = new Error('test mail transport failure');
+
+  const response = await post('/api/auth/register', {
+    username: 'mail-failure-user',
+    email: 'mail-failure@example.com',
+    password: 'new-secure-password',
+    invitationToken
+  });
+
+  assert.equal(response.status, 500);
+  assert.equal(users.length, 0);
+  assert.equal(invitation.usedAt, null);
+  assert.ok(invitation.revokedAt instanceof Date);
 });
 
 test('resend verification stores only a hash and issues a fresh expiring token', async () => {

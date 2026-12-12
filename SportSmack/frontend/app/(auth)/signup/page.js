@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import Link from 'next/link';
 
@@ -8,14 +8,24 @@ export default function Signup() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [invitationToken, setInvitationToken] = useState('');
   const [error, setError] = useState('');
   const { register } = useAuth();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const token = params.get('invite') || '';
+    setInvitationToken(token);
+    if (token) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     try {
-      await register({ username, email, password });
+      await register({ username, email, password, invitationToken });
     } catch (err) {
       setError(err.message);
     }
@@ -27,6 +37,18 @@ export default function Signup() {
         <h1 className="auth-title">Join SportSmack</h1>
         {error && <div className="auth-error">{error}</div>}
         <form onSubmit={handleSubmit} className="auth-form">
+          <div className="form-group">
+            <label htmlFor="invitationToken">Invitation code</label>
+            <input
+              type="text"
+              id="invitationToken"
+              value={invitationToken}
+              onChange={(e) => setInvitationToken(e.target.value.trim())}
+              autoComplete="off"
+              required
+            />
+            <small>An invitation is required to join the limited SportSmack pilot.</small>
+          </div>
           <div className="form-group">
             <label htmlFor="username">Username</label>
             <input

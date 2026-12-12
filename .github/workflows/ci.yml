@@ -87,10 +87,11 @@ jobs:
       - name: Check posts routes
         run: node --check routes/posts.js
 
-      - name: Check moderation routes
+      - name: Check moderation routes and report workflows
         run: |
           node --check routes/moderation.js
           node --check routes/adminModeration.js
+          npm run test:moderation-reports
 
 
       - name: Check privacy and media routes
@@ -100,6 +101,9 @@ jobs:
 
       - name: Check rate-limit middleware
         run: node --check middleware/rateLimits.js
+
+      - name: Check bounded production baseline script syntax
+        run: node --check ../load-tests/phase24-production-readonly-baseline.js
 
       - name: Check Redis client and retry policy
         run: |
@@ -121,8 +125,11 @@ jobs:
       - name: Check cache service
         run: node --check services/cache.js
 
-      - name: Check authentication routes
-        run: node --check routes/auth.js
+      - name: Check authentication and invitation routes
+        run: |
+          node --check routes/auth.js
+          node --check routes/adminInvitations.js
+          npm run test:invitations
 
       - name: Test auth token security helpers
         run: npm run test:auth-token

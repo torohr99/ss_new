@@ -81,7 +81,7 @@ export const AuthProvider = ({ children }) => {
     throw new Error(data.message || 'Login failed');
   };
 
-  const register = async ({ username, email, password }) => {
+  const register = async ({ username, email, password, invitationToken }) => {
     const baseUrl =
       process.env.NEXT_PUBLIC_API_URL ||
       'http://localhost:5000';
@@ -91,7 +91,7 @@ export const AuthProvider = ({ children }) => {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, email, password })
+        body: JSON.stringify({ username, email, password, invitationToken })
       }
     );
 

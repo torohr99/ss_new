@@ -92,3 +92,36 @@ A focused review of the deployed staging source confirms that `DELETE /api/users
 The Prisma schema confirms a mixed deletion policy: some relations use `onDelete: Cascade` or `SetNull`, while many required relations rely on default restrictive foreign-key behavior. For an account with authored posts, comments, likes, friendships, notifications, badges, team links or fantasy relationships, the direct delete can fail rather than cleanly erase the account. Even if a particular account deletion succeeds, this route does not demonstrate that owned R2 objects or backup copies are deleted.
 
 **Decision:** treat account deletion as unavailable/unverified for the pilot. Do not test it on a real account and do not add a user-facing deletion button. Next engineering step is a disposable staging matrix that records each relation, FK action, expected retention/anonymization treatment, object-storage cleanup, and backup expiry. Only after that should a transactionally safe deletion workflow and UI be designed.
+
+
+## 9. Direct User foreign-key inventory — 2026-12-12
+
+The following matrix is based on the PostgreSQL Prisma schema at the staging branch. For required relations without an explicit `onDelete`, PostgreSQL/Prisma's default restrictive behavior applies; optional relations default to setting the nullable FK to NULL. This is a schema-level inventory, not a live database constraint inspection.
+
+| Related model | User FK / relation | Declared delete action | Consequence for direct user deletion |
+|---|---|---|---|
+| Notification | `user_id` | Default Restrict | Notifications must be explicitly retained, deleted or anonymized first. |
+| UserBadge | `user_id` | Default Restrict | Badges block direct deletion unless handled. |
+| Friendship | `user_id`, `friend_id` | Default Restrict | Both directions must be removed or deliberately retained/anonymized. |
+| Block | `blockerId`, `blockedId` | Cascade | Blocks are removed automatically. |
+| Report | `reporterId` | Cascade | Reports submitted by the account are deleted automatically; retention implications require a policy decision. |
+| Report | `resolvedBy` (nullable) | SetNull default | Historical report resolution can remain without the resolver account. |
+| UserTeam | `user_id` | Default Restrict | Team membership must be handled. |
+| Post | `user_id` | Default Restrict | Authored posts block direct deletion unless removed or reassigned/anonymized. |
+| Like | `user_id` | Default Restrict | Likes must be handled. |
+| Comment | `user_id` | Default Restrict | Authored comments block direct deletion unless handled. |
+| GameMessage | `userId` | Default Restrict | Game chat messages must be handled. |
+| GameChatDiscipline | `userId` | Cascade | Discipline records are removed automatically; moderation/audit retention needs review. |
+| FantasyLeague | `ownerId` | Default Restrict | League ownership must be transferred or the league handled. |
+| FantasyTeam | `userId` | Default Restrict | Fantasy team ownership/participation must be handled. |
+| BracketLeague | `ownerId` | Default Restrict | League ownership must be transferred or the league handled. |
+| BracketPick | `userId` | Default Restrict | Picks must be handled. |
+| Invitation | `createdById` (nullable) | SetNull | Issued invitation records can remain without the administrator account. |
+
+The actual deletion workflow also needs to account for indirect relations through FantasyTeam, FantasyLeague, BracketLeague, Post, and media metadata. This matrix is not a substitute for reading the deployed PostgreSQL FK constraints or testing a disposable account populated with each relationship.
+
+### Required staging deletion matrix before implementation
+
+For a disposable staging account, create one record for each direct relation above (and representative indirect fantasy/chat relationships), then verify the expected behavior under a proposed deletion policy. Capture row counts before/after and R2 object keys without printing signed URLs or secrets. The test must explicitly decide which data is deleted, anonymized, transferred, or retained for moderation/audit obligations. Verify that media object deletion is performed only after database changes succeed, and record the behavior for backup copies (logical backup expiry is not immediate erasure).
+
+No account deletion was run as part of this source review.

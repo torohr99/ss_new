@@ -278,6 +278,7 @@ const adminModerationRoute =
   require('./routes/adminModeration');
 const adminMetricsRoute =
   require('./routes/adminMetrics');
+const adminInvitationsRoute = require('./routes/adminInvitations');
 const teamsRoute = require('./routes/teams');
 const postsRoute = require('./routes/posts');
 const mediaRoute = require('./routes/media');
@@ -301,6 +302,7 @@ app.use(
   '/api/admin/metrics',
   adminMetricsRoute
 );
+app.use('/api/admin/invitations', adminInvitationsRoute);
 app.use('/api/teams', teamsRoute);
 app.use('/api/media', mediaRoute);
 app.use('/api/posts', postsRoute);

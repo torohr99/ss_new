@@ -53,6 +53,7 @@ model User {
   resetPasswordToken   String?
   resetPasswordTokenHash String? @unique
   resetPasswordExpires DateTime?
+  createdInvitations Invitation[] @relation("InvitationCreator")
 }
 
 model Notification {
@@ -491,4 +492,21 @@ model FantasyTradeItem {
   @@index([playerId])
   @@index([fromTeamId])
   @@index([toTeamId])
+}
+
+
+model Invitation {
+  id          Int       @id @default(autoincrement())
+  email       String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  createdById Int?
+  createdBy   User?     @relation("InvitationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([email, expiresAt])
+  @@index([usedAt, revokedAt, expiresAt])
+  @@index([createdById, createdAt])
 }

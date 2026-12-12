@@ -1,0 +1,238 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const express = require('express');
+
+const users = [
+  { id: 1, username: 'reporter-one' },
+  { id: 2, username: 'reported-user' }
+];
+const gameMessages = [{
+  id: 7,
+  content: 'Disposable staging chat message',
+  createdAt: new Date(),
+  gameId: 'PILOT-TEST',
+  league: 'NFL',
+  user: users[1]
+}];
+const reports = [];
+let nextReportId = 1;
+let currentUserId = 1;
+
+const prismaMock = {
+  user: {
+    async findUnique({ where }) {
+      return users.find(user => user.id === where.id) || null;
+    }
+  },
+  post: {
+    async findUnique({ where }) {
+      return where.id === 11 ? { id: 11 } : null;
+    }
+  },
+  comment: {
+    async findUnique({ where }) {
+      return where.id === 12 ? { id: 12 } : null;
+    }
+  },
+  gameMessage: {
+    async findUnique({ where }) {
+      return gameMessages.find(message => message.id === where.id) || null;
+    }
+  },
+  report: {
+    async findFirst({ where }) {
+      return reports.find(report =>
+        report.reporterId === where.reporterId &&
+        report.targetType === where.targetType &&
+        report.targetId === where.targetId &&
+        report.status === where.status
+      ) || null;
+    },
+    async create({ data }) {
+      const report = {
+        id: nextReportId++,
+        status: 'PENDING',
+        createdAt: new Date(),
+        resolvedAt: null,
+        resolvedBy: null,
+        ...data,
+        reporter: users.find(user => user.id === data.reporterId)
+      };
+      reports.push(report);
+      return report;
+    },
+    async findMany({ where, orderBy, take }) {
+      return reports
+        .filter(report => report.status === where.status)
+        .sort((a, b) => a.createdAt - b.createdAt)
+        .slice(0, take);
+    }
+  }
+};
+
+const prismaPath = require.resolve('../lib/prisma');
+require.cache[prismaPath] = {
+  id: prismaPath,
+  filename: prismaPath,
+  loaded: true,
+  exports: prismaMock
+};
+
+const authPath = require.resolve('../middleware/auth');
+require.cache[authPath] = {
+  id: authPath,
+  filename: authPath,
+  loaded: true,
+  exports: (req, res, next) => {
+    req.user = { id: currentUserId };
+    next();
+  }
+};
+
+for (const modulePath of ['../middleware/admin', '../middleware/rateLimits']) {
+  const resolved = require.resolve(modulePath);
+  require.cache[resolved] = {
+    id: resolved,
+    filename: resolved,
+    loaded: true,
+    exports: modulePath.endsWith('admin')
+      ? (req, res, next) => next()
+      : {
+          reportLimiter: (req, res, next) => next(),
+          socialLimiter: (req, res, next) => next()
+        }
+  };
+}
+
+const moderationRoutes = require('../routes/moderation');
+const adminModerationRoutes = require('../routes/adminModeration');
+const app = express();
+app.use(express.json());
+app.use('/api/moderation', moderationRoutes);
+app.use('/api/admin/moderation', adminModerationRoutes);
+const server = http.createServer(app);
+let baseUrl;
+
+test.before(async () => {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  baseUrl = 'http://127.0.0.1:' + server.address().port;
+});
+
+test.after(async () => {
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+});
+
+test.beforeEach(() => {
+  users.splice(0, users.length,
+    { id: 1, username: 'reporter-one' },
+    { id: 2, username: 'reported-user' }
+  );
+  reports.length = 0;
+  nextReportId = 1;
+  currentUserId = 1;
+});
+
+async function postReport(body) {
+  return fetch(baseUrl + '/api/moderation/report', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+}
+
+test('user reports persist and appear in the administrator pending queue', async () => {
+  const response = await postReport({
+    targetType: 'USER',
+    targetId: '2',
+    reason: 'HARASSMENT',
+    details: 'Disposable validation report'
+  });
+
+  assert.equal(response.status, 201);
+  const result = await response.json();
+  assert.equal(result.reportId, 1);
+
+  const queueResponse = await fetch(baseUrl + '/api/admin/moderation/reports', {
+    cache: 'no-store'
+  });
+  const queue = await queueResponse.json();
+
+  assert.equal(queueResponse.status, 200);
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].id, result.reportId);
+  assert.equal(queue[0].status, 'PENDING');
+  assert.equal(queue[0].targetPreview.username, 'reported-user');
+});
+
+test('Game Hub message reports persist and include a target preview', async () => {
+  const response = await postReport({
+    targetType: 'GAME_MESSAGE',
+    targetId: '7',
+    reason: 'SPAM',
+    details: 'Disposable chat report'
+  });
+
+  assert.equal(response.status, 201);
+
+  const queueResponse = await fetch(baseUrl + '/api/admin/moderation/reports', {
+    cache: 'no-store'
+  });
+  const queue = await queueResponse.json();
+
+  assert.equal(queueResponse.status, 200);
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].targetType, 'GAME_MESSAGE');
+  assert.match(queue[0].targetPreview.content, /Disposable staging chat message/);
+});
+
+test('same reporter cannot create duplicate pending reports for one target', async () => {
+  const payload = {
+    targetType: 'POST',
+    targetId: '11',
+    reason: 'SPAM',
+    details: 'Duplicate test'
+  };
+
+  const first = await postReport(payload);
+  const duplicate = await postReport(payload);
+
+  assert.equal(first.status, 201);
+  assert.equal(duplicate.status, 409);
+  assert.equal(reports.length, 1);
+});
+
+test('a distinct reporter can submit an independent report for the same target', async () => {
+  const payload = {
+    targetType: 'POST',
+    targetId: '11',
+    reason: 'SPAM',
+    details: 'Independent report test'
+  };
+
+  const first = await postReport(payload);
+  currentUserId = 3;
+  users.push({ id: 3, username: 'reporter-two' });
+  const second = await postReport(payload);
+
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+  assert.equal(reports.length, 2);
+});
+
+test('reporting own account and nonexistent targets is rejected', async () => {
+  const selfReport = await postReport({
+    targetType: 'USER',
+    targetId: '1',
+    reason: 'OTHER'
+  });
+  const missing = await postReport({
+    targetType: 'COMMENT',
+    targetId: '999',
+    reason: 'OTHER'
+  });
+
+  assert.equal(selfReport.status, 400);
+  assert.equal(missing.status, 404);
+  assert.equal(reports.length, 0);
+});
