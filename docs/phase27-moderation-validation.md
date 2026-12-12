@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-12  
 **Environment:** staging only  
-**Status:** code merged; contact checks passed; staging ADMIN query returned no rows; operator authorized promotion of the exact trohr account, but the role update still requires an operator-run staging SQL statement because no safe direct SQL mutation tool is available in this session.  
+**Status:** staging ADMIN authorization verified for trohr; report queue and post removal smoke test passed; review/dismiss/comment/user/chat and duplicate-report checks remain open.  
 **Production changes:** none.  
 **Incremental spending authorization:** $0/month.
 
@@ -33,7 +33,7 @@ WHERE role = 'ADMIN'
 ORDER BY id;
 ~~~
 
-This query returns no credentials or email addresses and makes no changes. Do not share account passwords or session data. The operator ran this query and confirmed it returned no rows. The operator then explicitly authorized promoting username `trohr` with email `tor99runner@gmail.com` in staging only. No production account may be changed. The role update is pending; use the exact-match guarded SQL instructions supplied in the project handoff, then re-run the query and the authenticated `/api/auth/me` check.
+This query returns no credentials or email addresses and makes no changes. Do not share account passwords or session data. The operator ran this query and confirmed it returned no rows. The operator then explicitly authorized promoting username `trohr` with email `tor99runner@gmail.com` in staging only. No production account may be changed. The operator ran the guarded staging-only role update and then confirmed `/api/auth/me` returned HTTP 200, username `trohr`, role `ADMIN`. The operator successfully opened `/admin/moderation`, viewed reported posts, removed a disposable test post, and confirmed the post disappeared from the social feed. The SQL UI reported that the statement returned no rows, but the authenticated API response verifies the effective role.
 
 
 
@@ -98,8 +98,9 @@ Prerequisites: use the staging Vercel deployment and staging API; sign in as a v
 | PR #117 post-merge staging smoke | Passed | Run #49013928273 |
 | Contact address links | Passed | Operator tested homepage, Privacy Policy and Terms; sent email received |
 | Report submission | Attempted | Operator created/reported a post; no admin queue access yet |
-| Admin authorization | Pending operator SQL | Staging ADMIN query returned no rows; operator authorized exact trohr account promotion in staging only |
-| Review/dismiss/remove actions | Not tested | Requires ADMIN access and disposable content |
+| Admin authorization | Passed | `/api/auth/me` returned HTTP 200, username `trohr`, role `ADMIN`; moderation queue opened |
+| Report queue and post removal | Passed (partial) | Operator viewed reported posts, removed a disposable test post, and confirmed it disappeared from the social feed |
+| Review/dismiss/comment/user/chat and duplicate-report behavior | Not yet tested | Additional disposable reports and target types required |
 | Default-deny ad allowlist | Not implemented/validated | Required before any AdSense application or ad serving |
 
 ## 5. Remaining gates
