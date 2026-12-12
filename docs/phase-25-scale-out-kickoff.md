@@ -137,3 +137,29 @@ A threshold breach should first trigger diagnosis and load shedding/rate limitin
 ## 10. Phase 25 completion criteria
 
 Phase 25 is not complete until the platform has a demand-based workload model, tested and privacy-safe instrumentation, explicit capacity and spend guardrails, repeatable tiered HTTP/realtime/mixed tests, validated scale-in/out and failure recovery, measured cost per workload tier, and documented regional/partitioning decisions. A million-user claim requires representative multi-region proof and cannot be inferred from the existing 1,250-VU feed tests.
+
+
+## 11. Source-level observability audit — 2026-12-12
+
+This is a read-only source review of the staging branch; it does not inspect provider settings, environment-variable values, or production data.
+
+| Component | Existing implementation | Gap / Phase 25 action |
+|---|---|---|
+| API request metrics | Process-local counters for total requests, 5xx count, status-code counts, requests taking at least 500 ms, total/average duration and process memory | Counters reset on process restart; average latency is not p50/p95/p99; there is no route-level dimension or cross-replica aggregation in this module. The admin metrics endpoint is protected and returns one process snapshot. Design a safe aggregation/reporting path before relying on these counters for SLOs. |
+| API runtime / sockets | Per-replica log snapshots at roughly 60-second intervals when traffic or pressure exists: active sockets, cumulative and interval connects/disconnects, active HTTP requests, event-loop delay p50/p95/max, event-loop utilization, process CPU, RSS and heap | Useful per-replica diagnostic foundation. Need durable time-series retention/correlation and alert ownership; keep logs low-cardinality and free of user/socket identifiers. |
+| Prisma pool | Optional per-replica counters, gauges and wait/duration histograms every 10 seconds; source requires explicit staging guard conditions and a supported Prisma metrics API | It is intentionally not always on. Preserve staging-only gating; do not enable production diagnostics or inspect/change environment variables as part of this kickoff. Include connection budget and missing-sample reporting in future run artifacts. |
+| Worker | Single-active-worker lock with renewal; runs live-game processing, fantasy scheduling and pending chat-report processing; chat report work is polled every 30 seconds | Source review did not identify a unified queue-age/depth/retry/dead-letter metrics surface. Inventory each scheduler's own state and expose bounded operational metrics before treating worker lag as measurable. |
+| Redis | Shared command client, Socket.IO publisher/subscriber clients, Worker command/emitter clients, Redis-backed rate-limit stores and worker lock | Need per-role client counts, command latency, Pub/Sub publish/fanout, reconnects, memory and eviction telemetry correlated to the same UTC window. |
+| PostgreSQL | Prisma query timing logs at a 500 ms threshold; Prisma pool diagnostics are optional/staging guarded; application uses pooled connections | Need query-class/route correlation without SQL parameters or personal data, pool-wait percentiles, connection-budget accounting across API/Worker/admin/migration clients, and measured plans for hot queries. |
+| Admin metrics access | GET /api/admin/metrics requires authentication and ADMIN role; response is a single process-local snapshot | This endpoint is not an unauthenticated public telemetry feed and does not aggregate both API replicas. A moderator account is not a prerequisite for ordinary Phase 25 source review, but will be needed for the UI moderation test. |
+
+### Immediate 25.1 implementation order
+
+1. Define a metric dictionary and source/owner for every metric before adding more counters.
+2. Decide how to aggregate per-replica logs and process-local snapshots using existing no-cost platform capabilities; document retention and alert limitations.
+3. Add route labels only from a fixed allowlist (not arbitrary URL paths), and never log user IDs, emails, tokens, message/post content, SQL parameters or raw IP addresses.
+4. Add worker and Redis health/lag metrics only where the underlying scheduler/queue semantics support an accurate measurement; do not invent a queue depth for timer-driven work.
+5. Add tests for bounded cardinality, reset behavior, replica attribution, and zero sensitive-data logging.
+6. Validate the overhead under the existing staging baseline before considering any higher load tier.
+
+No instrumentation code, provider configuration, or service topology was changed by this audit.
