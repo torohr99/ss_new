@@ -165,3 +165,10 @@ A follow-up branch `phase27-report-id-feedback` updates the social PostCard and 
 - API/DB/Redis staging health is currently good. This does not substitute for the live report workflow test.
 - Still required: submit a uniquely marked disposable user report and Game Hub message report; capture the returned report ID; query the same staging API's pending moderation queue; verify the exact report ID, target preview, and PENDING status. Verify same-reporter duplicate returns the documented conflict and a different reporter can create a separate report. Do not delete the disposable user.
 - The earlier report-visibility anomaly remains unresolved. No production moderation action, role change, or advertising activation is authorized.
+
+
+## 2026-12-12 — bounded queue visibility investigation
+
+Source review found that the pending queue used `orderBy: createdAt asc` with `take: 100`. When more than 100 reports are pending, the endpoint returns the 100 oldest and silently omits newer submissions. That is a concrete queue-visibility defect and a plausible explanation for a missing report if the queue exceeded 100 pending rows; it does not prove this was the historical cause. The current patch changes ordering to newest-first, adds a total pending count response header, and marks the response private/no-store. The frontend will show the number returned versus the total and disclose when older reports are outside the bounded view. A regression test seeds 105 pending reports and asserts that the newest 100 are returned.
+
+After this change is deployed, submit a new uniquely marked report, record its report ID from the PostCard confirmation, and compare it to the moderation queue. If the total pending count is at most 100 and the report ID is still absent, capture the POST status/report ID and the GET queue status/replica IDs; investigate persistence/status/environment mismatch rather than assuming a UI refresh issue. The endpoint still has no pagination for older reports; proper cursor pagination remains a follow-up if the queue can exceed 100 in normal operations.
