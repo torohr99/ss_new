@@ -35,6 +35,45 @@ ORDER BY id;
 
 This query returns no credentials or email addresses and makes no changes. Do not share account passwords or session data. The operator ran this query and confirmed it returned no rows. The operator then explicitly authorized promoting username `trohr` with email `tor99runner@gmail.com` in staging only. No production account may be changed. The role update is pending; use the exact-match guarded SQL instructions supplied in the project handoff, then re-run the query and the authenticated `/api/auth/me` check.
 
+
+
+## 2A. Authorized staging-only role promotion (operator execution required)
+
+The operator has authorized changing only the account whose username is exactly `trohr` and whose email is exactly `tor99runner@gmail.com`, in the staging PostgreSQL database. Because this session has no direct SQL execution tool for the live staging database, the operator must execute this guarded statement in the **staging** database query interface:
+
+~~~sql
+DO $
+DECLARE
+  matched_count integer;
+BEGIN
+  SELECT COUNT(*)
+  INTO matched_count
+  FROM "User"
+  WHERE username = 'trohr'
+    AND email = 'tor99runner@gmail.com';
+
+  IF matched_count <> 1 THEN
+    RAISE EXCEPTION
+      'Expected exactly one matching staging user; found %',
+      matched_count;
+  END IF;
+
+  UPDATE "User"
+  SET role = 'ADMIN'
+  WHERE username = 'trohr'
+    AND email = 'tor99runner@gmail.com'
+    AND role <> 'ADMIN';
+END
+$;
+
+SELECT username, role
+FROM "User"
+WHERE username = 'trohr'
+  AND email = 'tor99runner@gmail.com';
+~~~
+
+The block aborts without updating anything unless exactly one row matches both identifiers. It changes only the `role` column on that one staging row. Do not run it against production. After it succeeds, sign out/in on the staging frontend and recheck the authenticated `/api/auth/me` response for `username: "trohr"` and `role: "ADMIN"`. This grants broad ADMIN permissions, not moderation-only permissions; a least-privilege moderator role is future work.
+
 ## 3. Manual acceptance test — disposable staging data only
 
 Prerequisites: use the staging Vercel deployment and staging API; sign in as a verified ADMIN account. Do not use production.
