@@ -102,6 +102,9 @@ jobs:
       - name: Check rate-limit middleware
         run: node --check middleware/rateLimits.js
 
+      - name: Check bounded production baseline script syntax
+        run: node --check ../load-tests/phase24-production-readonly-baseline.js
+
       - name: Check Redis client and retry policy
         run: |
           node --check lib/redis.js
