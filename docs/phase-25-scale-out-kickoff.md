@@ -194,3 +194,10 @@ Privacy/cardinality properties: no request URL, route, user ID, email, token, IP
 The implementation now also records request counts by a fixed allowlist of HTTP method + API mount prefix (for example, `GET /api/posts`). Unknown methods are normalized to `OTHER`; unknown paths collapse to a bounded fallback group. Raw paths, path parameters, query strings, usernames, IDs, and content are never returned as metric labels. The group count is therefore bounded by the finite method and prefix lists. Tests explicitly pass fake numeric IDs and arbitrary suffixes and verify they never appear in the snapshot.
 
 This is still process-local, cumulative since process start, and exposed only through the existing ADMIN-protected metrics endpoint. It does not yet provide rolling windows, cross-replica aggregation, durable retention, or SLO alerting.
+
+
+## 13. Current 25.1 implementation scope and verification boundary
+
+The PR now records both fixed latency buckets and fixed method/API-prefix request groups. The server passes only the request method and path to the metrics service; the service emits a finite set of normalized labels and never serializes the original path. The existing `GET /api/admin/metrics` route remains behind both authentication and ADMIN authorization. The new histogram/route-group values are process-local and cumulative since process start; there is no durable aggregation or time-window rollup.
+
+A prior backend CI attempt failed during the PostgreSQL service-container readiness wait before dependency installation or the metrics test step. That was an infrastructure startup/runner cancellation, not a test assertion. A subsequent CI attempt passed on an earlier branch revision; the latest revision still requires its own full CI result before merge. No staging deployment has occurred for these metrics changes.
