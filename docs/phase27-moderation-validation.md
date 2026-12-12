@@ -156,3 +156,12 @@ These are mocked route-level integration tests, not proof of the currently deplo
 ## 8. Report ID feedback improvement — 2026-12-12
 
 A follow-up branch `phase27-report-id-feedback` updates the social PostCard and Game Hub chat report success messages to display the report ID returned by `POST /api/moderation/report`. This allows an operator to correlate a specific client submission with the ADMIN pending queue and is intended to help resolve the earlier missing-report anomaly. It does not change report creation, queue ordering, or moderation semantics. CI and staging deployment are pending.
+
+
+## 9. Current Phase 27 gate — 2026-12-12
+
+- PR #123 merged report-ID feedback to staging (merge SHA `514d9c9d0fccc9bb2bb7b24065cbae4353b2c0a8`). This changes the client success message only; it does not change report persistence or moderation queue semantics.
+- The staging Vercel frontend has not been confirmed updated. Vercel returned `api-deployments-free-per-day` / retry in one day; no paid upgrade was made or approved. Frontend CI build passed, but the live UI may not yet display the report ID.
+- API/DB/Redis staging health is currently good. This does not substitute for the live report workflow test.
+- Still required: submit a uniquely marked disposable user report and Game Hub message report; capture the returned report ID; query the same staging API's pending moderation queue; verify the exact report ID, target preview, and PENDING status. Verify same-reporter duplicate returns the documented conflict and a different reporter can create a separate report. Do not delete the disposable user.
+- The earlier report-visibility anomaly remains unresolved. No production moderation action, role change, or advertising activation is authorized.

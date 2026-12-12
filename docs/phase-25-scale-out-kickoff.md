@@ -225,3 +225,19 @@ No Railway variables or secret values should be opened for this check.
 ## 15. Follow-up instrumentation change — pilot administration route
 
 The invitation-gate branch adds `/api/admin/invitations` to the fixed route-group allowlist and extends the metrics unit test with a fake invitation ID. The metric label remains `GET /api/admin/invitations`; the numeric ID is never exposed. This change will be validated with the branch CI and should be deployed to staging with the invitation feature so the instrumentation continues to cover new API mount points.
+
+
+## 2026-12-12 — staging metrics and runtime status update
+
+- PR #119 and the invitation route-group follow-up are merged to staging. The implementation exposes process-local fixed-bucket latency histograms, p50/p95/p99 upper-bound estimates, replica identity and fixed method/API-prefix route groups. It remains cumulative since process start; there is no cross-replica aggregation, durable retention, rolling window or alerting.
+- PR #122 adds the fixed `/api/admin/invitations` route group without exposing invitation IDs.
+- Railway staging health on 2026-12-12: API 2/2 replicas online; Worker, PostgreSQL and Redis online; zero active warnings/criticals, zero recent deployment failures, no pending environment work. The API /api/status returned HTTP 200 with database and Redis OK.
+- Six-hour idle-window resource snapshots: API average memory about 0.181 GB (max 0.338 GB), PostgreSQL average about 0.078 GB (max 0.131 GB), Redis average about 0.024 GB, Worker average about 0.190 GB (max 0.398 GB). CPU averages were near zero. This is an idle observation only and is not a metrics-overhead benchmark or capacity result.
+
+### Remaining operator validation
+
+1. From a staging ADMIN browser session, inspect `GET /api/admin/metrics` and compare `replicaId` with the `X-Replica-ID` response header on each API replica. Verify route labels are finite and percentile values are labeled upper-bound estimates.
+2. Verify non-ADMIN access is rejected. Do not share cookies or tokens.
+3. Define a no-cost aggregation/retention strategy with replica and restart attribution; no paid observability or plan upgrade is authorized.
+4. Inventory Redis client/command/PubSub metrics, Worker scheduler/lag metrics where semantically valid, PostgreSQL connection/pool waits and query classes without sensitive data.
+5. Build representative workload mixes and generator qualification before requesting any new staging load tier. No additional tier is approved by this status update.
