@@ -205,20 +205,19 @@ async function getFantasyPlayers(season) {
     return players;
 
   } catch (error) {
+    // ESPN may return an edge/CDN denial page. Record only bounded
+    // transport metadata; never log upstream response bodies or HTML.
     console.error(
-      `ESPN fantasy player endpoint failed for ${season}:`,
-      error.response?.status ||
-        error.message
+      `ESPN fantasy player endpoint failed for ${season}.`,
+      {
+        status: Number.isInteger(error.response?.status)
+          ? error.response.status
+          : null,
+        code: typeof error.code === 'string'
+          ? error.code.slice(0, 32)
+          : null
+      }
     );
-
-    if (error.response?.data) {
-      console.error(
-        'ESPN response:',
-        JSON.stringify(
-          error.response.data
-        ).slice(0, 2000)
-      );
-    }
 
     return [];
   }
