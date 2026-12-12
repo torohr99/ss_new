@@ -3,12 +3,12 @@
 **Kickoff date:** 2026-12-12  
 **Status:** Started — architecture inventory and evidence baseline documented; no infrastructure changes authorized or made.  
 **Primary environment:** staging for experiments; production telemetry only for passive observation.  
-**Incremental monthly spending authorization:** $0.  
+**Incremental monthly spending authorization:** no additional spend is approved yet; the operator is open to a costed proposal and must explicitly approve any increase before it is incurred.  
 **Long-term aspiration:** support a million-plus concurrent-user product; this is an architecture objective, not a current capacity claim.
 
 ## 1. Operating constraints and decision rules
 
-1. No production load tests, chaos tests, destructive tests, database changes, schema migrations, or broad launch under this phase without separate explicit approval.
+1. The operator has now explicitly authorized a bounded production pilot and/or production load test in principle. This is not blanket authorization for an unbounded run: first document and agree audience, workload, hard traffic/user caps, monitoring, rollback, operator coverage, and a cost ceiling. No production load test or pilot traffic begins until that run plan is finalized and confirmed. Destructive tests, database changes, schema migrations, and broad launch still require separate explicit approval.
 2. Do not inspect, export, request, or modify Railway variables or secret values. Use existing safe service metrics, health endpoints, deployment metadata, and operator-supplied evidence.
 3. No additional paid service, plan upgrade, external load generator, observability product, or recurring spend. Existing project baseline spend is not an authorization to increase it.
 4. Do not change API/Worker replica counts, pool sizes, Redis topology, database topology, regions, or service architecture merely to pursue a target number. Require a named bottleneck, an expected benefit, a rollback plan, and staging evidence first.
@@ -54,7 +54,7 @@ These are separate bounded experiments and must not be summed into a single conc
 
 ### Historical operating-cost reference
 
-The recorded Railway usage for 2026-11-05 through 2026-12-05 was $6.56 production and $2.97 staging ($9.53 combined), with no backup usage charge in that period. This is historical usage, not a forecast or an approved budget. The operator's incremental spending ceiling remains $0/month. Any proposal that could increase recurring cost must stop for explicit approval before execution.
+The recorded Railway usage for 2026-11-05 through 2026-12-05 was $6.56 production and $2.97 staging ($9.53 combined), with no backup usage charge in that period. This is historical usage, not a forecast or an approved budget. The operator has clarified that $0/month is not necessarily an absolute ceiling. No additional recurring spend is approved yet: any forecasted overage, plan upgrade, paid tool, or recurring service must be costed and presented for explicit approval before execution. Historical spend of $9.53 combined is context only, not a forecast or an approved budget.
 
 ## 4. Phase 25 workstreams and gates
 
@@ -62,7 +62,7 @@ The recorded Railway usage for 2026-11-05 through 2026-12-05 was $6.56 productio
 |---|---|---|---|
 | 25.1 Demand and workload definition | Define what "concurrent" means for SportSmack | Metric dictionary for DAU/WAU/MAU, peak authenticated sessions, HTTP RPS by route, active sockets, active senders, room-size distribution, messages/sec, media bytes, queue age, and geography | Instrumentation tested for correctness, bounded cardinality, privacy, and overhead; real-user metrics reported separately from synthetic tests |
 | 25.2 Runtime observability | Identify which layer saturates first | Per-replica API CPU/RAM/event-loop/in-flight requests; route latency/error rate; pool acquisition wait and DB connections; Redis command/PubSub health; Worker queue age/retries; media/cache/egress | Correlated timestamped telemetry across generator, API replicas, DB, Redis, Worker, and edge; missing data explicitly labeled unknown |
-| 25.3 Scale triggers and guardrails | Avoid reactive or unbounded scale-out | Initial trigger matrix tied to SLOs, sustained duration, headroom, budget, and rollback | Each trigger has owner, action, spend impact, maximum scale, and rollback; no automatic paid scale-up under the current $0 ceiling |
+| 25.3 Scale triggers and guardrails | Avoid reactive or unbounded scale-out | Initial trigger matrix tied to SLOs, sustained duration, headroom, budget, and rollback | Each trigger has owner, action, spend impact, maximum scale, and rollback; no automatic paid scale-up until a specific budget is approved |
 | 25.4 API horizontal scaling | Establish safe stateless API scale-out | Replica budget model including per-process Prisma/Redis clients, rate limits, load-balancer distribution, graceful drain, deployment rollout | Staging scale-out/in with representative mixed traffic, per-replica distribution, DB/Redis connection headroom, and recovery evidence |
 | 25.5 Realtime scaling | Separate connection density from active fan-out | Socket lifecycle, room ownership, sender rates, fan-out amplification, reconnect-storm and adapter telemetry | Intermediate socket tiers with representative room-size skew, active senders, cross-node exactly-once behavior, reconnect and failure recovery |
 | 25.6 Data and cache scaling | Keep PostgreSQL and Redis safe as traffic grows | Connection budget, query inventory, read/write ratios, hot-key and Pub/Sub model, consistency/invalidation requirements | Measured bottleneck and query plans before read replicas, partitioning, cache changes, Redis sharding or managed messaging |
@@ -163,3 +163,41 @@ This is a read-only source review of the staging branch; it does not inspect pro
 6. Validate the overhead under the existing staging baseline before considering any higher load tier.
 
 No instrumentation code, provider configuration, or service topology was changed by this audit.
+
+
+## 12. Phase 25.1 implementation update — 2026-12-12
+
+The first bounded API metrics increment is implemented on branch `phase25-1-api-metrics-contract`:
+
+- Replaced average-only latency visibility with a fixed, process-local latency histogram using 10, 25, 50, 100, 250, 500, 1,000, 2,500, 5,000 ms and +Inf buckets.
+- Exposes p50/p95/p99 **upper-bound estimates** derived from those buckets; values above 5,000 ms are reported as an overflow (`null` percentile bound), not fabricated as an exact quantile.
+- Adds a replica identifier from the existing Railway/Render runtime identity, with a local fallback.
+- Retains process-local request/error/status/slow-request counters and memory snapshot.
+- Adds tests for histogram bucket accumulation, percentile-bound semantics, invalid-duration normalization, bounded status labels, empty snapshots and replica attribution.
+- Adds `npm run test:metrics` to backend CI.
+
+Privacy/cardinality properties: no request URL, route, user ID, email, token, IP, post/comment/message content or SQL data is captured by this metrics module. Histogram dimensions are fixed; status-code keys are bounded by HTTP status values. The counters reset on process restart and remain per-replica; this is not a durable cross-replica time series.
+
+**Validation status:** implementation and CI wiring committed to the PR branch; GitHub Actions validation is pending. No staging deployment, provider setting, environment variable, infrastructure topology, or production behavior has been changed.
+
+### Remaining 25.1 tasks
+
+1. Run CI and correct any failures.
+2. Validate snapshot compatibility with the existing protected admin metrics endpoint and ensure the UI does not mislabel histogram upper bounds as exact percentiles.
+3. Add a fixed allowlist of route groups only after reviewing actual route definitions; arbitrary paths and identifiers remain prohibited.
+4. Define the no-cost aggregation/retention path using already available Railway metrics/logs without accessing variables or adding a paid service.
+5. Add cross-replica and restart-window interpretation to the runbook; measure overhead on the existing staging profile before proposing another load test.
+
+
+### 25.1 follow-on — fixed route-group counters
+
+The implementation now also records request counts by a fixed allowlist of HTTP method + API mount prefix (for example, `GET /api/posts`). Unknown methods are normalized to `OTHER`; unknown paths collapse to a bounded fallback group. Raw paths, path parameters, query strings, usernames, IDs, and content are never returned as metric labels. The group count is therefore bounded by the finite method and prefix lists. Tests explicitly pass fake numeric IDs and arbitrary suffixes and verify they never appear in the snapshot.
+
+This is still process-local, cumulative since process start, and exposed only through the existing ADMIN-protected metrics endpoint. It does not yet provide rolling windows, cross-replica aggregation, durable retention, or SLO alerting.
+
+
+## 13. Current 25.1 implementation scope and verification boundary
+
+The PR now records both fixed latency buckets and fixed method/API-prefix request groups. The server passes only the request method and path to the metrics service; the service emits a finite set of normalized labels and never serializes the original path. The existing `GET /api/admin/metrics` route remains behind both authentication and ADMIN authorization. The new histogram/route-group values are process-local and cumulative since process start; there is no durable aggregation or time-window rollup.
+
+A prior backend CI attempt failed during the PostgreSQL service-container readiness wait before dependency installation or the metrics test step. That was an infrastructure startup/runner cancellation, not a test assertion. A subsequent CI attempt passed on an earlier branch revision; the latest revision still requires its own full CI result before merge. No staging deployment has occurred for these metrics changes.

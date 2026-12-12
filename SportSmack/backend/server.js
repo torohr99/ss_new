@@ -218,7 +218,9 @@ app.use((req, res, next) => {
   
     metrics.recordRequest(
       res.statusCode,
-      durationMs
+      durationMs,
+      req.method,
+      req.path
     );
   });
 

@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-12  
 **Environment:** staging only  
-**Status:** code merged; contact checks passed; moderation authorization test blocked pending identification of an ADMIN account.  
+**Status:** staging ADMIN authorization verified for trohr; post review, dismissal, post removal (including comments/likes), and comment removal verified; one report-visibility anomaly and user/chat/duplicate-report checks remain open.  
 **Production changes:** none.  
 **Incremental spending authorization:** $0/month.
 
@@ -33,7 +33,46 @@ WHERE role = 'ADMIN'
 ORDER BY id;
 ~~~
 
-This query returns no credentials or email addresses and makes no changes. Do not share account passwords or session data. If it returns no rows, there is currently no staging moderator account. Select the intended staging account explicitly before any role update; no role change is authorized by this record.
+This query returns no credentials or email addresses and makes no changes. Do not share account passwords or session data. The operator ran this query and confirmed it returned no rows. The operator then explicitly authorized promoting username `trohr` with email `tor99runner@gmail.com` in staging only. No production account may be changed. The operator ran the guarded staging-only role update and then confirmed `/api/auth/me` returned HTTP 200, username `trohr`, role `ADMIN`. The operator successfully opened `/admin/moderation`, viewed reported posts, removed a disposable test post, and confirmed the post disappeared from the social feed. The SQL UI reported that the statement returned no rows, but the authenticated API response verifies the effective role.
+
+
+
+## 2A. Authorized staging-only role promotion (operator execution required)
+
+The operator has authorized changing only the account whose username is exactly `trohr` and whose email is exactly `tor99runner@gmail.com`, in the staging PostgreSQL database. Because this session has no direct SQL execution tool for the live staging database, the operator must execute this guarded statement in the **staging** database query interface:
+
+~~~sql
+DO $block$
+DECLARE
+  matched_count integer;
+BEGIN
+  SELECT COUNT(*)
+  INTO matched_count
+  FROM "User"
+  WHERE username = 'trohr'
+    AND email = 'tor99runner@gmail.com';
+
+  IF matched_count <> 1 THEN
+    RAISE EXCEPTION
+      'Expected exactly one matching staging user; found %',
+      matched_count;
+  END IF;
+
+  UPDATE "User"
+  SET role = 'ADMIN'
+  WHERE username = 'trohr'
+    AND email = 'tor99runner@gmail.com'
+    AND role <> 'ADMIN';
+END
+$block$;
+
+SELECT username, role
+FROM "User"
+WHERE username = 'trohr'
+  AND email = 'tor99runner@gmail.com';
+~~~
+
+The block aborts without updating anything unless exactly one row matches both identifiers. It changes only the `role` column on that one staging row. Do not run it against production. After it succeeds, sign out/in on the staging frontend and recheck the authenticated `/api/auth/me` response for `username: "trohr"` and `role: "ADMIN"`. This grants broad ADMIN permissions, not moderation-only permissions; a least-privilege moderator role is future work.
 
 ## 3. Manual acceptance test — disposable staging data only
 
@@ -59,8 +98,9 @@ Prerequisites: use the staging Vercel deployment and staging API; sign in as a v
 | PR #117 post-merge staging smoke | Passed | Run #49013928273 |
 | Contact address links | Passed | Operator tested homepage, Privacy Policy and Terms; sent email received |
 | Report submission | Attempted | Operator created/reported a post; no admin queue access yet |
-| Admin authorization | Blocked | No signed-in staging account with confirmed ADMIN role identified yet |
-| Review/dismiss/remove actions | Not tested | Requires ADMIN access and disposable content |
+| Admin authorization | Passed | `/api/auth/me` returned HTTP 200, username `trohr`, role `ADMIN`; moderation queue opened |
+| Report queue and post removal | Passed (partial) | Operator viewed reports, removed a disposable post and confirmed it disappeared from the social feed |
+| Review/dismiss/comment/user/chat and duplicate-report behavior | Not yet tested | Additional disposable reports and target types required |
 | Default-deny ad allowlist | Not implemented/validated | Required before any AdSense application or ad serving |
 
 ## 5. Remaining gates
@@ -72,3 +112,25 @@ Prerequisites: use the staging Vercel deployment and staging API; sign in as a v
 - Continue editorial content, provider/retention verification and legal review before any AdSense application.
 
 No production role, user, content, database or advertising setting has been changed. No Railway variable has been inspected.
+
+
+## 6. Additional operator validation — 2026-12-12
+
+The operator completed the following additional tests on staging using disposable content:
+
+| Test | Result | Observed behavior |
+|---|---|---|
+| Mark Reviewed | Passed | The report was removed from the pending moderation queue; the underlying post correctly remained visible in the social feed. |
+| Dismiss | Passed | The report was dismissed; the underlying post correctly remained visible in the social feed. |
+| Remove post with comment and like | Passed | The post, its comment and its like were all removed. |
+| Remove comment | Passed | The reported comment was removed while its parent post remained. |
+
+**Unresolved report-visibility anomaly:** The operator reported an earlier test post, then reported a later test post. The later report appeared in the pending moderation queue, but the earlier report did not appear even after Refresh. The operator then successfully marked the later report reviewed. The source implementation currently fetches up to 100 PENDING reports ordered oldest-first and the frontend requests the queue with `cache: 'no-store'`; it does not filter by target preview availability. Therefore, the observed ordering is not explained by the intended queue filter alone. We do not yet know whether the earlier report was actually persisted as PENDING in the same staging environment, was resolved elsewhere, or was created against a different API environment. Do not classify report visibility as fully validated until a new uniquely marked report is observed end-to-end and its report ID/status can be correlated.
+
+### Remaining manual tests
+
+- Report a disposable user and verify the report appears with the correct target preview; do not remove or delete the account.
+- Report a disposable Game Hub chat message and verify queue visibility and safe removal.
+- Verify duplicate-report behavior: a second pending report by the same reporter for the same target should return the documented conflict response, while a distinct reporter's report should be independently recorded.
+- Investigate the missing earlier report with a unique test marker and confirm that the frontend's POST response is successful and that the resulting report is present in the same staging API's pending queue.
+- No production moderation actions or data changes.

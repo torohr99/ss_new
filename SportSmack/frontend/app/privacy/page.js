@@ -91,7 +91,7 @@ export default function PrivacyPage() {
         Information is retained for as long as needed to operate the service,
         maintain security, resolve disputes, meet legal obligations, and enforce
         our policies. A detailed retention schedule and a verified account/data
-        deletion request process must be published before broad public launch.
+        deletion request process must be published before broad public launch. An authenticated account-deletion API endpoint exists in the current backend, but there is no user-facing deletion control in Account Settings and its behavior across related records, media objects, and backups has not yet been validated. Until that workflow is verified and documented, contact the privacy address below for account/data requests.
         Some records may need to be retained for security, fraud prevention, or
         legal reasons.
       </p>
