@@ -188,3 +188,10 @@ PR #113 adds structured safe-metadata logging to three backend files. CI and sta
 
 
 **Approximate project-management completion estimate as of 2026-12-12: 60%.** This is not a technical readiness score or launch approval. Post-maintenance PostgreSQL verification and aggregate legacy-token inventory are now complete; the remaining security acceptance, full logging audit, staging rollback rehearsal, and constrained-launch gates still prevent sign-off.
+
+
+## 2026-12-12 — staging rollback rehearsal and logging remediation
+
+The operator successfully rolled back the staging API to the prior successful deployment and redeployed the latest staging commit. The post-deploy status check reported the API, database, and Redis all OK. This completes the staging rollback/recovery rehearsal but does not constitute a database restore or corruption-recovery test.
+
+The Phase 24 logging PR now replaces direct raw error-object logging in additional backend services and socket handlers with allowlisted metadata and removes free-form Prisma error-event messages. Remaining error-message-only diagnostics require review, so repository-wide logging sign-off remains open. Other Phase 24 gates remain profile-image privacy acceptance and live validation, auth-token rollout/backfill confirmation, and operator-approved constrained-launch ceilings.
