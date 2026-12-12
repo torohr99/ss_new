@@ -87,10 +87,11 @@ jobs:
       - name: Check posts routes
         run: node --check routes/posts.js
 
-      - name: Check moderation routes
+      - name: Check moderation routes and report workflows
         run: |
           node --check routes/moderation.js
           node --check routes/adminModeration.js
+          npm run test:moderation-reports
 
 
       - name: Check privacy and media routes
