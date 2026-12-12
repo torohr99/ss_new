@@ -31,8 +31,12 @@ const prismaMock = {
       invitations.push(row);
       return select ? Object.fromEntries(Object.keys(select).filter(key => select[key]).map(key => [key, row[key]])) : row;
     },
-    async findMany() {
-      return invitations.slice().sort((a, b) => b.createdAt - a.createdAt);
+    async findMany({ select }) {
+      return invitations.slice().sort((a, b) => b.createdAt - a.createdAt).map(row =>
+        Object.fromEntries(
+          Object.keys(select).filter(key => select[key]).map(key => [key, row[key]])
+        )
+      );
     },
     async updateMany({ where, data }) {
       const row = invitations.find(candidate => matchesWhere(candidate, where));
