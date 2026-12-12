@@ -162,3 +162,18 @@ A pilot can begin only when every item is true:
 **Operator decisions (2026-12-12):** 25-person cohort and the proposed 10-concurrent / 5 sustained RPS / 10 RPS 60-second burst caps confirmed; read-only production baseline capped at 5 RPS approved; current spending limits retained with no additional spending or upgrade authorized; primary response owner is the operator. A backup responder remains outstanding.
 
 **Current decision:** NO-GO for pilot invitations and production test execution until invitation-gate CI/staging acceptance, exact endpoint/runner procedure, deployment/rollback SHA capture, monitoring readiness, backup responder, and explicit final go are complete. The operator has explicitly authorized the bounded production test in principle; no unbounded production test or write workload is authorized.
+
+
+## 9. Invitation gate implementation branch — 2026-12-12
+
+Branch `phase24-invitation-gate` now contains the first implementation of the server-enforced gate:
+
+- PostgreSQL `Invitation` model and migration. Only SHA-256 token hashes are stored; raw 256-bit tokens are returned once to an authenticated administrator.
+- Administrator-only issue/list/revoke endpoints and an `/admin/invitations` page.
+- Invitations are normalized to a specific email address, expire after seven days, and can be consumed only once. Registration consumes the invitation and creates the user in one serializable database transaction.
+- Signup accepts the invitation code; the generated signup link stores it in the URL fragment and the page removes it from browser history after reading it.
+- The system limits consumed plus currently active invitations to 25. Expired unused or revoked invitations free a slot; consumed invitations continue to count toward the cohort cap.
+- If verification email delivery fails after account creation, the new account is deleted and the invitation is revoked; the operator can issue a replacement.
+- Tests cover missing/mismatched/expired/revoked/used tokens, concurrent replay, email failure cleanup, invitation cap, revocation, and token secrecy.
+
+**Important:** this is an unmerged staging-targeted implementation. The cap limits issued/registered accounts, not unique human beings; the operator must personally verify invitee identity and avoid sharing links. The current admin role is broad `ADMIN`, not least-privilege moderator. No production migration or deployment has occurred. CI and staging acceptance are required before pilot use.
