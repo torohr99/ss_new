@@ -161,3 +161,9 @@ Auth source review confirms hash-first issuance for new verification/reset token
 A second targeted logging sweep now replaces message-only exception logs/provider payloads with allowlisted metadata across the reviewed production runtime services and routes. The work is proposed in PR phase24-error-message-redaction; CI and staging smoke must pass before merge. The staging rollback/recovery rehearsal is complete, and PR #113 was merged to staging after all backend, frontend, Cloudflare Worker, Vercel, and staging smoke checks passed.
 
 A conservative constrained-pilot proposal is 100 concurrent authenticated users, 25 requests/second sustained, 50 requests/second burst for up to five minutes, and no scale-out beyond two API replicas pending review. An operator-set monthly incremental spend ceiling and live Worker validation remain required before a launch decision.
+
+## 2026-12-12 — final logging-sweep merge status
+
+PR #114 (`phase24-error-message-redaction`) was merged into `staging` as commit `4170f2abb481095b85232610d6548c15c5f3fe44` after all required checks passed: backend, frontend, Cloudflare Worker tests/bundle, Vercel status, and staging API/frontend smoke. The staging smoke workflow passed on PR head `62ec1fc85fc24faa84d4207167abaaf52e1f8b39`. This supersedes the earlier note that the second logging sweep was awaiting validation/merge.
+
+The operator's profile-picture public-by-URL acceptance is recorded. Remaining Phase 24 launch blockers are live deployed Worker negative-path verification (requires only the public image URLs, not signing secrets), staging account-recovery verification before retiring legacy token compatibility, and an operator-approved monthly incremental spend ceiling. The proposed constrained-pilot traffic ceilings remain provisional and are not launch authorization. No production deploy, production data change, or production load test was performed.
