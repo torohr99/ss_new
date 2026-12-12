@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const axios = require('axios');
 const cache = require('./cache');
 
@@ -115,10 +116,7 @@ async function getScoreboard(leagueKey) {
 
         return games;
       } catch (error) {
-        console.error(
-          `ESPN API Error fetching scoreboard for ${leagueKey}:`,
-          error.message
-        );
+        console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
 
         return [];
       }
@@ -174,7 +172,7 @@ async function getStandings(leagueKey) {
     await cache.setJson(cacheKey, allStandings, 3600); // Cache for 1 hour
     return allStandings;
   } catch (error) {
-    console.error(`ESPN API Error fetching standings for ${leagueKey}:`, error.message);
+    console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
     return [];
   }
 }
@@ -226,14 +224,14 @@ async function getStandings(leagueKey) {
           details.alternateColor = fallbackTeam.team.alternateColor || '2a2a2a';
         }
       } catch (fallbackErr) {
-        console.error('Error fetching fallback color:', fallbackErr.message);
+        console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(fallbackErr));
       }
     }
 
     await cache.setJson(cacheKey, details, 86400); // cache for 24 hours
     return details;
   } catch (error) {
-    console.error(`ESPN API Error fetching team details for ${teamName}:`, error.message);
+    console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
     return null;
   }
 }
@@ -308,10 +306,7 @@ async function getTeamSchedule(
                * or postseason. Do not let one empty
                * season type break the team's schedule.
                */
-              console.error(
-                `ESPN schedule error for ${league} team ${espnId}, season type ${seasonType}:`,
-                error.message
-              );
+              console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
 
               return [];
             }
@@ -653,10 +648,7 @@ async function getTeamSchedule(
 
     return scheduleData;
   } catch (error) {
-    console.error(
-      `ESPN API Error fetching schedule for team ${espnId}:`,
-      error.message
-    );
+    console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
 
     return null;
   }
@@ -778,10 +770,7 @@ async function getRecentTeamGames(
     return games;
 
   } catch (error) {
-    console.error(
-      `ESPN API Error fetching recent games for ${espnId}:`,
-      error.message
-    );
+    console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
 
     return [];
   }
@@ -806,10 +795,7 @@ async function getLeagueNews(
 
         return response.data.articles || [];
       } catch (error) {
-        console.error(
-          `ESPN API Error fetching news for ${league}:`,
-          error.message
-        );
+        console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
 
         return [];
       }
@@ -842,10 +828,7 @@ async function getTeamNews(
 
         return response.data.articles || [];
       } catch (error) {
-        console.error(
-          `Error fetching team news for ${sport}/${league} team ${teamId}:`,
-          error.message
-        );
+        console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
 
         return [];
       }
@@ -908,19 +891,7 @@ async function getGameSummary(sport, league, gameId) {
     const status =
       error.response?.status || 'unknown';
 
-    const responseMessage =
-      error.response?.data
-        ? JSON.stringify(
-            error.response.data
-          ).slice(0, 500)
-        : '';
-
-    console.error(
-      `ESPN API Error fetching game summary for ` +
-      `${sport}/${league}/${gameId}: ` +
-      `HTTP ${status} ${error.message}` +
-      `${responseMessage ? ` | ${responseMessage}` : ''}`
-    );
+    console.error('ESPN game summary request failed; details redacted:', { status, error: safeErrorMetadata(error) });
 
     /*
      * A single ESPN event can occasionally be
