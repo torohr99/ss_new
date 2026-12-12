@@ -241,3 +241,6 @@ An inert default-deny page eligibility helper and frontend CI tests have been ad
 - **Phase 25:** PR #119 metrics code is merged and deployed to staging. Per-replica metrics remain process-local and require authenticated operator inspection; no aggregation, historical retention or alerting exists.
 - **Phase 26:** account deletion remains unverified and unavailable as a self-service capability; disposable relation-by-relation staging tests and R2/backup retention review remain.
 - **Phase 27:** operator manually verified review, dismiss, post removal with dependent likes/comments, and comment removal. Automated report-route tests are being added for USER and GAME_MESSAGE targets, duplicate reports and queue previews. The previously missing report remains unresolved until a report ID/status is correlated in staging.
+
+
+- **Production baseline prepared:** `SportSmack/load-tests/phase24-production-readonly-baseline.js` is hard-pinned to the production API and runs only GET `/api/status` with a 1→5 RPS, 10-minute ramp. It checks API, PostgreSQL and Redis health and aborts on latency/error thresholds. It has not been run; this is a dependency-health baseline, not a user-journey capacity certification.
