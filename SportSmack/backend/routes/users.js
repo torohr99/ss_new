@@ -5,6 +5,7 @@ const sportsApi = require('../services/sportsApi');
 const bcrypt = require('bcrypt');
 
 const prisma = require('../lib/prisma');
+const logger = require('../lib/logger');
 const cache = require('../services/cache');
 const { validateMediaUrlForUser } = require('../services/mediaUrls');
 const safeErrorMetadata = require('../lib/safeErrorMetadata');
@@ -80,7 +81,7 @@ router.get('/search', async (req, res) => {
 
     res.json(users);
   } catch (error) {
-    console.error(error);
+    logger.error({ error: safeErrorMetadata(error) }, "User route operation failed");
     res.status(500).json({ message: 'Server error during search' });
   }
 });
@@ -102,7 +103,7 @@ router.get('/requests', async (req, res) => {
     });
     res.json(requests);
   } catch (error) {
-    console.error(error);
+    logger.error({ error: safeErrorMetadata(error) }, "User route operation failed");
     res.status(500).json({ message: 'Server error fetching requests' });
   }
 });
@@ -158,7 +159,7 @@ router.get('/:id', async (req, res) => {
 
     res.json({ ...user, relationship });
   } catch (error) {
-    console.error(error);
+    logger.error({ error: safeErrorMetadata(error) }, "User route operation failed");
     res.status(500).json({ message: 'Server error fetching user' });
   }
 });
@@ -224,7 +225,7 @@ router.get('/:id/activity', async (req, res) => {
       nextCursor: posts.length === take ? posts[posts.length - 1].id : null
     });
   } catch (error) {
-    console.error('PROFILE ACTIVITY ERROR:', safeErrorMetadata(error));
+    logger.error({ error: safeErrorMetadata(error) }, "PROFILE ACTIVITY ERROR");
     return res.status(500).json({ message: 'Unable to load profile activity.' });
   }
 });
@@ -256,7 +257,7 @@ router.get('/:id/friends', async (req, res) => {
 
     res.json(friendsList);
   } catch (error) {
-    console.error(error);
+    logger.error({ error: safeErrorMetadata(error) }, "User route operation failed");
     res.status(500).json({ message: 'Server error fetching friends' });
   }
 });
@@ -356,10 +357,7 @@ router.post('/:id/friend', async (req, res) => {
 
     return res.status(201).json(friendship);
   } catch (error) {
-    console.error(
-      'SEND FRIEND REQUEST ERROR:',
-      error
-    );
+    logger.error({ error: safeErrorMetadata(error) }, "SEND FRIEND REQUEST ERROR");
 
     return res.status(500).json({
       message: 'Server error sending request'
@@ -414,10 +412,7 @@ router.put('/:id/friend', async (req, res) => {
 
     return res.json(updated);
   } catch (error) {
-    console.error(
-      'ACCEPT FRIEND REQUEST ERROR:',
-      error
-    );
+    logger.error({ error: safeErrorMetadata(error) }, "ACCEPT FRIEND REQUEST ERROR");
 
     return res.status(500).json({
       message: 'Server error accepting request'
@@ -451,7 +446,7 @@ router.delete('/:id/friend', async (req, res) => {
 
     res.json({ message: 'Relationship deleted' });
   } catch (error) {
-    console.error(error);
+    logger.error({ error: safeErrorMetadata(error) }, "User route operation failed");
     res.status(500).json({ message: 'Server error deleting relationship' });
   }
 });
@@ -509,7 +504,7 @@ router.post('/me/teams', async (req, res) => {
 
     res.status(200).json({ message: 'Teams saved successfully' });
   } catch (error) {
-    console.error(error);
+    logger.error({ error: safeErrorMetadata(error) }, "User route operation failed");
     res.status(500).json({ message: 'Server error saving teams' });
   }
 });
@@ -628,10 +623,7 @@ router.get('/feed/news', async (req, res) => {
                 '#'
             }));
           } catch (error) {
-            console.error(
-              `Failed to load news for ${team.name}:`,
-              error.message
-            );
+            logger.error({ error: safeErrorMetadata(error) }, "User route operation failed");
 
             return [];
           }
@@ -660,10 +652,7 @@ router.get('/feed/news', async (req, res) => {
       uniqueNews.slice(0, 30)
     );
   } catch (error) {
-    console.error(
-      'Server error fetching news feed:',
-      error
-    );
+    logger.error({ error: safeErrorMetadata(error) }, "Server error fetching news feed");
 
     return res.status(500).json({
       message:
@@ -716,7 +705,7 @@ router.put('/me', async (req, res) => {
 
     res.json(updatedUser);
   } catch (error) {
-    console.error(error);
+    logger.error({ error: safeErrorMetadata(error) }, "User route operation failed");
     res.status(500).json({ message: 'Server error updating profile' });
   }
 });
@@ -753,10 +742,8 @@ router.delete(
       });
     } catch (error) {
       logger.error(
-        'Account deletion failed',
-        {
-          error
-        }
+        { error: safeErrorMetadata(error) },
+        'Account deletion failed'
       );
 
       return res.status(500).json({
@@ -777,7 +764,7 @@ router.get('/me/badges', async (req, res) => {
     });
     res.json(badges);
   } catch (error) {
-    console.error(error);
+    logger.error({ error: safeErrorMetadata(error) }, "User route operation failed");
     res.status(500).json({ message: 'Server error fetching badges' });
   }
 });
@@ -795,7 +782,7 @@ router.get('/:id/badges', async (req, res) => {
     });
     res.json(badges);
   } catch (error) {
-    console.error(error);
+    logger.error({ error: safeErrorMetadata(error) }, "User route operation failed");
     res.status(500).json({ message: 'Server error fetching badges' });
   }
 });
@@ -839,10 +826,7 @@ router.get('/me/notifications', async (req, res) => {
       unreadCount
     });
   } catch (error) {
-    console.error(
-      'FETCH NOTIFICATIONS ERROR:',
-      error
-    );
+    logger.error({ error: safeErrorMetadata(error) }, "FETCH NOTIFICATIONS ERROR");
 
     return res.status(500).json({
       message:
@@ -892,10 +876,7 @@ router.put(
 
       return res.json(updated);
     } catch (error) {
-      console.error(
-        'MARK NOTIFICATION READ ERROR:',
-        error
-      );
+      logger.error({ error: safeErrorMetadata(error) }, "MARK NOTIFICATION READ ERROR");
 
       return res.status(500).json({
         message:
@@ -927,10 +908,7 @@ router.put(
         updated: result.count
       });
     } catch (error) {
-      console.error(
-        'MARK ALL NOTIFICATIONS READ ERROR:',
-        error
-      );
+      logger.error({ error: safeErrorMetadata(error) }, "MARK ALL NOTIFICATIONS READ ERROR");
 
       return res.status(500).json({
         message:
@@ -1180,10 +1158,7 @@ router.get(
                     }
                   };
                 } catch (error) {
-                  console.error(
-                    `Failed to load team details for ${team.name}:`,
-                    error.message
-                  );
+                  logger.error({ error: safeErrorMetadata(error) }, "User route operation failed");
 
                   return null;
                 }
@@ -1198,10 +1173,7 @@ router.get(
         teamDetailsList
       );
     } catch (error) {
-      console.error(
-        'Error fetching team details:',
-        error
-      );
+      logger.error({ error: safeErrorMetadata(error) }, "Error fetching team details");
 
       return res.status(500).json({
         message:

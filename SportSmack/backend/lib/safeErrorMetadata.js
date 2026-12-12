@@ -1,3 +1,4 @@
+// Keep logs limited to stable, allowlisted error metadata; never serialize messages, stacks, causes, or response payloads.
 function safeErrorMetadata(error) {
   const metadata = {};
 

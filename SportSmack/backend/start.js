@@ -1,6 +1,7 @@
 const { spawn } = require('child_process');
 
 const logger = require('./lib/logger');
+const safeErrorMetadata = require('./lib/safeErrorMetadata');
 const superviseChildren = require('./lib/processSupervisor');
 
 function envFlag(name, defaultValue = true) {
@@ -54,14 +55,14 @@ try {
     startProcess('SportSmack worker', 'worker.js');
   }
 } catch (error) {
-  logger.error('Failed to start a SportSmack child process.', { error });
+  logger.error('Failed to start a SportSmack child process.', { error: safeErrorMetadata(error) });
 
   for (const { child } of children) {
     try {
       child.kill('SIGTERM');
     } catch (killError) {
       logger.error('Failed to stop a partially started child process.', {
-        error: killError
+        error: safeErrorMetadata(killError)
       });
     }
   }

@@ -1,4 +1,5 @@
 const prisma = require('../lib/prisma');
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const jwt = require('jsonwebtoken');
 const {
   generateWeeklyMatchups
@@ -76,7 +77,7 @@ function setupFantasySockets(io) {
       socket.user = user;
       next();
     } catch (err) {
-      console.error('Socket Auth Error (Fantasy):', err);
+      console.error('Socket Auth Error (Fantasy):', safeErrorMetadata(err));
       next(new Error('Authentication error'));
     }
   });
@@ -343,8 +344,7 @@ function setupFantasySockets(io) {
                 );
               } catch (matchupError) {
                 console.error(
-                  `Failed to generate Week 1 matchups for league ${currentLeague.id}:`,
-                  matchupError
+                  `Failed to generate Week 1 matchups for league ${currentLeague.id}:`, safeErrorMetadata(matchupError)
                 );
               }
             }
@@ -363,15 +363,13 @@ function setupFantasySockets(io) {
             }
           } catch (err) {
             console.error(
-              'Bot turn execution error:',
-              err
+              'Bot turn execution error:', safeErrorMetadata(err)
             );
           }
         }, 1500);
       } catch (err) {
         console.error(
-          'Bot turn error:',
-          err
+          'Bot turn error:', safeErrorMetadata(err)
         );
       }
     };
@@ -439,8 +437,7 @@ function setupFantasySockets(io) {
           }
         } catch (err) {
           console.error(
-            'Error joining fantasy draft:',
-            err
+            'Error joining fantasy draft:', safeErrorMetadata(err)
           );
 
           socket.emit('draft_error', {
@@ -579,8 +576,7 @@ function setupFantasySockets(io) {
           processBotTurn(parsedLeagueId);
         } catch (err) {
           console.error(
-            'Error starting draft:',
-            err
+            'Error starting draft:', safeErrorMetadata(err)
           );
 
           socket.emit('draft_error', {
@@ -811,8 +807,7 @@ function setupFantasySockets(io) {
               );
             } catch (matchupError) {
               console.error(
-                `Failed to generate Week 1 matchups for league ${league.id}:`,
-                matchupError
+                `Failed to generate Week 1 matchups for league ${league.id}:`, safeErrorMetadata(matchupError)
               );
             }
           }
@@ -831,8 +826,7 @@ function setupFantasySockets(io) {
           }
         } catch (err) {
           console.error(
-            'Error recording pick:',
-            err
+            'Error recording pick:', safeErrorMetadata(err)
           );
 
           // Handle duplicate draft/roster entries cleanly.

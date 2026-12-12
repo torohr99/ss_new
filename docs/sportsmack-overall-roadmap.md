@@ -176,3 +176,22 @@ The operator disabled the staging diagnostic feature, deleted its key, redeploye
 
 
 The December 12 source recheck closes no additional runtime gates, but narrows the outstanding privacy/security decisions: post images are protected by authenticated API privacy checks plus signed Worker reads; profile images alone are public-by-URL and may remain in a browser cache for up to 24 hours. Legacy plaintext verification/reset token compatibility remains in source (verification includes a null-expiry fallback), and raw error-object logging still exists in backend files outside the scoped review. Keep these items open pending operator acceptance and a tested migration/remediation plan.
+
+
+## 2026-12-12 — Phase 24 post-maintenance and security status
+
+The operator completed scheduled PostgreSQL maintenance on production and staging. Both PostgreSQL 18.7 services and both APIs (2/2 replicas) are online; Workers and Redis are online; no recent failed deployments or active database warnings/criticals were reported. Post-restart Prisma E57P01 connection-termination messages were transient and expected during the database shutdown; both databases subsequently accepted connections. Production has a small dead-tuple count in FantasyPlayerWeeklyScore that should be left to autovacuum rather than manually vacuumed now.
+
+Production aggregate token counts found zero legacy verification rows and one expired legacy reset-token row; there are no unexpired legacy reset tokens, no expiry-less legacy rows, and no hash rows currently stored. Token values were not selected. Preserve auth compatibility until the hash-first rollout/backfill and recovery behavior are confirmed; any production data cleanup requires separate approval.
+
+PR #113 adds structured safe-metadata logging to three backend files. CI and staging smoke passed, but Vercel remained pending at last observation, so it has not been merged. The approved staging rollback rehearsal is still pending because the Railway redeploy connector rejected the verified service ID; no rollback was performed. Phase 24 remains in progress and is not a broad-launch or million-concurrency certification. Remaining launch gates include the rollback/recovery rehearsal, broader sensitive-data logging audit, profile-image policy acceptance and deployed Media Worker validation, auth-token rollout confirmation, and explicit traffic/concurrency and spend ceilings.
+
+
+**Approximate project-management completion estimate as of 2026-12-12: 60%.** This is not a technical readiness score or launch approval. Post-maintenance PostgreSQL verification and aggregate legacy-token inventory are now complete; the remaining security acceptance, full logging audit, staging rollback rehearsal, and constrained-launch gates still prevent sign-off.
+
+
+## 2026-12-12 — staging rollback rehearsal and logging remediation
+
+The operator successfully rolled back the staging API to the prior successful deployment and redeployed the latest staging commit. The post-deploy status check reported the API, database, and Redis all OK. This completes the staging rollback/recovery rehearsal but does not constitute a database restore or corruption-recovery test.
+
+The Phase 24 logging PR now replaces direct raw error-object logging in additional backend services and socket handlers with allowlisted metadata and removes free-form Prisma error-event messages. Remaining error-message-only diagnostics require review, so repository-wide logging sign-off remains open. Other Phase 24 gates remain profile-image privacy acceptance and live validation, auth-token rollout/backfill confirmation, and operator-approved constrained-launch ceilings.

@@ -1,5 +1,7 @@
 const prisma =
   require('../lib/prisma');
+const logger = require('../lib/logger');
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 
 async function adminMiddleware(
   req,
@@ -36,10 +38,7 @@ async function adminMiddleware(
 
     next();
   } catch (error) {
-    console.error(
-      'Admin middleware error:',
-      error
-    );
+    logger.error({ error: safeErrorMetadata(error) }, "Admin middleware error");
 
     return res.status(500).json({
       message:

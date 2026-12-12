@@ -132,3 +132,22 @@ The operator disabled the staging proxy-diagnostic feature, deleted its key, red
 
 
 The December 12 focused source recheck clarifies that post images require authenticated API privacy checks and a 30-second signed Worker read; only profile images are public-by-URL, with a 24-hour client cache directive. The current Worker checks R2 object existence before its Cache API lookup, so subsequent Worker requests after deletion return 404; a browser/client may retain a previously delivered profile image for up to the 24-hour cache period. Auth routes still accept legacy plaintext token fields (including a null-expiry verification fallback), and repository-wide logging review remains open because raw error-object logging exists in backend paths outside the scoped safe-metadata review. Details are in the Phase 24 checklist and media adversarial review.
+
+
+## 2026-12-12 — Phase 24 PostgreSQL, auth-token, logging, and rollback update
+
+The operator manually completed scheduled PostgreSQL maintenance in both environments. Post-maintenance checks show production and staging PostgreSQL 18.7 online, both APIs 2/2 online, and Workers/Redis online, with no recent failed deployments or active DB warnings/criticals in the latest environment status. Production and staging each showed 100% cache-hit ratio, zero deadlocks, zero temp files, and zero blocked queries. The restart generated expected transient Prisma SQLSTATE E57P01 disconnects; both databases subsequently accepted connections. Production's small FantasyPlayerWeeklyScore dead-tuple count is not an emergency; autovacuum should continue normally.
+
+Aggregate production token counts show zero legacy verification tokens, one legacy plaintext reset token (expired), zero unexpired/no-expiry legacy reset tokens, and zero token hashes currently stored. No token values were accessed. This is not a reason to remove compatibility paths without confirming rollout/backfill and account-recovery behavior; the one expired row may be eligible for a narrowly scoped cleanup only with explicit production data-change approval.
+
+PR #113 adds allowlisted structured error logging to three backend files. Backend/frontend/Worker CI and staging smoke passed; Vercel status was still pending at last observation, so the PR remains unmerged. A staging rollback/recovery rehearsal was approved by the operator, but the Railway redeploy connector rejected the exact service ID as not found in the project despite independent status/deployment listings confirming it. No deployment change occurred; complete the rehearsal using an authorized Railway CLI/dashboard action. Phase 24 remains open for the wider logging audit, profile-image privacy acceptance/live Worker validation, auth rollout confirmation, rollback rehearsal, and operator-approved constrained-launch traffic/spend ceilings. No production load test or broad launch is authorized.
+
+
+**Approximate project-management completion estimate as of 2026-12-12: 60%.** This is not a technical readiness score or launch approval. Post-maintenance PostgreSQL verification and aggregate legacy-token inventory are now complete; the remaining security acceptance, full logging audit, staging rollback rehearsal, and constrained-launch gates still prevent sign-off.
+
+
+## 2026-12-12 — staging recovery rehearsal completed
+
+The operator reports a successful staging API rollback to the prior successful deployment followed by a successful deploy of the latest staging commit. The post-recovery `/api/status` response reported status, database, and Redis all OK (timestamp 2026-12-12T18:00:40.230Z; uptime 13 seconds). This closes the staging deployment rollback/recovery rehearsal gate; it is not a database restore or proof of recovery from data corruption.
+
+PR #113's safe logging remediation was broadened to cover raw error-object logging in the teams/users/admin paths, cache service, fantasy/chat socket handlers, fantasy seeder, process launcher, and Prisma error event logging. Remaining free-form `error.message` diagnostics still need review, so the full repository-wide logging audit remains open. The expanded PR's checks must pass before merge. Profile-image privacy acceptance/live validation, auth-token rollout/backfill decision, and constrained-launch traffic/spend ceilings remain outstanding.
