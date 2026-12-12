@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 'use strict';
 
 const axios = require('axios');
@@ -712,10 +713,7 @@ async function generateGamePoll(
           `Gemini rate limit reached for poll ${league}/${gameId}; global AI backoff activated.`
         );
       } else {
-        console.error(
-          `AI poll generation failed for ${league}/${gameId}:`,
-          error.message
-        );
+        console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
       }
   
       /*

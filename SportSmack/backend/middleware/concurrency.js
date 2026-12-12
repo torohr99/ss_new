@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const redis =
   require('../lib/redis');
 
@@ -137,10 +138,7 @@ function createConcurrencyLimiter({
             acquiredSlot.token
           );
         } catch (error) {
-          console.error(
-            'Distributed concurrency release failed:',
-            error.message
-          );
+          console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
         }
       };
 
@@ -178,10 +176,7 @@ function createConcurrencyLimiter({
         }
       }
 
-      console.error(
-        'Distributed concurrency limiter failed:',
-        error.message
-      );
+      console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
 
       return res.status(503).json({
         success: false,

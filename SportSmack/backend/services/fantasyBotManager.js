@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const prisma = require('../lib/prisma');
 
 const {
@@ -332,10 +333,7 @@ async function processBotTransactions() {
           });
         }
       } catch (error) {
-        console.error(
-          `Fantasy bot transaction failed for team ${botTeam.id}:`,
-          error.message
-        );
+        console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
       }
     }
   }

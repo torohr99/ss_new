@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 'use strict';
 
 const axios = require('axios');
@@ -62,10 +63,7 @@ class EntityDb {
 
       return response.data?.results || [];
     } catch (error) {
-      console.error(
-        `ESPN entity search failed for "${query}":`,
-        error.message
-      );
+      console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
       return [];
     }
   }

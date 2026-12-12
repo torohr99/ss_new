@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const axios = require('axios');
 
 const cache = require('./cache');
@@ -97,11 +98,7 @@ async function loadWeekSchedule(
         return Number.isFinite(timestamp);
       });
   } catch (error) {
-    console.error(
-      `ESPN NFL schedule error for ` +
-      `${season} Week ${weekNumber}:`,
-      error.message
-    );
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
 
     return [];
   }

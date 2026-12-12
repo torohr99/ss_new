@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const express = require('express');
 const router = express.Router();
 const sportsApi = require('../services/sportsApi');
@@ -59,10 +60,7 @@ router.get(
 
       res.json(result);
     } catch (error) {
-      console.error(
-        'Post-game AI analysis error:',
-        error.message
-      );
+      console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
 
       res.status(503).json({
         success: false,
@@ -115,10 +113,7 @@ router.post(
 
       res.json(result);
     } catch (error) {
-      console.error(
-        'Game assistant error:',
-        error.message
-      );
+      console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
 
       res.status(503).json({
         success: false,
@@ -158,10 +153,7 @@ router.get(
 
       res.json(result);
     } catch (error) {
-      console.error(
-        'AI pregame analysis error:',
-        error.response?.data || error.message
-      );
+      console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
 
       res.status(503).json({
         success: false,
@@ -263,7 +255,7 @@ router.get('/:league/:gameId/timeline', async (req, res) => {
 
     res.json({ status, timeline, winProbability: summary.winprobability || [] });
   } catch (error) {
-    console.error('Error fetching timeline:', error.message);
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
     res.status(500).json({ message: 'Server error fetching timeline' });
   }
 });
@@ -289,7 +281,7 @@ router.get('/:league/:gameId/stats', async (req, res) => {
         }
       });
     } catch (e) {
-      console.error('Error attaching team records:', e.message);
+      console.error('Backend operation failed; details redacted:', safeErrorMetadata(e));
     }
 
     res.json({
@@ -298,7 +290,7 @@ router.get('/:league/:gameId/stats', async (req, res) => {
       competitors: summary.header?.competitions?.[0]?.competitors || [] // Need competitors for team names/logos if boxscore is empty
     });
   } catch (error) {
-    console.error('Error fetching stats:', error.message);
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
     res.status(500).json({ message: 'Server error fetching stats' });
   }
 });
@@ -356,7 +348,7 @@ router.get('/:league/:gameId/polls', async (req, res) => {
 
     res.json(polls);
   } catch (error) {
-    console.error('Error fetching polls:', error.message);
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
     res.status(500).json({ message: 'Server error fetching polls' });
   }
 });

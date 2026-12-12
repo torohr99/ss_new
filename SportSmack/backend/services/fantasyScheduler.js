@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const prisma = require('../lib/prisma');
 const fantasyStats =
   require('./fantasyStats');
@@ -222,10 +223,7 @@ async function scoreActiveLeagues() {
             !weekComplete
           );
         } catch (error) {
-          console.error(
-            `Fantasy scoring failed for league ${item.leagueId}, week ${item.weekNumber}:`,
-            error.message
-          );
+          console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
         }
       }
 
@@ -242,10 +240,7 @@ async function scoreActiveLeagues() {
       }
     }
   } catch (error) {
-    console.error(
-      'Fantasy scheduler error:',
-      error.message
-    );
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
   }
 }
 
@@ -264,10 +259,7 @@ async function runFantasySchedulerCycle() {
       await processBotTransactions();
       await syncCurrentFantasySeason();
     } catch (error) {
-      console.error(
-        'Fantasy scheduler cycle failed:',
-        error.message
-      );
+      console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
     }
   })();
 
@@ -344,10 +336,7 @@ async function processDueWaivers() {
       );
     }
   } catch (err) {
-    console.error(
-      'Automatic waiver processing failed:',
-      err.message
-    );
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(err));
   }
 }
 

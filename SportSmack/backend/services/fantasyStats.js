@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const axios = require('axios');
 const {
   Prisma
@@ -655,10 +656,7 @@ async function getWeeklyStatsUncached(
         }
       }
     } catch (error) {
-      console.error(
-        `Fantasy stats error for event ${eventId}:`,
-        error.message
-      );
+      console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
     }
   }
 
@@ -1259,10 +1257,7 @@ async function isWeekComplete(
       return state === 'post';
     });
   } catch (error) {
-    console.error(
-      `Could not determine completion of week ${weekNumber}:`,
-      error.message
-    );
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
 
     return false;
   }

@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const express = require('express');
 const router = express.Router();
 const authMiddleware = require('../middleware/auth');
@@ -52,7 +53,7 @@ router.get('/:league/game/:gameId', authMiddleware, async (req, res) => {
     
     res.json(data);
   } catch (error) {
-    console.error('Error fetching game summary:', error.message);
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
     res.status(500).json({ message: 'Server error fetching game summary' });
   }
 });
@@ -147,7 +148,7 @@ ${predictionText} Expect a tight contest early on, with the favored team looking
 
     res.json({ analysis: analysisText });
   } catch (error) {
-    console.error('Error generating AI analysis:', error.message);
+    console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
     res.status(500).json({ message: 'Server error generating analysis' });
   }
 });

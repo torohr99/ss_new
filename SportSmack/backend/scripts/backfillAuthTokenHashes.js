@@ -1,6 +1,7 @@
 require('dotenv').config();
 
 const prisma = require('../lib/prisma');
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const {
   hashAuthToken,
   isValidAuthToken,
@@ -122,7 +123,7 @@ if (require.main === module) {
       console.log('Run again after the application rollout to catch concurrent legacy writes.');
     })
     .catch(error => {
-      console.error('Auth token hash backfill failed:', error.message);
+      console.error('Auth token hash backfill failed; details redacted:', safeErrorMetadata(error));
       process.exitCode = 1;
     })
     .finally(async () => {

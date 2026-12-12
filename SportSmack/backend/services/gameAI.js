@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 'use strict';
 
 const axios = require('axios');
@@ -165,18 +166,7 @@ async function generateCachedAnalysis(
           error.response?.status ||
           'unknown';
 
-        const providerMessage =
-          error.response?.data
-            ? JSON.stringify(
-                error.response.data
-              ).slice(0, 500)
-            : '';
-
-        console.error(
-          `Gemini AI generation failed for ${league}/${gameId}: ` +
-          `HTTP ${status} ${error.message}` +
-          `${providerMessage ? ` | ${providerMessage}` : ''}`
-        );
+        console.error('Gemini AI generation failed; details redacted:', { status, error: safeErrorMetadata(error) });
 
         /*
          * IMPORTANT:
