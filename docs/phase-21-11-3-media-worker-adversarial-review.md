@@ -103,3 +103,15 @@ Still required before marking 21.11.3 complete:
 ## Completion criteria
 
 Do not mark Phase 21.11.3 complete until the CI test suite and Wrangler dry run pass, the public-image access model is confirmed, cache deletion semantics have an approved and tested resolution, and the staging-only R2 tests pass. Production deployment remains separately gated and unauthorized by this document.
+
+
+## 2026-12-12 — current-source clarification (supersedes stale cache/public-read notes above)
+
+A fresh source review of `SportSmack/media-worker/src/index.js`, `SportSmack/backend/routes/media.js`, and the current README clarifies the current access model:
+
+- Profile images (`purpose=profile`) are intentionally public-by-URL to anyone who knows the object URL/key. Worker responses set `Cache-Control: public, max-age=86400` (24 hours).
+- Post images (`purpose=post`) are not public-by-URL. The authenticated API checks the viewer's current post privacy/block access and proxies the image using a 30-second signed read. The Worker independently requires the matching signed `action=read`, `purpose=post`, object key, owner, and expiry.
+- `handleImage` checks `MEDIA_BUCKET.get(key)` and object existence **before** consulting `caches.default.match`. After R2 deletion, subsequent Worker requests return 404 before a previously cached Worker variant can be returned. Therefore the earlier claim that another data center's Worker Cache API can continue serving a deleted object for the remaining cache lifetime does not describe this current request order. The local `caches.default.delete` calls may still be data-center-local, but the R2 existence check gates delivery.
+- A browser/client that already received a public profile image can retain it under the 24-hour `max-age`; immediate purge from client caches is not guaranteed. The R2 upload object's `httpMetadata.cacheControl` is set to one year, but the Worker constructs the delivered response itself and sets the response cache directive to 24 hours.
+
+This is source-level clarification only. Real R2 conditional writes, deployed Worker resize behavior, deletion behavior across regions, and cache behavior have not yet been validated against the live Cloudflare account. Operator acceptance of public-by-URL profile images and the 24-hour client-cache window remains required. Post-image privacy is enforced by the current source path described above.
