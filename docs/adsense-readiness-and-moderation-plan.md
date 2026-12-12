@@ -98,3 +98,8 @@ The contact can later be changed centrally by setting the Vercel build-time envi
 - Operator attempted to report a post but could not access /admin/moderation. Source review confirms the page and backend require the database role ADMIN; there is no separate MODERATOR role. The UI copy is being clarified to state the exact role requirement.
 - No moderator account names are recorded in source/docs; the normal seed script creates teams, not admin users. The live staging account table has not been queried and no account role has been changed. See phase27-moderation-validation.md for safe read-only role checks and the disposable-content acceptance procedure.
 - The default-deny advertising allowlist is still required. No AdSense code or live ads are enabled.
+
+
+## Default-deny code control — Phase 27
+
+The frontend now contains an inert page eligibility helper at `SportSmack/frontend/lib/ads/pageEligibility.mjs`. Its approved path set is intentionally empty, so every route is ineligible by default, including the editorial `/insights` page. It does not load AdSense, create ad slots, or enable advertising. A future route must be added only after an explicit human content/policy review and operator approval. Frontend CI tests assert that public, UGC, authenticated, admin, account, and legal routes all remain denied until that approval is made.
