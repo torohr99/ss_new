@@ -31,9 +31,13 @@ export default function PostCard({ post }) {
   const [showReportForm, setShowReportForm] =
     useState(false);
   
-  const [reportReason, setReportReason] =
-    useState('SPAM');
-  
+  const [reportReason, setReportReason] = useState('SPAM');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportTarget, setReportTarget] = useState({
+    targetType: 'POST',
+    targetId: post.id
+  });
+
   const [moderationMessage, setModerationMessage] =
     useState('');
 
@@ -272,48 +276,44 @@ export default function PostCard({ post }) {
     }
   };
   
+  const openReportForm = (targetType, targetId) => {
+    setReportTarget({ targetType, targetId });
+    setReportReason('SPAM');
+    setReportDetails('');
+    setShowReportForm(true);
+    setShowModerationMenu(false);
+  };
+
   const reportPost = async () => {
     try {
       const API_URL =
         process.env.NEXT_PUBLIC_API_URL ||
         'http://localhost:5000';
-  
+
       const response = await fetch(
         `${API_URL}/api/moderation/report`,
         {
           method: 'POST',
-          headers: {
-            'Content-Type':
-              'application/json'
-          },
+          headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body: JSON.stringify({
-            targetType: 'POST',
-            targetId: post.id,
-            reason: reportReason
+            ...reportTarget,
+            reason: reportReason,
+            details: reportDetails.trim()
           })
         }
       );
-  
-      const data =
-        await response.json();
-  
+
+      const data = await response.json();
       if (!response.ok) {
-        throw new Error(
-          data.message ||
-          'Failed to report post.'
-        );
+        throw new Error(data.message || 'Failed to submit report.');
       }
-  
-      setModerationMessage(
-        'Report submitted.'
-      );
+
+      setModerationMessage('Report submitted. Thank you for helping keep SportSmack safe.');
       setShowReportForm(false);
-      setShowModerationMenu(false);
+      setReportDetails('');
     } catch (error) {
-      setModerationMessage(
-        error.message
-      );
+      setModerationMessage(error.message || 'Failed to submit report.');
     }
   };
   
@@ -362,27 +362,26 @@ export default function PostCard({ post }) {
                     : 'Delete post'}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={blockAuthor}
-              >
-                Block user
-              </button>
-        
-              <button
-                type="button"
-                onClick={() =>
-                  setShowReportForm(true)
-                }
-              >
-                Report post
-              </button>
+              {!post.canDelete && (
+                <>
+                  <button type="button" onClick={blockAuthor}>
+                    Block user
+                  </button>
+                  <button type="button" onClick={() => openReportForm('USER', post.user.id)}>
+                    Report user
+                  </button>
+                  <button type="button" onClick={() => openReportForm('POST', post.id)}>
+                    Report post
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
       </div>
       {showReportForm && (
         <div className="report-form">
+          <p>Reporting {reportTarget.targetType.toLowerCase().replace('_', ' ')}.</p>
           <label>
             Report reason
           </label>
@@ -421,6 +420,18 @@ export default function PostCard({ post }) {
             </option>
           </select>
       
+          <label htmlFor={`report-details-${post.id}`}>
+            Additional details (optional)
+          </label>
+          <textarea
+            id={`report-details-${post.id}`}
+            value={reportDetails}
+            onChange={event => setReportDetails(event.target.value.slice(0, 1000))}
+            maxLength={1000}
+            rows={3}
+            placeholder="Tell the moderation team what happened."
+          />
+
           <button
             type="button"
             onClick={reportPost}
@@ -495,10 +506,18 @@ export default function PostCard({ post }) {
                     <div className="comment-author">
                       {c.user.username}
                     </div>
-                
+
                     <div className="comment-text">
                       {c.content}
                     </div>
+
+                    <button
+                      type="button"
+                      className="comment-delete-button"
+                      onClick={() => openReportForm('COMMENT', c.id)}
+                    >
+                      Report comment
+                    </button>
                 
                     {c.canDelete && (
                       <button
