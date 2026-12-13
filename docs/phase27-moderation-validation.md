@@ -192,3 +192,10 @@ Operator verification remains: create a new uniquely marked disposable report, r
 - The operator's staging `/api/auth/me` check returned `trohr` / `ADMIN`. Existing post/comment moderation actions previously passed. The remaining live checks are a uniquely marked post report with report-ID correlation, user report, Game Hub chat report, and same-reporter duplicate report returning 409 (plus an independent reporter check if practical).
 - The original historical missing-report incident remains unproven. If a new report ID is absent while the queue total is 100 or less, investigate report persistence/status/environment rather than assuming truncation.
 - No ad scripts, publisher IDs, ads.txt, CMP or live ads have been activated. The page allowlist remains empty/default-deny. Advertising remains a NO-GO pending full policy, consent, route and legal review.
+
+
+## 12. PR #131 deployment and next email test — 2026-12-13
+
+PR #128's staging-only CORS policy and PR #129's first Resend diagnostics are deployed. PR #131 then merged as `96d508514dc0074bbc7dbd3953abb31ebf9f72bb` and staging API deployment `6faecd9a-e585-4e7e-acc8-2cd5018a6e20` reached SUCCESS. Both API processes started and connected to Redis. PR #131 logs an outbound request-start marker and either the HTTP response status or a bounded transport error code. It also preserves the invitation for retry after an email failure. The remaining email acceptance test is one registration attempt from the preview, followed by inspection of Railway logs and Resend dashboard. Do not retry until the result is classified.
+
+The last collector run confirmed authenticated access from the preview origin and two-replica reachability, but only three requests were sampled. It is not a load or latency acceptance test.
