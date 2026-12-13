@@ -259,3 +259,33 @@ An inert default-deny page eligibility helper and frontend CI tests have been ad
 
 
 - **Rollback baseline recorded:** production API and Worker are both on main SHA `78f7f7dad3b3281059976d91a16aad659e4181e8`; their successful Railway deployment IDs and the successful Vercel production deployment ID are recorded in `phase24-production-pilot-plan.md`. The new staging API invitation migration is still pending operator execution; staging Vercel previews are rate-limited for 24 hours, so the new invitation UI is not yet live.
+
+
+## 2026-12-13 — consolidated Phase 25–27 status
+
+### Phase 25 — metrics and measured scale-out
+
+- The staging API metrics endpoint and no-cost cross-replica collector are working. The operator authenticated as `trohr` / `ADMIN` and observed both API replicas in one collection: 29 combined requests, zero errors; per-replica snapshots were 15 and 14 requests, each with zero errors. Per-replica p95 upper bounds were 100 ms and 250 ms; p99 upper bounds were 100 ms and 250 ms. These values describe a small observation window, not a load test or capacity certification.
+- The collector's route-group and histogram details still need to be captured explicitly to calculate aggregate percentiles correctly. Instrumentation overhead has not yet been quantified. Metrics are cumulative/process-local, reset on restart, and not durable monitoring.
+- PR #126's heap diagnostic correction and bounded newest-first moderation queue fix are deployed to staging. Worker lock handoff was validated; optional Gemini analysis and automated poll persistence remain disabled/unavailable pending deliberate provisioning decisions.
+- PR #128 (staging-only preview CORS policy) merged as `48884bb6f840bc70ba22bbb0a5ae506b3be7cbd3`; PR #129 (safe Resend rejection diagnostics) merged as `0885dcae174437d504af3b2275b39e491cbcfe04`. Both are staging-only. A staging API redeployment is in progress; no production service has been changed.
+- Remaining: successful deploy/health check; explicit combined histogram and route-group report; matched instrumentation-overhead test; no-cost restart-aware operator procedure. Durable monitoring/alerting remains future work.
+
+### Phase 26 — privacy, retention and deletion
+
+- The operator explicitly approved the exact staging-only disposable deletion characterization plan on 2026-12-13. It is limited to two disposable staging accounts, representative social/fantasy/chat/moderation relationships, disposable profile/post media, one controlled call to the current `DELETE /api/users/me` route, exact row/object inventories and exact-ID cleanup.
+- No test accounts or data have yet been created. The invitation registration test was blocked by a Resend provider rejection; the first attempt returned HTTP 500 and its retry returned HTTP 403 because the failure path revoked the invitation. Wait for successful verification email delivery before creating test accounts. Do not consume the replacement invitation until the provider issue is resolved.
+- The current deletion endpoint remains a direct User delete and does not orchestrate dependent records or R2 cleanup. No deletion UI or new deletion workflow is authorized by the characterization test. Provider contracts/regions/retention, full cookie/analytics inventory, backup expiry policy and legal review remain open.
+
+### Phase 27 — moderation and advertising eligibility
+
+- Staging ADMIN authorization for `trohr` is verified. Previously tested: Mark Reviewed, Dismiss, remove post with comments/likes, and remove comment while preserving its post.
+- PR #126's newest-first 100-report queue and total count fix is deployed. Live acceptance remains: correlate a new post report ID, test user and Game Hub chat reports, verify duplicate same-reporter response 409 and independent reporter behavior. The historical missing-report cause remains unproven.
+- PR #128's preview-origin exception is limited to the exact staging Railway project; production remains exact-origin-only. The staging API redeployment is pending completion.
+- The ad eligibility helper remains default-deny with an empty allowlist. No AdSense script, publisher ID, ads.txt, CMP, or live advertising has been added. AdSense application and advertising remain NO-GO pending the complete policy/consent/route/legal gates.
+
+### Cross-phase operational gates
+
+- No production deploy, production load test, production data change, pilot start, paid service, or plan upgrade was performed or authorized by this update.
+- Production read-only baseline remains prepared but unexecuted. The bounded pilot remains NO-GO pending successful invitation email delivery, remaining staging acceptance, a named backup responder, current rollback verification, monitoring/alerting readiness and final run approval.
+- Preserve the existing no-additional-spend policy and do not inspect or modify Railway variable values.

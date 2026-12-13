@@ -148,4 +148,11 @@ No account deletion test data has been created. Before creating any disposable a
 
 Safety boundaries: staging project/database only; two disposable accounts; exact IDs and unique marker; no production queries or changes; no broad `deleteMany` without exact predicates; no changes to real accounts; no Railway variable inspection; stop if the account identity or environment cannot be positively verified.
 
-**Approval requested:** the operator must explicitly approve this plan before we create either disposable account or any related test data. The first test is a controlled characterization of the current endpoint, not a claim that account deletion is safe or complete.
+**Approval granted 2026-12-13:** the operator explicitly approved this exact staging-only plan. No disposable accounts or related test rows have been created yet. Execution is paused until staging invitation email delivery is working, because the observed Resend rejection currently prevents creating and verifying the disposable accounts through the normal invitation flow. The second invitation issued after the failed attempt must not be consumed until the provider issue is diagnosed. The first test remains a controlled characterization of the current endpoint, not a claim that account deletion is safe or complete.
+
+
+## 11. Approval and execution status — 2026-12-13
+
+The operator approved the exact seven-step staging-only deletion characterization plan in Section 10. This approval authorizes only two disposable staging accounts, the listed representative relations, disposable media, one controlled call to the existing direct delete endpoint, exact before/after checks, and exact-ID cleanup. It does not authorize production changes, a deletion UI, a new deletion workflow, broad cleanup predicates, or immediate erasure from existing logical backups.
+
+Execution has not begun. The staging invitation registration attempt first failed with HTTP 500 because Resend rejected the verification email; the same invitation was subsequently retried and returned HTTP 403 because the failure path had revoked it. A second invitation was issued afterward. Wait for the new safe provider-status diagnostic and restore successful verification-email delivery before using any invitation for the two disposable accounts. No Phase 26 test data has been created and no account deletion has been attempted.

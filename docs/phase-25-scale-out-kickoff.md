@@ -271,3 +271,25 @@ The first post-deploy Worker start waited for the prior Redis worker lock. The n
 The ESPN HTTP 403 was transient in the observed window: the subsequent retry successfully loaded 1,067 current-season and 1,090 previous-season players from the primary ESPN Fantasy endpoint. No further 403 appeared in the inspected post-deploy window. Keep the upstream-body logging fix, but classify this as a transient upstream edge denial rather than a persistent integration outage. Do not add credentials or change the provider request policy based on this single event.
 
 After the Worker restart, the missing optional Gemini integration produced one warning, and missing `SportSmack` system account produced one warning; neither repeated per game. The AI live-analysis feature remains disabled in staging, while fallback poll generation works but cannot persist a chat poll until the system account is deliberately provisioned.
+
+
+## 2026-12-13 — live cross-replica metrics observation
+
+The operator authenticated as staging account `trohr` (HTTP 200, role ADMIN) and ran the no-cost browser collector against the Railway staging API origin. The collector reached both API replicas:
+
+| Replica | Process start (UTC) | Uptime at sample | Requests | Errors | p50 upper bound | p95 upper bound | p99 upper bound |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `f2a845c6-ddff-4aa3-bc7c-956450abd8d8` | 2026-12-12 23:19:11 | 398 s | 15 | 0 | 25 ms | 100 ms | 100 ms |
+| `c074a7ef-d11b-4407-bd72-f2e504598886` | 2026-12-12 23:19:07 | 402 s | 14 | 0 | 25 ms | 250 ms | 250 ms |
+
+The collector reported two distinct replicas, 29 combined requests and zero errors. This is a small operator-generated snapshot, not a representative load test. Replica percentile values must not be averaged; compute combined percentile bounds from summed histogram buckets. The collector output did not expand route-group and histogram bucket details in the shared console output, so route-group distribution and combined histogram percentiles remain to be captured explicitly. Metrics remain per-process, cumulative since process start, and non-durable; no historical retention or alerting has been added.
+
+### Next Phase 25 acceptance
+
+1. Capture the complete JSON for each replica snapshot (route groups and histogram buckets included) and calculate the combined percentiles from summed buckets.
+2. Measure instrumentation overhead against the same staging workload with and without metrics enabled, using matched test conditions and no production traffic.
+3. Define a no-cost reset/restart-aware snapshot procedure and operator runbook. Durable aggregation, rolling windows, SLOs and alerts remain future work unless a no-cost implementation is available.
+
+## 2026-12-13 — staging Resend failure diagnostics
+
+Staging HTTP logs show the invitation registration attempt returned HTTP 500 at 22:18:22 UTC, followed by HTTP 403 at 22:20:09 UTC. The runtime log for the first request contained only `RESEND_REQUEST_FAILED`. The registration flow deletes the newly created unverified user and revokes the consumed invitation after email delivery fails; a retry with that same invitation then correctly fails validation. PR #129 adds safe allowlisted Resend HTTP status and provider error-code metadata without logging provider messages, recipient addresses, payloads or credentials. It merged to staging as `0885dcae174437d504af3b2275b39e491cbcfe04`; deployment and live verification are pending at this documentation point. Provider-side deliverability/configuration remains unverified and may require operator action in Resend.
