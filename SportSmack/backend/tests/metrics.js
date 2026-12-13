@@ -81,6 +81,7 @@ test('route groups use fixed method and prefix allowlists only', () => {
   metrics.recordRequest(200, 20, 'GET', '/api/auth/me');
   metrics.recordRequest(200, 30, 'TRACE', '/api/users/private-email');
   metrics.recordRequest(200, 25, 'GET', '/api/admin/invitations/123');
+  metrics.recordRequest(200, 15, 'GET', '/api/admin/metrics');
 
   const groups = metrics.snapshot().routeGroups;
 
@@ -89,7 +90,8 @@ test('route groups use fixed method and prefix allowlists only', () => {
     'POST /api/posts': 1,
     'GET /api/auth': 1,
     'OTHER /api/users': 1,
-    'GET /api/admin/invitations': 1
+    'GET /api/admin/invitations': 1,
+    'GET /api/admin/metrics': 1
   });
 
   const labels = Object.keys(groups).join(' ');
