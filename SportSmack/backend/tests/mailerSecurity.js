@@ -52,6 +52,34 @@ test('sendMail exposes only bounded provider error identifiers, never response d
   );
 });
 
+test('sendMail exposes only a bounded transport code when fetch fails before an HTTP response', async t => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+
+  global.fetch = async () => {
+    const cause = new Error('sensitive network detail');
+    cause.code = 'ECONNRESET';
+    throw new TypeError('fetch failed', { cause });
+  };
+
+  await assert.rejects(
+    sendMail({ to: 'private@example.com', subject: 'Test', text: 'Test message' }),
+    error => {
+      assert.equal(error.code, 'RESEND_TRANSPORT_ERROR');
+      assert.equal(error.transportStage, 'fetch');
+      assert.equal(error.transportCode, 'ECONNRESET');
+      assert.deepEqual(safeErrorMetadata(error), {
+        name: 'Error',
+        code: 'RESEND_TRANSPORT_ERROR',
+        transportCode: 'ECONNRESET',
+        transportStage: 'fetch'
+      });
+      assert.equal(JSON.stringify(safeErrorMetadata(error)).includes('sensitive network detail'), false);
+      return true;
+    }
+  );
+});
+
 test('sendMail tolerates non-JSON provider failures without exposing response bodies', async t => {
   const originalFetch = global.fetch;
 

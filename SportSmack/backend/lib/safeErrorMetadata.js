@@ -31,11 +31,20 @@ function safeErrorMetadata(error) {
     metadata.status = error.status;
   }
 
+  for (const field of ['providerCode', 'transportCode']) {
+    if (
+      typeof error?.[field] === 'string' &&
+      /^[a-zA-Z0-9_.-]{1,80}$/.test(error[field])
+    ) {
+      metadata[field] = error[field];
+    }
+  }
+
   if (
-    typeof error?.providerCode === 'string' &&
-    /^[a-zA-Z0-9_.-]{1,80}$/.test(error.providerCode)
+    typeof error?.transportStage === 'string' &&
+    /^[a-zA-Z0-9_.-]{1,40}$/.test(error.transportStage)
   ) {
-    metadata.providerCode = error.providerCode;
+    metadata.transportStage = error.transportStage;
   }
 
   if (Object.keys(metadata).length === 0) {

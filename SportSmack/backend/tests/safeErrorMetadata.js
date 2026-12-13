@@ -10,6 +10,8 @@ test('safeErrorMetadata keeps only allowlisted error metadata', () => {
   error.type = 'entity.parse.failed';
   error.status = 422;
   error.providerCode = 'validation_error';
+  error.transportCode = 'ECONNRESET';
+  error.transportStage = 'fetch';
   error.body = 'raw request body';
   error.headers = {
     authorization: 'Bearer do-not-log',
@@ -27,7 +29,9 @@ test('safeErrorMetadata keeps only allowlisted error metadata', () => {
       code: 'P2002',
       type: 'entity.parse.failed',
       status: 422,
-      providerCode: 'validation_error'
+      providerCode: 'validation_error',
+      transportCode: 'ECONNRESET',
+      transportStage: 'fetch'
     }
   );
 });
@@ -37,7 +41,8 @@ test('safeErrorMetadata rejects unbounded provider identifiers and invalid statu
     safeErrorMetadata({
       name: 'Error',
       status: 700,
-      providerCode: 'recipient@example.com'
+      providerCode: 'recipient@example.com',
+      transportCode: 'recipient@example.com'
     }),
     { name: 'Error' }
   );
