@@ -217,11 +217,17 @@ app.use((req, res, next) => {
           requestMetricsStartedAt
       ) / 1e6;
   
+    // originalUrl preserves the full request path even when middleware is
+    // mounted below a router; strip query strings before fixed-prefix grouping.
+    const requestPath = typeof req.originalUrl === 'string'
+      ? req.originalUrl.split('?')[0]
+      : req.path;
+
     metrics.recordRequest(
       res.statusCode,
       durationMs,
       req.method,
-      req.path
+      requestPath
     );
   });
 
