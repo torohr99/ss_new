@@ -8,6 +8,8 @@ test('safeErrorMetadata keeps only allowlisted error metadata', () => {
   const error = new Error('password=do-not-log');
   error.code = 'P2002';
   error.type = 'entity.parse.failed';
+  error.status = 422;
+  error.providerCode = 'validation_error';
   error.body = 'raw request body';
   error.headers = {
     authorization: 'Bearer do-not-log',
@@ -23,8 +25,21 @@ test('safeErrorMetadata keeps only allowlisted error metadata', () => {
     {
       name: 'Error',
       code: 'P2002',
-      type: 'entity.parse.failed'
+      type: 'entity.parse.failed',
+      status: 422,
+      providerCode: 'validation_error'
     }
+  );
+});
+
+test('safeErrorMetadata rejects unbounded provider identifiers and invalid statuses', () => {
+  assert.deepEqual(
+    safeErrorMetadata({
+      name: 'Error',
+      status: 700,
+      providerCode: 'recipient@example.com'
+    }),
+    { name: 'Error' }
   );
 });
 
