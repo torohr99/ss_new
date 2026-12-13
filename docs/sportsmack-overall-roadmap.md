@@ -289,3 +289,13 @@ An inert default-deny page eligibility helper and frontend CI tests have been ad
 - No production deploy, production load test, production data change, pilot start, paid service, or plan upgrade was performed or authorized by this update.
 - Production read-only baseline remains prepared but unexecuted. The bounded pilot remains NO-GO pending successful invitation email delivery, remaining staging acceptance, a named backup responder, current rollback verification, monitoring/alerting readiness and final run approval.
 - Preserve the existing no-additional-spend policy and do not inspect or modify Railway variable values.
+
+
+## 2026-12-13 — latest staging deployment status
+
+- PR #131 merged to `staging` as `96d508514dc0074bbc7dbd3953abb31ebf9f72bb`; all five CI/staging checks passed. Staging API deployment `6faecd9a-e585-4e7e-acc8-2cd5018a6e20` reached SUCCESS. Both API processes started and Redis connected on both. No production service was changed.
+- PR #131 adds safe outbound email request-start and HTTP-response markers, bounded transport error codes, honors the explicit sender argument, and preserves the invitation for retry if verification-email delivery fails. The original Resend root cause remains unknown until one controlled attempt is inspected. No Railway variable values were accessed or modified.
+- The latest cross-replica metrics run authenticated as `trohr` / `ADMIN`, reached both replicas, and collected three total HTTP 200 requests with zero errors. Combined histogram bounds were p50 10 ms, p95 100 ms, p99 100 ms. All three were labeled `GET other`; this route-group attribution discrepancy needs investigation. The small sample is not a capacity or latency certification.
+- Phase 26 plan remains approved but unexecuted; no disposable users, relationships or media have been created. Use the existing invitation only if it remains PENDING; otherwise issue a fresh staging invitation. Make one registration attempt and inspect logs before retrying.
+- Phase 27 report acceptance remains open: new post report ID correlation, user report, Game Hub chat report, duplicate same-reporter 409 and independent reporter behavior. Ads remain default-deny and NO-GO.
+- Production baseline remains prepared but unexecuted; pilot remains NO-GO pending email, staging acceptance, backup responder, current rollback verification and operational readiness. No new spend or paid services.
