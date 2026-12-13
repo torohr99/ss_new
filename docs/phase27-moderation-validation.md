@@ -181,3 +181,14 @@ PR #126 (`b8b0dd994abf62cdc372ed43d3ed945f52dea9de`) passed SportSmack CI and st
 The queue now returns the newest 100 pending reports, exposes the total pending count in `X-Pending-Report-Count`, and sets `Cache-Control: private, no-store`. The frontend displays returned/total counts and warns when older pending reports are outside the 100-row view. CI regression coverage verifies that a 105-report queue returns report IDs 105 through 6 and reports total count 105. This fix makes the old missing-report symptom explainable when more than 100 pending rows existed; it does not prove the historic incident had that condition.
 
 Operator verification remains: create a new uniquely marked disposable report, record the report ID, compare it with the same staging API queue, test user and Game Hub chat reports, and verify same-reporter duplicate response 409. If the pending total is <=100 but the report ID is missing, continue investigating report persistence/status/environment rather than queue truncation.
+
+
+## 11. 2026-12-13 — updated staging acceptance status
+
+- PR #126 is deployed to staging at commit `b8b0dd994abf62cdc372ed43d3ed945f52dea9de`. The moderation queue returns the newest 100 pending reports, exposes total pending count in `X-Pending-Report-Count`, and marks responses private/no-store. The Vercel preview remains the recommended manual test surface.
+- PR #128 merged as `48884bb6f840bc70ba22bbb0a5ae506b3be7cbd3`. It permits Vercel branch-preview origins only on the exact staging Railway project and keeps production preview origins denied. All four GitHub CI/staging-smoke checks passed; the separate Vercel preview deployment was rate-limited by the free daily deployment cap. No Railway variables were changed.
+- The staging API is being redeployed with PR #128 and PR #129 together. The API deployment must reach SUCCESS before relying on the new preview-origin behavior or Resend diagnostics.
+- PR #129 merged as `0885dcae174437d504af3b2275b39e491cbcfe04`; its five checks passed. It adds safe Resend HTTP status/provider-code diagnostics only.
+- The operator's staging `/api/auth/me` check returned `trohr` / `ADMIN`. Existing post/comment moderation actions previously passed. The remaining live checks are a uniquely marked post report with report-ID correlation, user report, Game Hub chat report, and same-reporter duplicate report returning 409 (plus an independent reporter check if practical).
+- The original historical missing-report incident remains unproven. If a new report ID is absent while the queue total is 100 or less, investigate report persistence/status/environment rather than assuming truncation.
+- No ad scripts, publisher IDs, ads.txt, CMP or live ads have been activated. The page allowlist remains empty/default-deny. Advertising remains a NO-GO pending full policy, consent, route and legal review.
