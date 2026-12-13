@@ -23,6 +23,21 @@ function safeErrorMetadata(error) {
     metadata.type = error.type;
   }
 
+  if (
+    Number.isInteger(error?.status) &&
+    error.status >= 400 &&
+    error.status <= 599
+  ) {
+    metadata.status = error.status;
+  }
+
+  if (
+    typeof error?.providerCode === 'string' &&
+    /^[a-zA-Z0-9_.-]{1,80}$/.test(error.providerCode)
+  ) {
+    metadata.providerCode = error.providerCode;
+  }
+
   if (Object.keys(metadata).length === 0) {
     metadata.name = 'Error';
   }
