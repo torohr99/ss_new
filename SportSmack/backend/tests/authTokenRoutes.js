@@ -298,22 +298,35 @@ test('registration invitation can only be consumed once under concurrent request
   assert.ok(invitation.usedAt instanceof Date);
 });
 
-test('registration email failure deletes the new account and permanently revokes the invitation', async () => {
+test('registration email failure releases the invitation for a safe retry', async () => {
   const invitationToken = generateAuthToken();
   const invitation = addInvitation('mail-failure@example.com', invitationToken);
   sendMailError = new Error('test mail transport failure');
 
-  const response = await post('/api/auth/register', {
+  const failed = await post('/api/auth/register', {
     username: 'mail-failure-user',
     email: 'mail-failure@example.com',
     password: 'new-secure-password',
     invitationToken
   });
 
-  assert.equal(response.status, 500);
+  assert.equal(failed.status, 502);
   assert.equal(users.length, 0);
   assert.equal(invitation.usedAt, null);
-  assert.ok(invitation.revokedAt instanceof Date);
+  assert.equal(invitation.revokedAt, null);
+
+  sendMailError = null;
+  const retried = await post('/api/auth/register', {
+    username: 'mail-failure-user',
+    email: 'mail-failure@example.com',
+    password: 'new-secure-password',
+    invitationToken
+  });
+
+  assert.equal(retried.status, 201);
+  assert.equal(users.length, 1);
+  assert.ok(invitation.usedAt instanceof Date);
+  assert.equal(invitation.revokedAt, null);
 });
 
 test('resend verification stores only a hash and issues a fresh expiring token', async () => {
