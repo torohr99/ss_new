@@ -12,7 +12,8 @@ const production = {
 const stagingProduction = {
   NODE_ENV: 'production',
   FRONTEND_URL: 'https://ss-new-backendfromr-git-staging-sport-smack.vercel.app',
-  CORS_ALLOWED_ORIGINS: 'https://ss-new-backendfromr-git-phase-21-11-social-p-a916db-sport-smack.vercel.app'
+  CORS_ALLOWED_ORIGINS: 'https://ss-new-backendfromr-git-phase-21-11-social-p-a916db-sport-smack.vercel.app',
+  RAILWAY_PROJECT_NAME: 'SportSmack-Staging'
 };
 
 const development = {
@@ -38,6 +39,20 @@ assert.equal(
     stagingProduction
   ),
   true
+);
+assert.equal(
+  isAllowedOrigin(
+    'https://ss-new-backendfromr-git-phase25-runtime-and-3189d9-sport-smack.vercel.app',
+    stagingProduction
+  ),
+  true
+);
+assert.equal(
+  isAllowedOrigin(
+    'https://ss-new-backendfromr-git-phase25-runtime-and-3189d9-sport-smack.vercel.app',
+    { NODE_ENV: 'production', FRONTEND_URL: production.FRONTEND_URL, RAILWAY_PROJECT_NAME: 'SportSmack-Production' }
+  ),
+  false
 );
 assert.equal(
   isAllowedOrigin(

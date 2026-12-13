@@ -41,6 +41,17 @@ function isAllowedOrigin(origin, env = process.env) {
     return true;
   }
 
+  // Allow branch-specific Vercel previews to call only the staging API.
+  // This is deliberately gated by the exact Railway staging project name;
+  // production APIs must continue to require exact FRONTEND_URL/CORS entries.
+  if (
+    env.NODE_ENV === 'production' &&
+    env.RAILWAY_PROJECT_NAME === 'SportSmack-Staging' &&
+    VERCEL_PREVIEW_ORIGIN.test(normalizedOrigin)
+  ) {
+    return true;
+  }
+
   if (env.NODE_ENV === 'production') {
     return false;
   }
