@@ -347,8 +347,9 @@ router.post('/register', async (req, res) => {
         safeErrorMetadata(emailError)
       );
 
-      // Roll back the newly created account and permanently revoke this
-      // invitation. The administrator can issue a fresh invitation.
+      // Remove the unverified account and release the invitation for a retry.
+      // If the provider accepted the request but its response was lost, any
+      // delivered link belongs to the deleted account and cannot verify a user.
       await prisma.$transaction(async tx => {
         await tx.user.delete({ where: { id: createdUser.id } });
         await tx.invitation.updateMany({
@@ -359,13 +360,13 @@ router.post('/register', async (req, res) => {
           },
           data: {
             usedAt: null,
-            revokedAt: new Date()
+            revokedAt: null
           }
         });
       });
 
-      return res.status(500).json({
-        message: 'We could not send the verification email. Please contact the pilot administrator for a replacement invitation.'
+      return res.status(502).json({
+        message: 'Verification email delivery could not be confirmed. Your invitation remains available; please retry shortly or contact the pilot administrator.'
       });
     }
 
