@@ -10,6 +10,7 @@ export default function Signup() {
   const [password, setPassword] = useState('');
   const [invitationToken, setInvitationToken] = useState('');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { register } = useAuth();
 
   useEffect(() => {
@@ -23,11 +24,15 @@ export default function Signup() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     setError('');
+    setIsSubmitting(true);
     try {
       await register({ username, email, password, invitationToken });
     } catch (err) {
       setError(err.message);
+      setIsSubmitting(false);
     }
   };
 
@@ -35,7 +40,7 @@ export default function Signup() {
     <div className="auth-container">
       <div className="auth-box">
         <h1 className="auth-title">Join SportSmack</h1>
-        {error && <div className="auth-error">{error}</div>}
+        {error && <div className="auth-error" role="alert">{error}</div>}
         <form onSubmit={handleSubmit} className="auth-form">
           <div className="form-group">
             <label htmlFor="invitationToken">Invitation code</label>
@@ -46,6 +51,7 @@ export default function Signup() {
               onChange={(e) => setInvitationToken(e.target.value.trim())}
               autoComplete="off"
               required
+              disabled={isSubmitting}
             />
             <small>An invitation is required to join the limited SportSmack pilot.</small>
           </div>
@@ -57,6 +63,7 @@ export default function Signup() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
+              disabled={isSubmitting}
             />
           </div>
           <div className="form-group">
@@ -67,6 +74,7 @@ export default function Signup() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              disabled={isSubmitting}
             />
           </div>
           <div className="form-group">
@@ -77,9 +85,12 @@ export default function Signup() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              disabled={isSubmitting}
             />
           </div>
-          <button type="submit" className="auth-button">Sign Up</button>
+          <button type="submit" className="auth-button" disabled={isSubmitting}>
+            {isSubmitting ? 'Creating account…' : 'Sign Up'}
+          </button>
         </form>
         <p className="auth-link">
           Already have an account? <Link href="/login">Login</Link>
