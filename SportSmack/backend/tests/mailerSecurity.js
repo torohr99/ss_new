@@ -341,7 +341,7 @@ test('Mailjet provider failures expose only bounded status and provider identifi
   process.env.MAILJET_FROM = 'verified@example.test';
   global.fetch = async () => ({
     ok: false, status: 401,
-    json: async () => ({ Messages: [{ Status: 'error', Errors: [{ ErrorCode: 'mj-001', ErrorMessage: 'API key authentication failed; private recipient detail' }] }] })
+    text: async () => JSON.stringify({ Messages: [{ Status: 'error', Errors: [{ ErrorCode: 'mj-001', ErrorMessage: 'API key authentication failed; private recipient detail' }] }] })
   });
   await assert.rejects(sendMail({ to: 'private@example.test', subject: 'Test', text: 'Test' }), error => {
     assert.equal(error.code, 'MAILJET_REQUEST_FAILED');
