@@ -126,9 +126,9 @@ function classifyMailjetFailure(data) {
     .filter(value => typeof value === 'string')
     .join(' ')
     .toLowerCase();
+  if (/api key|authentication|unauthorized/.test(text)) return 'API_KEY_REJECTED';
   if (/sender|from address|sender.*valid/.test(text)) return 'SENDER_NOT_VERIFIED';
   if (/recipient|email address.*invalid/.test(text)) return 'INVALID_RECIPIENT';
-  if (/api key|authentication|unauthorized/.test(text)) return 'API_KEY_REJECTED';
   if (/quota|rate limit|too many/.test(text)) return 'RATE_LIMITED';
   return 'PROVIDER_REJECTED';
 }
