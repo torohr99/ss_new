@@ -47,6 +47,29 @@ function safeErrorMetadata(error) {
     metadata.transportStage = error.transportStage;
   }
 
+  if (
+    Number.isInteger(error?.transportResponseCode) &&
+    error.transportResponseCode >= 400 &&
+    error.transportResponseCode <= 599
+  ) {
+    metadata.transportResponseCode = error.transportResponseCode;
+  }
+
+  const safeSmtpCommands = new Set([
+    'CONN', 'AUTH', 'MAIL FROM', 'RCPT TO', 'DATA',
+    'STARTTLS', 'EHLO', 'HELO', 'QUIT'
+  ]);
+  if (safeSmtpCommands.has(error?.transportCommand)) {
+    metadata.transportCommand = error.transportCommand;
+  }
+
+  if (
+    typeof error?.transportName === 'string' &&
+    /^[a-zA-Z0-9_.-]{1,80}$/.test(error.transportName)
+  ) {
+    metadata.transportName = error.transportName;
+  }
+
   if (Object.keys(metadata).length === 0) {
     metadata.name = 'Error';
   }
