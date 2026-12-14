@@ -307,10 +307,10 @@ test('Mailjet HTTPS provider sends through v3.1 using the verified sender and bo
   delete process.env.RAILWAY_PROJECT_NAME;
   global.fetch = async (url, options) => {
     request = { url, options };
-    return { ok: true, status: 200, json: async () => ({ Messages: [{ Status: 'success', To: [{ MessageID: 12345 }] }] }) };
+    return { ok: true, status: 200, text: async () => JSON.stringify({ Messages: [{ Status: 'success', To: [{ MessageID: 12345, MessageHref: 'https://api.mailjet.com/v3/message/12345', MessageUUID: 'mailjet-test-uuid' }] }] }) };
   };
   const result = await sendMail({ to: 'recipient@example.test', subject: 'Verify', text: 'Code' });
-  assert.deepEqual(result, { messageId: '12345' });
+  assert.deepEqual(result, { messageId: '12345', messageUuid: 'mailjet-test-uuid' });
   assert.equal(request.url, 'https://api.mailjet.com/v3.1/send');
   assert.equal(request.options.headers.Authorization, `Basic ${Buffer.from('test-public-key:test-private-key').toString('base64')}`);
   const body = JSON.parse(request.options.body);
@@ -357,4 +357,41 @@ test('Mailjet provider failures expose only bounded status and provider identifi
     assert.equal(JSON.stringify(safe).includes('private@example.test'), false);
     return true;
   });
+});
+
+test('Mailjet preserves 19-digit message IDs exactly using MessageHref', async t => {
+  const originalFetch = global.fetch;
+  const originalEnv = {
+    EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
+    MAILJET_API_KEY: process.env.MAILJET_API_KEY,
+    MAILJET_SECRET_KEY: process.env.MAILJET_SECRET_KEY,
+    MAILJET_FROM: process.env.MAILJET_FROM
+  };
+  t.after(() => {
+    global.fetch = originalFetch;
+    for (const [key, value] of Object.entries(originalEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  process.env.EMAIL_PROVIDER = 'mailjet';
+  process.env.MAILJET_API_KEY = 'test-public-key';
+  process.env.MAILJET_SECRET_KEY = 'test-private-key';
+  process.env.MAILJET_FROM = 'verified@example.test';
+  const exactId = '1152921547870410200';
+  global.fetch = async () => ({
+    ok: true,
+    status: 200,
+    text: async () => `{"Messages":[{"Status":"success","To":[{"MessageID":${exactId},"MessageUUID":"mailjet-uuid","MessageHref":"https://api.mailjet.com/v3/message/${exactId}"}]}]}`
+  });
+
+  const result = await sendMail({
+    to: 'recipient@example.test',
+    subject: 'Verify',
+    text: 'Code'
+  });
+
+  assert.equal(result.messageId, exactId);
+  assert.equal(result.messageUuid, 'mailjet-uuid');
 });
