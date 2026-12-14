@@ -12,6 +12,7 @@ const invitations = [];
 let nextId = 1;
 let nextInvitationId = 1;
 let sendMailError = null;
+let sendMailCalls = 0;
 
 function matchesWhere(user, where) {
   for (const [key, expected] of Object.entries(where || {})) {
@@ -122,6 +123,7 @@ require.cache[mailerPath] = {
   loaded: true,
   exports: {
     async sendMail() {
+      sendMailCalls += 1;
       if (sendMailError) throw sendMailError;
       return { messageId: 'test-message-id' };
     }
@@ -160,6 +162,7 @@ test.beforeEach(() => {
   nextId = 1;
   nextInvitationId = 1;
   sendMailError = null;
+  sendMailCalls = 0;
 });
 
 function addUser(overrides = {}) {
@@ -214,7 +217,7 @@ test('registration requires an invitation bound to the normalized email', async 
   assert.equal(users.length, 0);
 });
 
-test('registration consumes a matching invitation atomically and stores only the verification-token hash', async () => {
+test('registration consumes a matching invitation atomically and verifies the account without outbound email', async () => {
   const invitationToken = generateAuthToken();
   const invitation = addInvitation('new-test-user@example.com', invitationToken);
 
@@ -224,14 +227,25 @@ test('registration consumes a matching invitation atomically and stores only the
     password: 'new-secure-password',
     invitationToken
   });
+  const body = await response.json();
 
   assert.equal(response.status, 201);
+  assert.equal(body.verified, true);
   assert.equal(users.length, 1);
+  assert.equal(users[0].isVerified, true);
+  assert.equal(users[0].verificationToken, null);
+  assert.equal(users[0].verificationTokenHash, null);
+  assert.equal(users[0].verificationTokenExpires, null);
+  assert.equal(sendMailCalls, 0);
   assert.equal(invitation.usedAt instanceof Date, true);
-  assert.equal(Object.hasOwn(users[0], 'verificationToken'), false);
-  assert.match(users[0].verificationTokenHash, /^[a-f0-9]{64}$/);
-  assert.ok(users[0].verificationTokenExpires instanceof Date);
   assert.notEqual(invitation.tokenHash, invitationToken);
+
+  const login = await post('/api/auth/login', {
+    email: 'new-test-user@example.com',
+    password: 'new-secure-password'
+  });
+  assert.equal(login.status, 200);
+  assert.match(login.headers.get('set-cookie') || '', /smack_auth=/);
 });
 
 test('registration rejects invitation tokens bound to another email', async () => {
@@ -298,33 +312,24 @@ test('registration invitation can only be consumed once under concurrent request
   assert.ok(invitation.usedAt instanceof Date);
 });
 
-test('registration email failure releases the invitation for a safe retry', async () => {
+test('invitation registration succeeds even when outbound email is unavailable', async () => {
   const invitationToken = generateAuthToken();
-  const invitation = addInvitation('mail-failure@example.com', invitationToken);
-  sendMailError = new Error('test mail transport failure');
+  const invitation = addInvitation('mail-disabled@example.com', invitationToken);
+  sendMailError = new Error('mail provider must not be called');
 
-  const failed = await post('/api/auth/register', {
-    username: 'mail-failure-user',
-    email: 'mail-failure@example.com',
+  const response = await post('/api/auth/register', {
+    username: 'mail-disabled-user',
+    email: 'mail-disabled@example.com',
     password: 'new-secure-password',
     invitationToken
   });
 
-  assert.equal(failed.status, 502);
-  assert.equal(users.length, 0);
-  assert.equal(invitation.usedAt, null);
-  assert.equal(invitation.revokedAt, null);
-
-  sendMailError = null;
-  const retried = await post('/api/auth/register', {
-    username: 'mail-failure-user',
-    email: 'mail-failure@example.com',
-    password: 'new-secure-password',
-    invitationToken
-  });
-
-  assert.equal(retried.status, 201);
+  const body = await response.json();
+  assert.equal(response.status, 201);
+  assert.equal(body.verified, true);
   assert.equal(users.length, 1);
+  assert.equal(users[0].isVerified, true);
+  assert.equal(sendMailCalls, 0);
   assert.ok(invitation.usedAt instanceof Date);
   assert.equal(invitation.revokedAt, null);
 });

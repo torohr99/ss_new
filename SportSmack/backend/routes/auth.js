@@ -326,10 +326,11 @@ router.post('/register', async (req, res) => {
 
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(password, salt);
-    const verificationToken = generateAuthToken();
-    const verificationTokenHash = hashAuthToken(verificationToken);
-    const verificationTokenExpires = getVerificationTokenExpiry();
-
+    // Pilot invitations are issued by an administrator for a specific email
+    // and the signup URL is delivered manually to that address. Possession of
+    // this high-entropy, single-use, expiring, email-bound bearer token is the
+    // pilot's email-confirmation step; do not send a second verification email.
+    // The invitation is consumed atomically with account creation.
     consumedAt = new Date();
     createdUser = await prisma.$transaction(async tx => {
       const consumed = await tx.invitation.updateMany({
@@ -355,47 +356,18 @@ router.post('/register', async (req, res) => {
           username,
           email,
           password_hash,
-          isVerified: false,
-          verificationTokenHash,
-          verificationTokenExpires
+          isVerified: true,
+          verificationToken: null,
+          verificationTokenHash: null,
+          verificationTokenExpires: null
         }
       });
     }, { isolationLevel: 'Serializable' });
 
-    try {
-      await sendVerificationEmail(createdUser.email, verificationToken);
-    } catch (emailError) {
-      console.error(
-        'EMAIL VERIFICATION ERROR:',
-        safeErrorMetadata(emailError)
-      );
-
-      // Remove the unverified account and release the invitation for a retry.
-      // If the provider accepted the request but its response was lost, any
-      // delivered link belongs to the deleted account and cannot verify a user.
-      await prisma.$transaction(async tx => {
-        await tx.user.delete({ where: { id: createdUser.id } });
-        await tx.invitation.updateMany({
-          where: {
-            id: invitation.id,
-            usedAt: consumedAt,
-            revokedAt: null
-          },
-          data: {
-            usedAt: null,
-            revokedAt: null
-          }
-        });
-      });
-
-      return res.status(502).json({
-        message: 'Verification email delivery could not be confirmed. Your invitation remains available; please retry shortly or contact the pilot administrator.'
-      });
-    }
-
     return res.status(201).json({
       success: true,
-      message: 'Account created successfully. Please check your email and click the verification link before logging in.'
+      verified: true,
+      message: 'Your invitation was accepted and your account is verified. You can log in now.'
     });
   } catch (error) {
     if (error?.code === 'INVITATION_NOT_AVAILABLE') {
