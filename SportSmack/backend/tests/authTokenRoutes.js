@@ -239,6 +239,13 @@ test('registration consumes a matching invitation atomically and verifies the ac
   assert.equal(sendMailCalls, 0);
   assert.equal(invitation.usedAt instanceof Date, true);
   assert.notEqual(invitation.tokenHash, invitationToken);
+
+  const login = await post('/api/auth/login', {
+    email: 'new-test-user@example.com',
+    password: 'new-secure-password'
+  });
+  assert.equal(login.status, 200);
+  assert.match(login.headers.get('set-cookie') || '', /smack_auth=/);
 });
 
 test('registration rejects invitation tokens bound to another email', async () => {
