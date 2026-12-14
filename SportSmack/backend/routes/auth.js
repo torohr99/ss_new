@@ -43,7 +43,7 @@ const sendVerificationEmail = async (email, verificationToken) => {
   const requiredVariables = [
     'FRONTEND_URL',
     ...(String(process.env.EMAIL_PROVIDER || 'resend').toLowerCase() === 'smtp' || String(process.env.EMAIL_PROVIDER || '').toLowerCase() === 'mailjet' ? [] : ['RESEND_API_KEY']),
-    ...(String(process.env.EMAIL_PROVIDER || '').toLowerCase() === 'mailjet' ? ['MAILJET_API_KEY', 'MAILJET_SECRET_KEY'] : [])
+    ...(String(process.env.EMAIL_PROVIDER || '').toLowerCase() === 'mailjet' ? ['MAILJET_API_KEY', 'MAILJET_SECRET_KEY', 'MAILJET_FROM'] : [])
   ];
 
   const missingVariables = requiredVariables.filter(
@@ -127,7 +127,7 @@ const sendPasswordResetEmail = async (
   const requiredVariables = [
     'FRONTEND_URL',
     ...(String(process.env.EMAIL_PROVIDER || 'resend').toLowerCase() === 'smtp' || String(process.env.EMAIL_PROVIDER || '').toLowerCase() === 'mailjet' ? [] : ['RESEND_API_KEY']),
-    ...(String(process.env.EMAIL_PROVIDER || '').toLowerCase() === 'mailjet' ? ['MAILJET_API_KEY', 'MAILJET_SECRET_KEY'] : [])
+    ...(String(process.env.EMAIL_PROVIDER || '').toLowerCase() === 'mailjet' ? ['MAILJET_API_KEY', 'MAILJET_SECRET_KEY', 'MAILJET_FROM'] : [])
   ];
 
   const missingVariables =
