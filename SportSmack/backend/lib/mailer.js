@@ -86,6 +86,29 @@ async function sendWithSmtp(config, { to, subject, text, html }) {
   }
 }
 
+function classifyResendFailure(data) {
+  const message = typeof data?.message === 'string' ? data.message.toLowerCase() : '';
+  if (/domain.*(not verified|unverified)|verify.*sending domain/.test(message)) {
+    return 'SENDER_DOMAIN_NOT_VERIFIED';
+  }
+  if (/only.*(send|deliver).*own email|only.*account owner|testing.*recipient|recipient.*not.*verified/.test(message)) {
+    return 'RECIPIENT_RESTRICTED';
+  }
+  if (/sender.*(invalid|not verified)|from.*(invalid|not verified)/.test(message)) {
+    return 'SENDER_NOT_VERIFIED';
+  }
+  if (/recipient.*invalid|invalid.*recipient|to.*invalid/.test(message)) {
+    return 'INVALID_RECIPIENT';
+  }
+  if (/api key|unauthorized|authentication/.test(message)) {
+    return 'API_KEY_REJECTED';
+  }
+  if (/rate limit|too many requests/.test(message)) {
+    return 'RATE_LIMITED';
+  }
+  return 'PROVIDER_REJECTED';
+}
+
 async function sendWithResend({ from, to, subject, text, html }) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -136,6 +159,7 @@ async function sendWithResend({ from, to, subject, text, html }) {
     if (providerCode && /^[a-zA-Z0-9_.-]{1,80}$/.test(providerCode)) {
       error.providerCode = providerCode;
     }
+    error.providerReason = classifyResendFailure(data);
     throw error;
   }
 
@@ -145,9 +169,34 @@ async function sendWithResend({ from, to, subject, text, html }) {
 
 const sendMail = async ({ from, to, subject, text, html }) => {
   if (!to) throw new Error('Email recipient is required');
-  const smtp = getSmtpConfig();
-  if (smtp) return sendWithSmtp(smtp, { to, subject, text, html });
-  return sendWithResend({ from, to, subject, text, html });
+
+  // Railway Free/Trial/Hobby blocks outbound SMTP. HTTPS API delivery is
+  // therefore the safe default even if old SMTP variables remain configured.
+  // SMTP is an explicit opt-in for environments whose network policy allows it.
+  const provider = String(process.env.EMAIL_PROVIDER || 'resend').toLowerCase();
+
+  if (provider === 'smtp') {
+    const smtp = getSmtpConfig();
+    if (!smtp) {
+      const error = new Error('SMTP provider selected but SMTP_HOST is not configured.');
+      error.code = 'SMTP_CONFIGURATION_ERROR';
+      throw error;
+    }
+    return sendWithSmtp(smtp, { to, subject, text, html });
+  }
+
+  if (provider !== 'resend') {
+    const error = new Error('Unsupported email provider selection.');
+    error.code = 'EMAIL_PROVIDER_CONFIGURATION_ERROR';
+    throw error;
+  }
+
+  const isStaging = process.env.RAILWAY_PROJECT_NAME === 'SportSmack-Staging';
+  const resendFrom = isStaging
+    ? 'SportSmack <onboarding@resend.dev>'
+    : (from || RESEND_FROM);
+
+  return sendWithResend({ from: resendFrom, to, subject, text, html });
 };
 
 module.exports = { sendMail };

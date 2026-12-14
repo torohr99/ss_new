@@ -42,7 +42,7 @@ const generateToken = (id, username) => {
 const sendVerificationEmail = async (email, verificationToken) => {
   const requiredVariables = [
     'FRONTEND_URL',
-    ...(!process.env.SMTP_HOST ? ['RESEND_API_KEY'] : [])
+    ...(String(process.env.EMAIL_PROVIDER || 'resend').toLowerCase() === 'smtp' ? [] : ['RESEND_API_KEY'])
   ];
 
   const missingVariables = requiredVariables.filter(
@@ -125,7 +125,7 @@ const sendPasswordResetEmail = async (
 ) => {
   const requiredVariables = [
     'FRONTEND_URL',
-    ...(!process.env.SMTP_HOST ? ['RESEND_API_KEY'] : [])
+    ...(String(process.env.EMAIL_PROVIDER || 'resend').toLowerCase() === 'smtp' ? [] : ['RESEND_API_KEY'])
   ];
 
   const missingVariables =

@@ -18,7 +18,7 @@ test('sendMail exposes only bounded provider error identifiers, never response d
     status: 422,
     json: async () => ({
       name: 'validation_error',
-      message: 'private recipient details',
+      message: 'You can only send testing emails to your own email address.',
       to: ['private@example.com'],
       apiKey: 'must-not-be-logged'
     })
@@ -35,6 +35,7 @@ test('sendMail exposes only bounded provider error identifiers, never response d
       assert.equal(error.status, 422);
       assert.equal(error.code, 'RESEND_REQUEST_FAILED');
       assert.equal(error.providerCode, 'validation_error');
+      assert.equal(error.providerReason, 'RECIPIENT_RESTRICTED');
       assert.equal(
         Object.prototype.hasOwnProperty.call(error, 'resendData'),
         false
@@ -43,7 +44,8 @@ test('sendMail exposes only bounded provider error identifiers, never response d
         name: 'Error',
         code: 'RESEND_REQUEST_FAILED',
         status: 422,
-        providerCode: 'validation_error'
+        providerCode: 'validation_error',
+        providerReason: 'RECIPIENT_RESTRICTED'
       });
       assert.equal(JSON.stringify(safeErrorMetadata(error)).includes('private@example.com'), false);
       assert.equal(JSON.stringify(safeErrorMetadata(error)).includes('private recipient details'), false);
@@ -101,7 +103,8 @@ test('sendMail tolerates non-JSON provider failures without exposing response bo
       assert.deepEqual(safeErrorMetadata(error), {
         name: 'Error',
         code: 'RESEND_REQUEST_FAILED',
-        status: 503
+        status: 503,
+        providerReason: 'PROVIDER_REJECTED'
       });
       return true;
     }
@@ -118,7 +121,9 @@ test('sendMail prefers configured SMTP and never uses the Resend sender in SMTP 
     SMTP_SECURE: process.env.SMTP_SECURE,
     SMTP_USER: process.env.SMTP_USER,
     SMTP_PASS: process.env.SMTP_PASS,
-    SMTP_FROM: process.env.SMTP_FROM
+    SMTP_FROM: process.env.SMTP_FROM,
+    EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
+    RAILWAY_PROJECT_NAME: process.env.RAILWAY_PROJECT_NAME
   };
   let transportOptions;
   let messageOptions;
@@ -131,6 +136,7 @@ test('sendMail prefers configured SMTP and never uses the Resend sender in SMTP 
     }
   });
 
+  process.env.EMAIL_PROVIDER = 'smtp';
   process.env.SMTP_HOST = 'smtp.example.test';
   process.env.SMTP_PORT = '587';
   process.env.SMTP_SECURE = 'false';
@@ -180,7 +186,9 @@ test('SMTP failures expose only safe transport diagnostics', async t => {
     SMTP_SECURE: process.env.SMTP_SECURE,
     SMTP_USER: process.env.SMTP_USER,
     SMTP_PASS: process.env.SMTP_PASS,
-    SMTP_FROM: process.env.SMTP_FROM
+    SMTP_FROM: process.env.SMTP_FROM,
+    EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
+    RAILWAY_PROJECT_NAME: process.env.RAILWAY_PROJECT_NAME
   };
 
   t.after(() => {
@@ -191,6 +199,7 @@ test('SMTP failures expose only safe transport diagnostics', async t => {
     }
   });
 
+  process.env.EMAIL_PROVIDER = 'smtp';
   process.env.SMTP_HOST = 'smtp.example.test';
   process.env.SMTP_PORT = '587';
   process.env.SMTP_SECURE = 'false';
@@ -226,4 +235,49 @@ test('SMTP failures expose only safe transport diagnostics', async t => {
       return true;
     }
   );
+});
+
+
+test('Hobby default uses Resend HTTPS even when stale SMTP settings remain', async t => {
+  const originalFetch = global.fetch;
+  const originalEnv = {
+    EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
+    RAILWAY_PROJECT_NAME: process.env.RAILWAY_PROJECT_NAME,
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_USER: process.env.SMTP_USER,
+    SMTP_PASS: process.env.SMTP_PASS,
+    SMTP_PORT: process.env.SMTP_PORT
+  };
+  let requestBody;
+  t.after(() => {
+    global.fetch = originalFetch;
+    for (const [key, value] of Object.entries(originalEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  delete process.env.EMAIL_PROVIDER;
+  process.env.RAILWAY_PROJECT_NAME = 'SportSmack-Staging';
+  process.env.SMTP_HOST = 'smtp.gmail.com';
+  process.env.SMTP_USER = 'sender@example.test';
+  process.env.SMTP_PASS = 'stale-secret';
+  process.env.SMTP_PORT = '587';
+
+  global.fetch = async (url, options) => {
+    assert.equal(url, 'https://api.resend.com/emails');
+    requestBody = JSON.parse(options.body);
+    return { ok: true, status: 200, json: async () => ({ id: 'resend-test-id' }) };
+  };
+
+  const result = await sendMail({
+    from: 'Custom unverified sender <unverified@example.test>',
+    to: 'account-owner@example.test',
+    subject: 'Test',
+    text: 'Test'
+  });
+
+  assert.equal(result.id, 'resend-test-id');
+  assert.equal(requestBody.from, 'SportSmack <onboarding@resend.dev>');
+  assert.deepEqual(requestBody.to, ['account-owner@example.test']);
 });
