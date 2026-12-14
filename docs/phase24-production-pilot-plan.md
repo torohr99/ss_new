@@ -228,3 +228,20 @@ The invitation implementation is merged and deployed to staging, and its Postgre
 On 2026-12-14 the operator confirmed receipt of a staging password-reset email at the existing SportSmack account address, which is also the Resend account address. This confirms successful Resend HTTPS delivery to that recipient only. Railway Hobby blocks outbound SMTP; PR #138 makes Resend HTTPS the default and deployed successfully to staging. The staging mailer forces the Resend test sender `onboarding@resend.dev`, which is restricted to the Resend account owner's recipient address. Therefore, manual distribution of invitation links does **not** yet make the 25-person cohort onboarding-ready: invitees must also receive verification email, and delivery to arbitrary invitees has not been established. No verified sending domain is available and no domain purchase or paid upgrade is approved.
 
 Production pilot remains **NO-GO** until a no-additional-spend, policy-compliant HTTPS email sender capable of delivering verification messages to all selected invitees is configured and tested; staging invitation issuance, delivery, one-time redemption, email verification, login and retry/replay behavior pass end-to-end; all Phase 25–27 acceptance gates and operational readiness checks are satisfied; and the operator gives final go/no-go approval. Do not run production migration, send invitations, or start the pilot as part of staging validation.
+
+
+
+## 2026-12-14 — Mailjet implementation merged; pilot remains blocked
+
+PR #140 adds Mailjet Send API v3.1 as an explicit HTTPS email provider and is merged to staging as `45802de01497e7f07743bbb121916dcbbfd7051d`. The operator has created a Mailjet account and verified a sender address. The staging API deployment is building; Mailjet credentials and the exact verified sender still need to be entered directly in the staging Railway service. No credentials were accessed by the assistant.
+
+Required staging configuration (entered by the operator in Railway, never pasted into chat):
+
+- `EMAIL_PROVIDER=mailjet`
+- `MAILJET_API_KEY`
+- `MAILJET_SECRET_KEY`
+- `MAILJET_FROM` — the exact sender address verified in Mailjet, optionally formatted as `SportSmack <address>`
+
+After deployment and configuration, test a password-reset email to a second controlled recipient and verify actual inbox delivery. Then issue two email-bound staging invitations and complete registration, verification and login for both distinct disposable addresses. A provider HTTP 200 alone is insufficient; confirm inbox receipt and successful verification. Do not begin the Phase 26 deletion fixture or Phase 27 second-actor report tests until both disposable accounts are verified.
+
+The bounded 25-person production pilot remains **NO-GO**. No invitation has been sent to pilot participants, no production baseline has been run, and no production data or service has been changed.
