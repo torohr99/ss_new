@@ -231,6 +231,16 @@ Production pilot remains **NO-GO** until a no-additional-spend, policy-compliant
 
 
 
+## 2026-12-14 — invitation-based verification path
+
+To remove the external email provider from the critical path for the controlled pilot, signup now treats successful redemption of an administrator-issued invitation as the email-confirmation step. Each invitation is high-entropy, single-use, time-limited, stored only as a SHA-256 hash, and bound server-side to the exact normalized email address. The administrator must deliver the one-time signup URL directly to the intended address using an independently available channel (for example, manually composing an email from their normal mailbox). The invitee must enter the same address when registering. Registration consumes the invitation atomically with account creation and sets `isVerified=true`; it does not send a second verification message.
+
+This is a bounded pilot onboarding method, not proof that SportSmack transactional email works. Invitation URLs are bearer credentials: never post them publicly, do not forward them, and revoke any invitation suspected to have been exposed. The invitation cap remains 25 and the admin-only issue/list/revoke controls remain in place. The same verification shortcut must not be applied to public registration, email changes, password resets, or existing unverified accounts. Password-reset email delivery remains dependent on the configured provider; invitees should use a unique strong password and contact the pilot operator if account recovery is needed.
+
+The existing account created before this change remains unverified and is not automatically upgraded. Do not change its verification state or reuse its consumed invitation through a database edit. If that account must join the pilot, handle it only through a separately reviewed, account-specific recovery path.
+
+Staging acceptance required before production: CI tests must prove matching-email acceptance, wrong-email/expired/revoked/replayed/concurrent rejection, no outbound email call during registration, and immediate successful login. Then deploy to staging and create two distinct disposable accounts using invitations manually delivered to their respective controlled inboxes. Confirm both can log in and complete the Phase 26 and Phase 27 staging tests. No production migration or account changes are included in this code path.
+
 ## 2026-12-14 — Mailjet implementation merged; pilot remains blocked
 
 PR #140 adds Mailjet Send API v3.1 as an explicit HTTPS email provider and is merged to staging as `45802de01497e7f07743bbb121916dcbbfd7051d`. The operator has created a Mailjet account and verified a sender address. The staging API deployment is building; Mailjet credentials and the exact verified sender still need to be entered directly in the staging Railway service. No credentials were accessed by the assistant.
