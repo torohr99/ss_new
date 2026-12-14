@@ -299,3 +299,42 @@ An inert default-deny page eligibility helper and frontend CI tests have been ad
 - Phase 26 plan remains approved but unexecuted; no disposable users, relationships or media have been created. Use the existing invitation only if it remains PENDING; otherwise issue a fresh staging invitation. Make one registration attempt and inspect logs before retrying.
 - Phase 27 report acceptance remains open: new post report ID correlation, user report, Game Hub chat report, duplicate same-reporter 409 and independent reporter behavior. Ads remain default-deny and NO-GO.
 - Production baseline remains prepared but unexecuted; pilot remains NO-GO pending email, staging acceptance, backup responder, current rollback verification and operational readiness. No new spend or paid services.
+
+
+## 2026-12-14 — consolidated Phase 25–27 and pilot readiness review
+
+### Cross-phase / cohort signup prerequisite
+
+- PR #138 merged to staging as `99352c9ff945a0117812be59f3ab874b4ffedfc0`; Railway staging API deployment `5e62c48d-35c9-4e55-9e14-d7b5ca6af080` succeeded, both API processes started, and Redis connected. Railway Hobby blocks outbound SMTP; Resend HTTPS is now the default even if old SMTP variables remain. No production service or variable was changed.
+- Operator confirmed receipt of a password-reset email at the existing SportSmack/Resend account email. This is successful delivery to that one recipient, not a test of arbitrary-recipient delivery or signup verification.
+- Invitation system exists on staging: ADMIN-only issue/list/revoke UI/API, 25 active/consumed slot cap, seven-day expiry, email binding, SHA-256 token hashes, one-time atomic consumption, and retry-safe registration after email failure. Migration was applied on staging. The admin UI currently displays a one-time invitation URL for the administrator to copy/send manually; it does not automatically email the invitation.
+- Signup still requires email verification. Staging forces Resend's `onboarding@resend.dev` test sender, which is restricted to the Resend account owner's email. Consequently, other invitees cannot yet be assumed able to verify their accounts. The production pilot is still NO-GO until an HTTPS sender can deliver verification mail to all selected invitees without unapproved spend/domain purchase, and the complete staging invitation-to-login journey passes.
+
+### Phase 25 — measured growth and scale-out (estimate: 40%)
+
+- PR #133's `req.originalUrl` route-group attribution fix is merged and deployed to staging. The current staging API deployment includes it.
+- Previous authenticated collector runs reached both replicas, but the latest small sample stopped after three requests and labeled all as `GET other`; it is not representative. A fixed-duration post-fix sample with at least 100 requests, both replicas retained throughout, route-group verification and correctly aggregated histogram buckets is still required.
+- Instrumentation overhead, durable/no-cost retention and restart attribution, representative mixed workload tiers, correlated DB/Redis/Worker/media telemetry, generator qualification, and further scale-out gates remain incomplete. Existing 1,250-VU feed tests use 25 shared accounts; separate 250 HTTP/250 passive socket/10 active Game Hub tests are distinct workloads and must not be combined into a unique-user claim.
+
+### Phase 26 — privacy and account deletion (estimate: 30%)
+
+- Inventory, provider boundaries, relation/FK matrix, deletion gap analysis and exact two-disposable-staging-account test plan are complete; operator approved the test plan on 2026-12-13.
+- No disposable account, representative relation/media data, before-state counts, deletion call or cleanup has yet occurred. The current endpoint is a direct User delete and is not an end-to-end deletion workflow.
+- The test remains blocked by inability to verify two different disposable email addresses with the current Resend test sender. No bypass or real-account substitution is permitted. Provider retention/regions, analytics/cookie inventory, deletion policy/workflow, R2 cleanup and legal review remain open.
+
+### Phase 27 — moderation and ads (estimate: 60%)
+
+- Verified staging ADMIN account; manually tested review, dismiss, post removal with dependent comments/likes, and comment removal preserving its post.
+- Report-ID feedback and newest-first bounded queue with total pending count are deployed; automated coverage includes the 105-report queue case and report route behavior.
+- Live staging post/user/Game Hub report ID correlation, same-reporter duplicate 409, independent reporter behavior, and the historic missing-report investigation remain open. A second verified disposable actor is needed for safe target-specific tests.
+- Ads remain disabled with empty/default-deny page eligibility; no AdSense application, publisher ID, ads.txt, CMP or live ads. Least-privilege moderation and full policy/privacy/consent/legal acceptance remain open.
+
+### Updated completion estimates
+
+These are project-management estimates of phase work completed, not launch-readiness scores or capacity guarantees:
+
+- Phase 25: **40%**.
+- Phase 26: **30%**.
+- Phase 27: **60%**.
+
+The 25-invitee production pilot remains NO-GO. Previously agreed bounds remain 25 individually selected U.S.-based adults, 10 concurrent active users, 5 sustained RPS, 10 RPS burst for at most 60 seconds, seven days with a 24-hour review, two API replicas, invitation-only signup and no ads. Production read-only baseline is prepared but unexecuted. Backup responder remains unnamed; current production rollback targets, final cost/monitoring/runbook review and final operator go/no-go remain prerequisites. No new spend, production migration, production load test, invitation send or pilot traffic is authorized by this update.
