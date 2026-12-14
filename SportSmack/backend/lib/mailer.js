@@ -205,7 +205,7 @@ async function sendWithMailjet({ from, to, subject, text, html }) {
       const href = new URL(messageHref);
       if (
         href.origin === 'https://api.mailjet.com' &&
-        /^\\/v3\\/message\\/\\d+$/.test(href.pathname)
+        /^\/v3\/message\/\d+$/.test(href.pathname)
       ) {
         messageId = href.pathname.split('/').pop();
       }
