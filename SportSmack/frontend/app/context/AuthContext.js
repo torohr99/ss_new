@@ -98,15 +98,15 @@ export const AuthProvider = ({ children }) => {
     const data = await res.json();
 
     if (res.ok) {
-      // Invitation redemption is the verification step for the controlled
-      // pilot. Do not send invited users to the legacy email-waiting screen.
+      // Invitation redemption verifies this account. Log the user in
+      // immediately; never route an invited registration to the email screen.
       if (data.verified === true) {
-        router.push('/login?invited=1');
-      } else {
-        // Preserve the legacy email-verification flow for any older backend
-        // response that does not explicitly confirm invitation verification.
-        router.push('/verify');
+        return await login({ email, password });
       }
+
+      // Preserve the legacy verification flow for genuinely unverified
+      // registrations from older backend behavior.
+      router.push('/verify');
       return data;
     }
 
