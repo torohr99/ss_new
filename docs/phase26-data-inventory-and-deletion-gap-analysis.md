@@ -183,3 +183,12 @@ The operator created a Mailjet account and verified an existing sender address. 
 After deployment, the operator must enter `EMAIL_PROVIDER=mailjet`, `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, and `MAILJET_FROM` directly in the **staging API** Railway service. Never share credentials in chat. Verify actual inbox delivery to two distinct controlled disposable addresses before creating test accounts. Do not create disposable users until that test passes.
 
 The previously approved two-account deletion characterization plan remains unchanged and unexecuted. No deletion call, account creation, relationship/media fixture or production data change has occurred. **Phase 26 remains 30% complete** until the provider setup and two-account test gate are verified.
+
+
+## 2026-12-14 — Mailjet request accepted, delivery not yet established
+
+The first staging invitation registration using Mailjet reached the provider. Railway logs show HTTP 200, `MAILJET_EMAIL_ACCEPTED`, and Message ID `288230419475358800` at 2026-12-14 17:05:08 UTC. The operator did not receive the email, and initially saw no message in Mailjet. This is an accepted provider request, not proof of inbox delivery.
+
+Mailjet's official guidance says sender validation is per API key/subaccount. The next operator check is to switch the Mailjet dashboard account selector to the SportSmack subaccount and verify that the exact configured sender is Active there; inspect message history in that same subaccount using the Message ID. Mailjet also warns that Gmail/Yahoo/Outlook sender addresses can encounter deliverability obstacles, sometimes including non-delivery. No primary API key swap is justified by the evidence: the subaccount API key authenticated and Mailjet returned a message ID.
+
+The signup likely created an unverified account and consumed its invitation. Preserve it; after delivery is corrected, request a fresh verification message through `POST /api/auth/resend-verification`. Do not create the two disposable deletion-test accounts until delivery to two distinct controlled addresses is proven. Phase 26 remains 30% complete.
