@@ -145,9 +145,34 @@ async function sendWithResend({ from, to, subject, text, html }) {
 
 const sendMail = async ({ from, to, subject, text, html }) => {
   if (!to) throw new Error('Email recipient is required');
-  const smtp = getSmtpConfig();
-  if (smtp) return sendWithSmtp(smtp, { to, subject, text, html });
-  return sendWithResend({ from, to, subject, text, html });
+
+  // Railway Free/Trial/Hobby blocks outbound SMTP. HTTPS API delivery is
+  // therefore the safe default even if old SMTP variables remain configured.
+  // SMTP is an explicit opt-in for environments whose network policy allows it.
+  const provider = String(process.env.EMAIL_PROVIDER || 'resend').toLowerCase();
+
+  if (provider === 'smtp') {
+    const smtp = getSmtpConfig();
+    if (!smtp) {
+      const error = new Error('SMTP provider selected but SMTP_HOST is not configured.');
+      error.code = 'SMTP_CONFIGURATION_ERROR';
+      throw error;
+    }
+    return sendWithSmtp(smtp, { to, subject, text, html });
+  }
+
+  if (provider !== 'resend') {
+    const error = new Error('Unsupported email provider selection.');
+    error.code = 'EMAIL_PROVIDER_CONFIGURATION_ERROR';
+    throw error;
+  }
+
+  const isStaging = process.env.RAILWAY_PROJECT_NAME === 'SportSmack-Staging';
+  const resendFrom = isStaging
+    ? 'SportSmack <onboarding@resend.dev>'
+    : (from || RESEND_FROM);
+
+  return sendWithResend({ from: resendFrom, to, subject, text, html });
 };
 
 module.exports = { sendMail };
