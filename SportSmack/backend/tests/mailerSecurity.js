@@ -219,7 +219,8 @@ test('SMTP failures expose only safe transport diagnostics', async t => {
         code: 'SMTP_TRANSPORT_ERROR',
         transportCode: 'EAUTH',
         transportResponseCode: 535,
-        transportCommand: 'AUTH'
+        transportCommand: 'AUTH',
+        transportName: 'Error'
       });
       assert.equal(JSON.stringify(safeErrorMetadata(error)).includes('account details'), false);
       return true;
