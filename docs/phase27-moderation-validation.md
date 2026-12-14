@@ -199,3 +199,15 @@ Operator verification remains: create a new uniquely marked disposable report, r
 PR #128's staging-only CORS policy and PR #129's first Resend diagnostics are deployed. PR #131 then merged as `96d508514dc0074bbc7dbd3953abb31ebf9f72bb` and staging API deployment `6faecd9a-e585-4e7e-acc8-2cd5018a6e20` reached SUCCESS. Both API processes started and connected to Redis. PR #131 logs an outbound request-start marker and either the HTTP response status or a bounded transport error code. It also preserves the invitation for retry after an email failure. The remaining email acceptance test is one registration attempt from the preview, followed by inspection of Railway logs and Resend dashboard. Do not retry until the result is classified.
 
 The last collector run confirmed authenticated access from the preview origin and two-replica reachability, but only three requests were sampled. It is not a load or latency acceptance test.
+
+
+## 2026-12-14 — moderation and ads acceptance status
+
+- Staging account `trohr` has verified `ADMIN` access. The application has no separate `MODERATOR` role; moderation access is ADMIN-only. This is functional for the pilot's single operator but is not least-privilege moderator access.
+- Operator manually verified Mark Reviewed (content remains visible), Dismiss (content remains visible), remove post (post plus comments/likes removed), and remove comment (parent post remains). These actions passed their intended semantics.
+- PR #123's report-ID success feedback is merged. PR #126's newest-first 100-report queue, `X-Pending-Report-Count`, private/no-store response, and frontend returned/total display are deployed with regression coverage for 105 pending reports.
+- Still unverified live on staging: uniquely marked post report with response ID correlated to the same API's pending queue; USER report; GAME_MESSAGE/Game Hub chat report; same-reporter duplicate returning HTTP 409; and independent second-reporter behavior. The historic missing-report incident remains unexplained. Do not infer live acceptance from mocked route tests.
+- The live tests require an authenticated second actor and disposable content. No real user content should be removed. The invitation/email restriction currently prevents reliably creating a second verified disposable actor; do not use the operator's account as a target or bypass verification.
+- Advertising remains disabled. The page eligibility allowlist is empty/default-deny; no AdSense script, publisher ID, ads.txt, CMP or live ad slots exist. UGC, profile, chat, fantasy, login/account and admin pages remain ineligible. AdSense application/serving is NO-GO pending policy/legal/consent review and completed moderation acceptance.
+
+**Phase 27 status estimate (2026-12-14): 60% complete.** Core moderation actions, admin authorization, report feedback, bounded queue visibility and automated regression tests exist. Live report-path acceptance, missing-report investigation, least-privilege moderator design, moderation retention/escalation policy and full privacy/advertising/consent/legal review remain open.
