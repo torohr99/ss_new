@@ -103,7 +103,8 @@ test('sendMail tolerates non-JSON provider failures without exposing response bo
       assert.deepEqual(safeErrorMetadata(error), {
         name: 'Error',
         code: 'RESEND_REQUEST_FAILED',
-        status: 503
+        status: 503,
+        providerReason: 'PROVIDER_REJECTED'
       });
       return true;
     }
