@@ -245,3 +245,24 @@ Required staging configuration (entered by the operator in Railway, never pasted
 After deployment and configuration, test a password-reset email to a second controlled recipient and verify actual inbox delivery. Then issue two email-bound staging invitations and complete registration, verification and login for both distinct disposable addresses. A provider HTTP 200 alone is insufficient; confirm inbox receipt and successful verification. Do not begin the Phase 26 deletion fixture or Phase 27 second-actor report tests until both disposable accounts are verified.
 
 The bounded 25-person production pilot remains **NO-GO**. No invitation has been sent to pilot participants, no production baseline has been run, and no production data or service has been changed.
+
+
+## 2026-12-14 — Mailjet API acceptance confirmed; downstream delivery unresolved
+
+After the operator configured `EMAIL_PROVIDER=mailjet`, `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, and `MAILJET_FROM` directly in the staging API service, Railway redeployed successfully. The operator completed an invitation signup and reached the Check Your Email page, but no message appeared in the recipient Gmail inbox or spam folder, and the operator initially saw no Mailjet activity.
+
+A read-only inspection of staging runtime logs established that the request did reach Mailjet and was accepted:
+- `EMAIL_PROVIDER_REQUEST_STARTED { provider: 'mailjet' }`
+- `MAILJET_EMAIL_HTTP_RESPONSE { status: 200 }`
+- `MAILJET_EMAIL_ACCEPTED`
+- `Verification email sent successfully. Message ID: 288230419475358800`
+- Timestamp: 2026-12-14 17:05:08 UTC.
+- Deployment: `d8cb0124-ba5a-4f32-b390-0d485163b5a9`, 2/2 replicas online.
+
+This confirms the selected subaccount credentials authenticate and Mailjet accepted the Send API request. It does **not** prove downstream delivery. The message ID should be checked in the Mailjet subaccount's activity/message history, not only the primary account. Mailjet documentation states sender addresses are scoped to individual API keys and must be validated separately for each subaccount. The operator should switch the Mailjet dashboard's upper-right account selector from Primary account to the SportSmack subaccount and verify that the exact `MAILJET_FROM` address is Active there.
+
+Mailjet's help documentation also cautions that sender addresses on free email services such as Gmail can have deliverability problems, including possible non-delivery. Domain SPF/DKIM alignment is recommended for production deliverability. The current sender is a Gmail address, and no custom domain has been purchased.
+
+The signup request returned success, so it likely created an unverified staging user and consumed the invitation. Do not issue another invitation for the same email or delete that account. Once the Mailjet delivery issue is resolved, use the existing `POST /api/auth/resend-verification` flow to issue a fresh verification token.
+
+**Pilot remains NO-GO.** Arbitrary-recipient delivery and two-disposable-account onboarding are still unproven. No production services, variables, users, or data were changed.
