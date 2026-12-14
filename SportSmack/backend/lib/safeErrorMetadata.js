@@ -31,6 +31,13 @@ function safeErrorMetadata(error) {
     metadata.status = error.status;
   }
 
+  if (
+    typeof error?.providerReason === 'string' &&
+    /^[A-Z0-9_]{1,60}$/.test(error.providerReason)
+  ) {
+    metadata.providerReason = error.providerReason;
+  }
+
   for (const field of ['providerCode', 'transportCode']) {
     if (
       typeof error?.[field] === 'string' &&
