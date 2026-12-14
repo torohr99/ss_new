@@ -122,7 +122,10 @@ function parseSender(sender) {
 
 function classifyMailjetFailure(data) {
   const errors = Array.isArray(data?.Messages) ? data.Messages.flatMap(item => Array.isArray(item?.Errors) ? item.Errors : []) : [];
-  const text = errors.map(item => String(item?.ErrorMessage || '')).join(' ').toLowerCase();
+  const text = [data?.ErrorMessage, ...errors.map(item => item?.ErrorMessage)]
+    .filter(value => typeof value === 'string')
+    .join(' ')
+    .toLowerCase();
   if (/sender|from address|sender.*valid/.test(text)) return 'SENDER_NOT_VERIFIED';
   if (/recipient|email address.*invalid/.test(text)) return 'INVALID_RECIPIENT';
   if (/api key|authentication|unauthorized/.test(text)) return 'API_KEY_REJECTED';
@@ -169,13 +172,15 @@ async function sendWithMailjet({ from, to, subject, text, html }) {
   console.info('MAILJET_EMAIL_HTTP_RESPONSE', { status: response.status });
   const data = await response.json().catch(() => null);
   const message = Array.isArray(data?.Messages) ? data.Messages[0] : null;
-  const rejected = !response.ok || (message && message.Status && message.Status !== 'success');
+  const rejected = !response.ok || !message || message.Status !== 'success';
   if (rejected) {
     const error = new Error('Mailjet email request failed.');
     error.status = response.status;
     error.code = 'MAILJET_REQUEST_FAILED';
     const firstError = Array.isArray(message?.Errors) ? message.Errors[0] : null;
-    const providerCode = typeof firstError?.ErrorCode === 'string' ? firstError.ErrorCode : null;
+    const providerCode = typeof firstError?.ErrorCode === 'string'
+      ? firstError.ErrorCode
+      : typeof data?.ErrorCode === 'string' ? data.ErrorCode : null;
     if (providerCode && /^[a-zA-Z0-9_.-]{1,80}$/.test(providerCode)) error.providerCode = providerCode;
     error.providerReason = classifyMailjetFailure(data);
     throw error;
