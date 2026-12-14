@@ -63,6 +63,25 @@ async function sendWithSmtp(config, { to, subject, text, html }) {
     error.code = 'SMTP_TRANSPORT_ERROR';
     const transportCode = safeTransportCode(cause);
     if (transportCode) error.transportCode = transportCode;
+
+    if (
+      Number.isInteger(cause?.responseCode) &&
+      cause.responseCode >= 400 &&
+      cause.responseCode <= 599
+    ) {
+      error.transportResponseCode = cause.responseCode;
+    }
+
+    const safeCommands = new Set([
+      'CONN', 'AUTH', 'MAIL FROM', 'RCPT TO', 'DATA',
+      'STARTTLS', 'EHLO', 'HELO', 'QUIT'
+    ]);
+    if (safeCommands.has(cause?.command)) {
+      error.transportCommand = cause.command;
+    }
+
+    const transportName = safeTransportCode({ code: cause?.name });
+    if (transportName) error.transportName = transportName;
     throw error;
   }
 }

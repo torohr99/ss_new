@@ -41,8 +41,8 @@ const generateToken = (id, username) => {
 
 const sendVerificationEmail = async (email, verificationToken) => {
   const requiredVariables = [
-    'RESEND_API_KEY',
-    'FRONTEND_URL'
+    'FRONTEND_URL',
+    ...(!process.env.SMTP_HOST ? ['RESEND_API_KEY'] : [])
   ];
 
   const missingVariables = requiredVariables.filter(
@@ -124,8 +124,8 @@ const sendPasswordResetEmail = async (
   resetToken
 ) => {
   const requiredVariables = [
-    'RESEND_API_KEY',
-    'FRONTEND_URL'
+    'FRONTEND_URL',
+    ...(!process.env.SMTP_HOST ? ['RESEND_API_KEY'] : [])
   ];
 
   const missingVariables =
@@ -260,6 +260,7 @@ router.post('/register', async (req, res) => {
     }
 
     if (!isValidAuthToken(invitationToken)) {
+      console.warn('PILOT_INVITATION_REJECTED', { reason: 'INVALID_TOKEN_FORMAT' });
       return res.status(403).json({
         message: 'A valid, unused invitation for this email address is required.'
       });
@@ -268,22 +269,42 @@ router.post('/register', async (req, res) => {
     const invitationTokenHash = hashAuthToken(invitationToken);
     const now = new Date();
 
-    invitation = await prisma.invitation.findFirst({
-      where: {
-        tokenHash: invitationTokenHash,
-        email,
-        expiresAt: { gt: now },
-        usedAt: null,
-        revokedAt: null
-      },
-      select: { id: true }
+    // Look up by token hash first, then classify a rejection without ever
+    // logging the token, its hash, or the invitee's email address.
+    const tokenInvitation = await prisma.invitation.findFirst({
+      where: { tokenHash: invitationTokenHash },
+      select: {
+        id: true,
+        email: true,
+        expiresAt: true,
+        usedAt: true,
+        revokedAt: true
+      }
     });
 
-    if (!invitation) {
+    let invitationRejectionReason = null;
+    if (!tokenInvitation) {
+      invitationRejectionReason = 'TOKEN_NOT_FOUND';
+    } else if (tokenInvitation.email !== email) {
+      invitationRejectionReason = 'EMAIL_MISMATCH';
+    } else if (tokenInvitation.expiresAt <= now) {
+      invitationRejectionReason = 'EXPIRED';
+    } else if (tokenInvitation.usedAt) {
+      invitationRejectionReason = 'ALREADY_USED';
+    } else if (tokenInvitation.revokedAt) {
+      invitationRejectionReason = 'REVOKED';
+    }
+
+    if (invitationRejectionReason) {
+      console.warn('PILOT_INVITATION_REJECTED', {
+        reason: invitationRejectionReason
+      });
       return res.status(403).json({
         message: 'A valid, unused invitation for this email address is required.'
       });
     }
+
+    invitation = { id: tokenInvitation.id };
 
     const userExists = await prisma.user.findFirst({
       where: { OR: [{ email }, { username }] }
