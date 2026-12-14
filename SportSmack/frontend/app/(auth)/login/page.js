@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import Link from 'next/link';
 
@@ -8,7 +8,16 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const { login } = useAuth();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('invited') === '1') {
+      setNotice('Your invitation was accepted and your account is verified. Log in with the password you just created.');
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -24,6 +33,20 @@ export default function Login() {
     <div className="auth-container">
       <div className="auth-box">
         <h1 className="auth-title">Welcome Back</h1>
+        {notice && (
+          <div
+            role="status"
+            style={{
+              padding: '0.85rem',
+              marginBottom: '1rem',
+              borderRadius: '8px',
+              border: '1px solid var(--glass-border)',
+              lineHeight: 1.5
+            }}
+          >
+            {notice}
+          </div>
+        )}
         {error && <div className="auth-error">{error}</div>}
         <form onSubmit={handleSubmit} className="auth-form">
           <div className="form-group">
@@ -65,7 +88,7 @@ export default function Login() {
               Forgot password?
             </Link>
           </div>
-                
+
           <button type="submit" className="auth-button">Login</button>
         </form>
         <p className="auth-link">

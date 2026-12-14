@@ -98,7 +98,15 @@ export const AuthProvider = ({ children }) => {
     const data = await res.json();
 
     if (res.ok) {
-      router.push('/verify');
+      // Invitation redemption is the verification step for the controlled
+      // pilot. Do not send invited users to the legacy email-waiting screen.
+      if (data.verified === true) {
+        router.push('/login?invited=1');
+      } else {
+        // Preserve the legacy email-verification flow for any older backend
+        // response that does not explicitly confirm invitation verification.
+        router.push('/verify');
+      }
       return data;
     }
 
