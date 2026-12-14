@@ -169,3 +169,60 @@ test('sendMail prefers configured SMTP and never uses the Resend sender in SMTP 
   assert.equal(messageOptions.text, 'Test message');
   assert.equal(JSON.stringify(messageOptions).includes('onboarding@resend.dev'), false);
 });
+
+
+test('SMTP failures expose only safe transport diagnostics', async t => {
+  const nodemailer = require('nodemailer');
+  const originalCreateTransport = nodemailer.createTransport;
+  const originalEnv = {
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT,
+    SMTP_SECURE: process.env.SMTP_SECURE,
+    SMTP_USER: process.env.SMTP_USER,
+    SMTP_PASS: process.env.SMTP_PASS,
+    SMTP_FROM: process.env.SMTP_FROM
+  };
+
+  t.after(() => {
+    nodemailer.createTransport = originalCreateTransport;
+    for (const [key, value] of Object.entries(originalEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  process.env.SMTP_HOST = 'smtp.example.test';
+  process.env.SMTP_PORT = '587';
+  process.env.SMTP_SECURE = 'false';
+  process.env.SMTP_USER = 'sender@example.test';
+  process.env.SMTP_PASS = 'test-secret';
+
+  nodemailer.createTransport = () => ({
+    sendMail: async () => {
+      const cause = new Error('sensitive server response with account details');
+      cause.code = 'EAUTH';
+      cause.responseCode = 535;
+      cause.command = 'AUTH';
+      throw cause;
+    }
+  });
+
+  await assert.rejects(
+    sendMail({ to: 'recipient@example.test', subject: 'Test', text: 'Test message' }),
+    error => {
+      assert.equal(error.code, 'SMTP_TRANSPORT_ERROR');
+      assert.equal(error.transportCode, 'EAUTH');
+      assert.equal(error.transportResponseCode, 535);
+      assert.equal(error.transportCommand, 'AUTH');
+      assert.deepEqual(safeErrorMetadata(error), {
+        name: 'Error',
+        code: 'SMTP_TRANSPORT_ERROR',
+        transportCode: 'EAUTH',
+        transportResponseCode: 535,
+        transportCommand: 'AUTH'
+      });
+      assert.equal(JSON.stringify(safeErrorMetadata(error)).includes('account details'), false);
+      return true;
+    }
+  );
+});
