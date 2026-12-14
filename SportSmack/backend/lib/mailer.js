@@ -1,12 +1,79 @@
-const RESEND_API_KEY = process.env.RESEND_API_KEY;
+const nodemailer = require('nodemailer');
+
 const RESEND_FROM = process.env.RESEND_FROM || 'SportSmack <onboarding@resend.dev>';
 
-if (!RESEND_API_KEY) {
-  throw new Error('RESEND_API_KEY is not configured');
+function getSmtpConfig() {
+  const host = process.env.SMTP_HOST;
+  if (!host) return null;
+
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  if (!user || !pass) {
+    const error = new Error('SMTP credentials are not configured.');
+    error.code = 'SMTP_CONFIGURATION_ERROR';
+    throw error;
+  }
+
+  const port = Number.parseInt(process.env.SMTP_PORT || '587', 10);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    const error = new Error('SMTP port is invalid.');
+    error.code = 'SMTP_CONFIGURATION_ERROR';
+    throw error;
+  }
+
+  const secureValue = String(process.env.SMTP_SECURE || '').toLowerCase();
+  const secure = secureValue
+    ? ['true', '1', 'yes'].includes(secureValue)
+    : port === 465;
+
+  return { host, port, secure, user, pass };
 }
 
-const sendMail = async ({ from, to, subject, text, html }) => {
-  if (!to) throw new Error('Email recipient is required');
+function safeTransportCode(error) {
+  const code = typeof error?.code === 'string' ? error.code : null;
+  return code && /^[a-zA-Z0-9_.-]{1,80}$/.test(code) ? code : null;
+}
+
+async function sendWithSmtp(config, { to, subject, text, html }) {
+  console.info('EMAIL_PROVIDER_REQUEST_STARTED', { provider: 'smtp' });
+  try {
+    const transporter = nodemailer.createTransport({
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
+      auth: { user: config.user, pass: config.pass },
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 20000,
+      tls: { minVersion: 'TLSv1.2' }
+    });
+
+    const info = await transporter.sendMail({
+      from: process.env.SMTP_FROM || config.user,
+      to,
+      subject,
+      text,
+      html
+    });
+
+    console.info('EMAIL_PROVIDER_ACCEPTED', { provider: 'smtp' });
+    return { messageId: info.messageId };
+  } catch (cause) {
+    const error = new Error('SMTP email delivery failed.');
+    error.code = 'SMTP_TRANSPORT_ERROR';
+    const transportCode = safeTransportCode(cause);
+    if (transportCode) error.transportCode = transportCode;
+    throw error;
+  }
+}
+
+async function sendWithResend({ from, to, subject, text, html }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    const error = new Error('No email provider is configured.');
+    error.code = 'EMAIL_PROVIDER_NOT_CONFIGURED';
+    throw error;
+  }
 
   console.info('RESEND_EMAIL_REQUEST_STARTED');
   let response;
@@ -14,7 +81,7 @@ const sendMail = async ({ from, to, subject, text, html }) => {
     response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${RESEND_API_KEY}`,
+        'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
@@ -29,20 +96,11 @@ const sendMail = async ({ from, to, subject, text, html }) => {
     const error = new Error('Resend email transport failed.');
     error.code = 'RESEND_TRANSPORT_ERROR';
     error.transportStage = 'fetch';
-    const transportCode =
-      typeof cause?.cause?.code === 'string'
-        ? cause.cause.code
-        : typeof cause?.code === 'string'
-          ? cause.code
-          : null;
-    if (transportCode && /^[a-zA-Z0-9_.-]{1,80}$/.test(transportCode)) {
-      error.transportCode = transportCode;
-    }
+    const transportCode = safeTransportCode(cause?.cause || cause);
+    if (transportCode) error.transportCode = transportCode;
     throw error;
   }
 
-  // An HTTP response proves an outbound peer answered; it does not alone
-  // establish that the peer was Resend.
   console.info('RESEND_EMAIL_HTTP_RESPONSE', { status: response.status });
   const data = await response.json().catch(() => null);
 
@@ -64,6 +122,13 @@ const sendMail = async ({ from, to, subject, text, html }) => {
 
   console.info('RESEND_EMAIL_ACCEPTED');
   return { messageId: data?.id, ...data };
+}
+
+const sendMail = async ({ from, to, subject, text, html }) => {
+  if (!to) throw new Error('Email recipient is required');
+  const smtp = getSmtpConfig();
+  if (smtp) return sendWithSmtp(smtp, { to, subject, text, html });
+  return sendWithResend({ from, to, subject, text, html });
 };
 
 module.exports = { sendMail };

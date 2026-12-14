@@ -107,3 +107,65 @@ test('sendMail tolerates non-JSON provider failures without exposing response bo
     }
   );
 });
+
+
+test('sendMail prefers configured SMTP and never uses the Resend sender in SMTP mode', async t => {
+  const nodemailer = require('nodemailer');
+  const originalCreateTransport = nodemailer.createTransport;
+  const originalEnv = {
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT,
+    SMTP_SECURE: process.env.SMTP_SECURE,
+    SMTP_USER: process.env.SMTP_USER,
+    SMTP_PASS: process.env.SMTP_PASS,
+    SMTP_FROM: process.env.SMTP_FROM
+  };
+  let transportOptions;
+  let messageOptions;
+
+  t.after(() => {
+    nodemailer.createTransport = originalCreateTransport;
+    for (const [key, value] of Object.entries(originalEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  process.env.SMTP_HOST = 'smtp.example.test';
+  process.env.SMTP_PORT = '587';
+  process.env.SMTP_SECURE = 'false';
+  process.env.SMTP_USER = 'sender@example.test';
+  process.env.SMTP_PASS = 'test-secret';
+  process.env.SMTP_FROM = 'SportSmack <sender@example.test>';
+
+  nodemailer.createTransport = options => {
+    transportOptions = options;
+    return {
+      sendMail: async options => {
+        messageOptions = options;
+        return { messageId: 'smtp-test-message-id' };
+      }
+    };
+  };
+
+  const result = await sendMail({
+    from: 'SportSmack <onboarding@resend.dev>',
+    to: 'recipient@example.test',
+    subject: 'SMTP test',
+    text: 'Test message'
+  });
+
+  assert.deepEqual(result, { messageId: 'smtp-test-message-id' });
+  assert.equal(transportOptions.host, 'smtp.example.test');
+  assert.equal(transportOptions.port, 587);
+  assert.equal(transportOptions.secure, false);
+  assert.deepEqual(transportOptions.auth, {
+    user: 'sender@example.test',
+    pass: 'test-secret'
+  });
+  assert.equal(messageOptions.from, 'SportSmack <sender@example.test>');
+  assert.equal(messageOptions.to, 'recipient@example.test');
+  assert.equal(messageOptions.subject, 'SMTP test');
+  assert.equal(messageOptions.text, 'Test message');
+  assert.equal(JSON.stringify(messageOptions).includes('onboarding@resend.dev'), false);
+});
