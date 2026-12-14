@@ -199,3 +199,8 @@ Operator verification remains: create a new uniquely marked disposable report, r
 PR #128's staging-only CORS policy and PR #129's first Resend diagnostics are deployed. PR #131 then merged as `96d508514dc0074bbc7dbd3953abb31ebf9f72bb` and staging API deployment `6faecd9a-e585-4e7e-acc8-2cd5018a6e20` reached SUCCESS. Both API processes started and connected to Redis. PR #131 logs an outbound request-start marker and either the HTTP response status or a bounded transport error code. It also preserves the invitation for retry after an email failure. The remaining email acceptance test is one registration attempt from the preview, followed by inspection of Railway logs and Resend dashboard. Do not retry until the result is classified.
 
 The last collector run confirmed authenticated access from the preview origin and two-replica reachability, but only three requests were sampled. It is not a load or latency acceptance test.
+
+
+## 13. Resend sender prerequisite — 2026-12-13
+
+The remaining Phase 26 invitation-flow prerequisite is now narrowed to an HTTP 403 from Resend with provider code `validation_error`. The source fallback sender is `SportSmack <onboarding@resend.dev>`; Resend restricts that shared testing sender to the Resend account owner's email address. A verified domain and matching `RESEND_FROM` sender are needed for pilot invitees. Railway variable values have not been inspected or changed. Once the operator confirms a verified sender domain and configures staging, perform one successful invitation registration before starting Phase 26 disposable-account work. Existing moderation report acceptance remains separate and still requires live staging tests.
