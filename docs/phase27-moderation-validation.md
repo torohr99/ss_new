@@ -211,3 +211,11 @@ The last collector run confirmed authenticated access from the preview origin an
 - Advertising remains disabled. The page eligibility allowlist is empty/default-deny; no AdSense script, publisher ID, ads.txt, CMP or live ad slots exist. UGC, profile, chat, fantasy, login/account and admin pages remain ineligible. AdSense application/serving is NO-GO pending policy/legal/consent review and completed moderation acceptance.
 
 **Phase 27 status estimate (2026-12-14): 60% complete.** Core moderation actions, admin authorization, report feedback, bounded queue visibility and automated regression tests exist. Live report-path acceptance, missing-report investigation, least-privilege moderator design, moderation retention/escalation policy and full privacy/advertising/consent/legal review remain open.
+
+
+
+## 2026-12-14 — email prerequisite update
+
+PR #140 adds Mailjet HTTPS sending for staging signup verification and is merged to `staging` as `45802de01497e7f07743bbb121916dcbbfd7051d`. The operator has a Mailjet account with a verified sender address, but staging credentials have not yet been configured and delivery to two distinct disposable recipients has not been confirmed. The live report acceptance matrix therefore remains blocked; do not use real accounts as substitutes or bypass verification.
+
+No new live post/user/Game Hub report correlation, duplicate-report, independent-reporter, or historical missing-report investigation result is claimed by this update. Existing automated route tests cover USER and GAME_MESSAGE reports, duplicate same-reporter HTTP 409, independent reporter behavior, and queue ordering/count; they remain test-suite evidence, not deployed live acceptance. **Phase 27 remains 60% complete.** Ads remain disabled and default-deny.

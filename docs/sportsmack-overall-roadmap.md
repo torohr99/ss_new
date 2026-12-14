@@ -338,3 +338,12 @@ These are project-management estimates of phase work completed, not launch-readi
 - Phase 27: **60%**.
 
 The 25-invitee production pilot remains NO-GO. Previously agreed bounds remain 25 individually selected U.S.-based adults, 10 concurrent active users, 5 sustained RPS, 10 RPS burst for at most 60 seconds, seven days with a 24-hour review, two API replicas, invitation-only signup and no ads. Production read-only baseline is prepared but unexecuted. Backup responder remains unnamed; current production rollback targets, final cost/monitoring/runbook review and final operator go/no-go remain prerequisites. No new spend, production migration, production load test, invitation send or pilot traffic is authorized by this update.
+
+
+
+## 2026-12-14 — Phase 25 metrics and Mailjet provider update
+
+- **Phase 25:** The operator completed the post-PR-133 fixed-window staging collector: 100 requests across both API replicas, zero errors, p50 upper bound 10 ms, p95 25 ms, p99 100 ms; all 100 were correctly grouped as `GET /api/admin/metrics`. This resolves the route-attribution and 100-request sample gate for the metrics endpoint only. It is not representative app latency/capacity evidence and does not quantify instrumentation overhead. Updated estimate: **45%**.
+- **Phase 26:** PR #140 adds Mailjet HTTPS Send API v3.1 support, merged to staging as `45802de01497e7f07743bbb121916dcbbfd7051d`. The operator has a Mailjet account and verified sender, but staging credentials and sender configuration have not been entered, and delivery to two controlled recipients has not been proven. The approved two-disposable-account deletion test remains unexecuted. Estimate remains **30%**.
+- **Phase 27:** No new live report acceptance was performed. Existing automated tests cover USER/GAME_MESSAGE report flows, duplicate same-reporter conflict, independent reporter and bounded queue behavior; live staging verification still needs two verified disposable actors. Ads remain disabled/default-deny. Estimate remains **60%**.
+- No production service, production data, Railway variables or production traffic was changed as part of this update. No new spend is authorized. The production pilot remains **NO-GO** until staging onboarding/report/deletion acceptance, operational responder and rollback gates, and final operator approval are complete.

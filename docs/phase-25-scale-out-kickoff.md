@@ -312,3 +312,18 @@ PR #131 merged as `96d508514dc0074bbc7dbd3953abb31ebf9f72bb` and deployed succes
 - Existing capacity evidence remains workload-specific: two 1,250-VU read-only feed runs used 25 shared accounts; separate mixed workload used 250 HTTP VUs, 250 passive sockets and 10 active Game Hub sockets. Do not describe these as 1,250 unique users, 1,250 sockets, or a million-user capacity result.
 
 **Phase 25 status estimate (2026-12-14): 40% complete.** Instrumentation, source-level route attribution, initial capacity tests and the initial scale-trigger/architecture documentation exist. Representative post-fix telemetry, instrumentation-overhead measurement, generator qualification, realistic mixed workload tiers, DB/Redis/Worker/media correlated telemetry, restart-aware aggregation/retention, and regional/partitioning decisions remain incomplete. No infrastructure scale-out or incremental spend is authorized.
+
+
+
+## 2026-12-14 — fixed-window post-fix metrics acceptance
+
+The operator completed the fixed-window authenticated staging collector after PR #133's route attribution fix. The shared console output reported:
+
+- 100 total requests across both staging API replicas.
+- 0 errors.
+- Combined histogram upper bounds: p50 ≤10 ms, p95 ≤25 ms, p99 ≤100 ms.
+- All 100 requests were attributed to the fixed group `GET /api/admin/metrics`; the prior `GET other` discrepancy is no longer present.
+
+This closes the previously outstanding 100-request route-group/aggregate-histogram sample gate for this narrow metrics-endpoint workload. It is not a representative application workload, does not establish end-user API latency or capacity, and does not quantify the instrumentation overhead (the sampled route is itself the metrics endpoint). The console output did not include the per-replica request split or full individual snapshots, so preserve those as a follow-up if replica-specific rates are needed.
+
+**Updated Phase 25 estimate: 45% complete.** Remaining work includes matched instrumentation-on/off overhead measurement, a restart-aware and no-cost retention procedure, representative mixed workload tiers, correlated DB/Redis/Worker/media telemetry, load-generator qualification, and additional scale-out decision gates. No paid monitoring, production load, topology change or incremental spend is authorized.

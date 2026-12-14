@@ -173,3 +173,13 @@ PR #131 is merged and deployed to staging. If verification email delivery cannot
 - Next gate: establish a no-additional-spend HTTPS email delivery method that can send verification messages to both controlled disposable addresses, or another explicitly approved staging-only test path that preserves real verification semantics. Then execute the previously approved exact staging test plan. Record backup-retention limitations; do not promise immediate erasure from logical backups.
 
 **Phase 26 status estimate (2026-12-14): 30% complete.** Data inventory, FK/relation matrix, provider boundaries and a tightly scoped test plan are documented and approved. The actual relation-by-relation staging test, deletion semantics/workflow, R2 cleanup validation, user-facing deletion capability, provider retention/region inventory, analytics/cookie inventory and legal review remain open.
+
+
+
+## 2026-12-14 — alternate HTTPS transactional email provider
+
+The operator created a Mailjet account and verified an existing sender address. PR #140 adds an explicit Mailjet Send API v3.1 integration using HTTPS Basic authentication, a configured verified sender, and bounded error metadata. The code is merged to `staging` as `45802de01497e7f07743bbb121916dcbbfd7051d`; the staging API deployment is being built. It has not yet been configured with Mailjet credentials or tested against a non-owner recipient, so arbitrary-recipient delivery and invitation verification remain unproven.
+
+After deployment, the operator must enter `EMAIL_PROVIDER=mailjet`, `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, and `MAILJET_FROM` directly in the **staging API** Railway service. Never share credentials in chat. Verify actual inbox delivery to two distinct controlled disposable addresses before creating test accounts. Do not create disposable users until that test passes.
+
+The previously approved two-account deletion characterization plan remains unchanged and unexecuted. No deletion call, account creation, relationship/media fixture or production data change has occurred. **Phase 26 remains 30% complete** until the provider setup and two-account test gate are verified.
