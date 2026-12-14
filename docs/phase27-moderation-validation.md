@@ -219,3 +219,10 @@ The last collector run confirmed authenticated access from the preview origin an
 PR #140 adds Mailjet HTTPS sending for staging signup verification and is merged to `staging` as `45802de01497e7f07743bbb121916dcbbfd7051d`. The operator has a Mailjet account with a verified sender address, but staging credentials have not yet been configured and delivery to two distinct disposable recipients has not been confirmed. The live report acceptance matrix therefore remains blocked; do not use real accounts as substitutes or bypass verification.
 
 No new live post/user/Game Hub report correlation, duplicate-report, independent-reporter, or historical missing-report investigation result is claimed by this update. Existing automated route tests cover USER and GAME_MESSAGE reports, duplicate same-reporter HTTP 409, independent reporter behavior, and queue ordering/count; they remain test-suite evidence, not deployed live acceptance. **Phase 27 remains 60% complete.** Ads remain disabled and default-deny.
+
+
+## 2026-12-14 — staging email delivery gate remains open
+
+The first Mailjet-backed invitation signup reached the Check Your Email page. Staging API logs show Mailjet HTTP 200, `MAILJET_EMAIL_ACCEPTED`, and Message ID `288230419475358800`, but the operator received no email. Mailjet sender validation is per API key, so the exact configured sender must be confirmed Active while the Mailjet dashboard is switched to the SportSmack subaccount. Message history must be inspected in that subaccount. Gmail-based sender addresses may also have deliverability limitations.
+
+No disposable second reporter or Phase 26 fixture account may be created until two distinct controlled recipients can complete verification. The Phase 27 live report matrix remains blocked. Ads remain disabled/default-deny. Phase 27 remains 60% complete.
