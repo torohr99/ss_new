@@ -134,6 +134,9 @@ jobs:
       - name: Test auth token security helpers
         run: npm run test:auth-token
 
+      - name: Test safe email provider and SMTP transport
+        run: npm run test:logging-security
+
       - name: Test post privacy authorization
         run: npm run test:post-privacy
 
