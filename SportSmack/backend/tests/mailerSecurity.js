@@ -18,7 +18,7 @@ test('sendMail exposes only bounded provider error identifiers, never response d
     status: 422,
     json: async () => ({
       name: 'validation_error',
-      message: 'private recipient details',
+      message: 'You can only send testing emails to your own email address.',
       to: ['private@example.com'],
       apiKey: 'must-not-be-logged'
     })
@@ -35,6 +35,7 @@ test('sendMail exposes only bounded provider error identifiers, never response d
       assert.equal(error.status, 422);
       assert.equal(error.code, 'RESEND_REQUEST_FAILED');
       assert.equal(error.providerCode, 'validation_error');
+      assert.equal(error.providerReason, 'RECIPIENT_RESTRICTED');
       assert.equal(
         Object.prototype.hasOwnProperty.call(error, 'resendData'),
         false
@@ -43,7 +44,8 @@ test('sendMail exposes only bounded provider error identifiers, never response d
         name: 'Error',
         code: 'RESEND_REQUEST_FAILED',
         status: 422,
-        providerCode: 'validation_error'
+        providerCode: 'validation_error',
+        providerReason: 'RECIPIENT_RESTRICTED'
       });
       assert.equal(JSON.stringify(safeErrorMetadata(error)).includes('private@example.com'), false);
       assert.equal(JSON.stringify(safeErrorMetadata(error)).includes('private recipient details'), false);
