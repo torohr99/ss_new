@@ -170,7 +170,16 @@ async function sendWithMailjet({ from, to, subject, text, html }) {
     throw error;
   }
   console.info('MAILJET_EMAIL_HTTP_RESPONSE', { status: response.status });
-  const data = await response.json().catch(() => null);
+  // Preserve Mailjet's 19-digit MessageID exactly. JSON.parse converts an
+  // unquoted numeric MessageID to an IEEE-754 Number and can silently round it.
+  // MessageHref is a string in Mailjet's response and retains the exact ID.
+  const responseText = await response.text().catch(() => '');
+  let data = null;
+  try {
+    data = responseText ? JSON.parse(responseText) : null;
+  } catch {
+    data = null;
+  }
   const message = Array.isArray(data?.Messages) ? data.Messages[0] : null;
   const rejected = !response.ok || !message || message.Status !== 'success';
   if (rejected) {
@@ -186,8 +195,36 @@ async function sendWithMailjet({ from, to, subject, text, html }) {
     throw error;
   }
   console.info('MAILJET_EMAIL_ACCEPTED');
-  const messageId = message?.To?.[0]?.MessageID ?? message?.To?.[0]?.MessageUUID;
-  return { messageId: messageId == null ? undefined : String(messageId) };
+  const recipientResult = message?.To?.[0];
+  const messageHref = typeof recipientResult?.MessageHref === 'string'
+    ? recipientResult.MessageHref
+    : null;
+  let messageId;
+  if (messageHref) {
+    try {
+      const href = new URL(messageHref);
+      if (
+        href.origin === 'https://api.mailjet.com' &&
+        /^\\/v3\\/message\\/\\d+$/.test(href.pathname)
+      ) {
+        messageId = href.pathname.split('/').pop();
+      }
+    } catch {
+      // Ignore malformed provider metadata; never log or return an untrusted URL.
+    }
+  }
+  if (!messageId && typeof recipientResult?.MessageID === 'string') {
+    messageId = recipientResult.MessageID;
+  }
+  if (!messageId && Number.isSafeInteger(recipientResult?.MessageID)) {
+    messageId = String(recipientResult.MessageID);
+  }
+  return {
+    messageId,
+    messageUuid: typeof recipientResult?.MessageUUID === 'string'
+      ? recipientResult.MessageUUID
+      : undefined
+  };
 }
 
 const sendMail = async ({ from, to, subject, text, html }) => {
