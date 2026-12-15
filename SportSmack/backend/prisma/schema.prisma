@@ -37,6 +37,7 @@ model User {
   fantasyLeagues  FantasyLeague[]      @relation("LeagueOwner")
   fantasyTeams    FantasyTeam[]
   chatDisciplines GameChatDiscipline[]
+  chatStrikes     GameChatStrike[]
 
   // Bracket features
   bracketLeagues BracketLeague[]
@@ -214,6 +215,20 @@ model GameMessage {
 
   @@index([gameId, createdAt])
   @@index([league, gameId, createdAt])
+}
+
+model GameChatStrike {
+  id        Int      @id @default(autoincrement())
+  messageId Int      @unique
+  userId    Int
+  league    String
+  gameId    String
+  card      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, league, gameId, createdAt])
 }
 
 model GameChatDiscipline {
