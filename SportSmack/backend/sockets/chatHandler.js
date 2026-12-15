@@ -223,7 +223,7 @@ module.exports = function(io) {
     };
 
     socket.on('join_game', async (data, callback) => {
-      const league = String(data.league || '').trim();
+      const league = String(data.league || '').trim().toLowerCase();
       const gameId = String(data.gameId || '').trim();
     
       // AI analysis is optional; a failure must NEVER
@@ -372,7 +372,7 @@ module.exports = function(io) {
 
         // Fetch recent messages
         let messages = await prisma.gameMessage.findMany({
-          where: { gameId: String(gameId), league },
+          where: { gameId: String(gameId), league: { equals: league, mode: 'insensitive' } },
           orderBy: { createdAt: 'desc' },
           take: 50,
           include: {
@@ -499,13 +499,11 @@ module.exports = function(io) {
       }
 
       const discipline =
-        await prisma.gameChatDiscipline.findUnique({
+        await prisma.gameChatDiscipline.findFirst({
           where: {
-            userId_league_gameId: {
-              userId: socket.user.id,
-              league,
-              gameId
-            }
+            userId: socket.user.id,
+            league: { equals: league, mode: 'insensitive' },
+            gameId
           }
         });
       
@@ -625,8 +623,14 @@ module.exports = function(io) {
             'You are creating polls too quickly.'
         });
       }
-      const { league, gameId, question, options } = data;
-      if (!socket.gameContext || socket.gameContext.gameId !== gameId) {
+      const league = String(data.league || '').trim().toLowerCase();
+      const gameId = String(data.gameId || '').trim();
+      const { question, options } = data;
+      if (
+        !socket.gameContext ||
+        socket.gameContext.gameId !== gameId ||
+        socket.gameContext.league !== league
+      ) {
         return callback && callback({ success: false, message: 'Not joined to this game' });
       }
 
