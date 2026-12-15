@@ -266,7 +266,7 @@ test('authenticated non-followers can read messages from every author in a share
   assert.equal(socket.gameContext.followsGameTeam, false);
   assert.deepEqual(historyQuery.where, {
     gameId: 'game-123',
-    league: 'testleague'
+    league: { equals: 'testleague', mode: 'insensitive' }
   });
   assert.deepEqual(
     response.messages.map(message => message.id),
@@ -295,6 +295,10 @@ test('mixed-case league input joins the canonical shared room and reads mixed-ca
           user: { id: 22, username: 'another-participant' }
         }];
       }
+    }
+  }, {
+    LEAGUE_MAP: {
+      nfl: { sport: 'test-sport', league: 'test-league' }
     }
   });
   const io = createIo();
