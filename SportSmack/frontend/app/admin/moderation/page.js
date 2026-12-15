@@ -46,7 +46,7 @@ export default function AdminModerationPage() {
     setError('');
     setMessage('');
     try {
-      const response = await fetch(`${API_URL}/api/admin/moderation/reports/${report.id}`, {
+      const response = await fetch(`${API_URL}/api/admin/moderation/reports/${report.id ?? report.reportId}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -93,12 +93,16 @@ export default function AdminModerationPage() {
         <div className="placeholder-post"><p>No pending reports.</p></div>
       )}
 
-      {reports.map(report => (
-        <article key={report.id} className="placeholder-post" style={{ marginBottom: '1rem' }}>
+      {reports.map(report => {
+        const reportId = report.id ?? report.reportId ?? null;
+        return (
+        <article key={reportId ?? `${report.targetType}-${report.targetId}-${report.createdAt}`} className="placeholder-post" style={{ marginBottom: '1rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-            <strong>Report #{report.id} · {report.targetType}</strong>
+            <strong>{report.targetType} report</strong>
             <span style={{ color: 'var(--text-secondary)' }}>{new Date(report.createdAt).toLocaleString()}</span>
           </div>
+          <p style={{ marginTop: '0.5rem', fontSize: '1.05rem' }}><strong>Report ID:</strong> {reportId === null ? 'Unavailable — API response did not include an ID' : `#${reportId}`}</p>
+          <p><strong>Target ID:</strong> {report.targetId ?? 'Unavailable'}</p>
           <p style={{ marginTop: '0.5rem' }}><strong>Reason:</strong> {report.reason}</p>
           <p><strong>Reporter:</strong> {report.reporter?.username || 'Unknown'}</p>
           {report.details && <p style={{ marginTop: '0.5rem' }}><strong>Details:</strong> {report.details}</p>}
@@ -115,16 +119,17 @@ export default function AdminModerationPage() {
             ) : <p style={{ color: 'var(--text-secondary)' }}>The reported item is no longer available.</p>}
           </div>
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '1rem' }}>
-            <button type="button" className="btn btn-secondary" disabled={busyId === report.id} onClick={() => resolveReport(report, 'REVIEWED')}>Mark reviewed</button>
-            <button type="button" className="btn btn-secondary" disabled={busyId === report.id} onClick={() => resolveReport(report, 'DISMISSED')}>Dismiss report</button>
+            <button type="button" className="btn btn-secondary" disabled={busyId === (report.id ?? report.reportId)} onClick={() => resolveReport(report, 'REVIEWED')}>Mark reviewed</button>
+            <button type="button" className="btn btn-secondary" disabled={busyId === (report.id ?? report.reportId)} onClick={() => resolveReport(report, 'DISMISSED')}>Dismiss report</button>
             {['POST', 'COMMENT', 'GAME_MESSAGE'].includes(report.targetType) && (
-              <button type="button" className="btn btn-danger" disabled={busyId === report.id || !report.targetPreview} onClick={() => resolveReport(report, 'REMOVED')}>
-                {busyId === report.id ? 'Working…' : 'Remove content'}
+              <button type="button" className="btn btn-danger" disabled={busyId === (report.id ?? report.reportId) || !report.targetPreview} onClick={() => resolveReport(report, 'REMOVED')}>
+                {busyId === (report.id ?? report.reportId) ? 'Working…' : 'Remove content'}
               </button>
             )}
           </div>
         </article>
-      ))}
+      );
+      })}
     </main>
   );
 }
