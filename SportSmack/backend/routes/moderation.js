@@ -141,8 +141,11 @@ router.post('/report', reportLimiter, async (req, res) => {
     ].join(':');
 
     const report = await prisma.$transaction(async tx => {
+      // Prisma's queryRaw must receive a serializable result column.
+      // Keep the advisory-lock call inside a materialized CTE, but return an
+      // integer instead of PostgreSQL's void result from pg_advisory_xact_lock.
       await tx.$queryRawUnsafe(
-        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+        'WITH report_lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtextextended($1, 0))) SELECT 1::int AS locked FROM report_lock',
         reportLockKey
       );
 
