@@ -10,13 +10,19 @@ function loadChatHandler(prismaOverrides = {}, sportsApiOverrides = {}) {
   );
 
   const prisma = {
+    ...prismaOverrides,
     gameMessage: {
-      findMany: async () => []
+      findMany: async () => [],
+      ...(prismaOverrides.gameMessage || {})
     },
     userTeam: {
-      findMany: async () => []
+      findMany: async () => [],
+      ...(prismaOverrides.userTeam || {})
     },
-    ...prismaOverrides
+    gameChatDiscipline: {
+      findUnique: async () => null,
+      ...(prismaOverrides.gameChatDiscipline || {})
+    }
   };
 
   const sportsApi = {
@@ -438,4 +444,34 @@ test('send_message broadcasts to the canonical room when league casing differs',
     io.emitted.map(event => ({ room: event.room, event: event.event })),
     [{ room: 'game_testleague_game-123', event: 'new_message' }]
   );
+});
+
+
+test('red-card users can read the room but cannot post after reconnecting', async () => {
+  const { setupChatSockets } = loadChatHandler({
+    gameChatDiscipline: {
+      findUnique: async () => ({
+        yellowCards: 1,
+        redCards: 1,
+        banned: true
+      })
+    }
+  });
+  const io = createIo();
+  const socket = createConnectedSocket();
+  setupChatSockets(io);
+  io.connect(socket);
+
+  const response = await new Promise(resolve => {
+    socket.handlers.get('join_game')(
+      { league: 'testleague', gameId: 'game-banned' },
+      resolve
+    );
+  });
+
+  assert.equal(response.success, true);
+  assert.equal(response.readOnly, true);
+  assert.match(response.readOnlyReason, /red card/i);
+  assert.equal(response.chatDiscipline.banned, true);
+  assert.deepEqual(socket.joinedRooms, ['game_testleague_game-banned']);
 });
