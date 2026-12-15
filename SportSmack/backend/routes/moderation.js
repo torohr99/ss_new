@@ -156,6 +156,12 @@ router.post('/report', reportLimiter, async (req, res) => {
 
     return res.status(201).json({ success: true, reportId: report.id });
   } catch (error) {
+    // The partial unique index is the concurrency-safe source of truth.
+    // Two simultaneous requests can both pass the preflight lookup; map the
+    // losing insert to the same client response as an ordinary duplicate.
+    if (error && error.code === 'P2002') {
+      return res.status(409).json({ message: 'You have already reported this.' });
+    }
     console.error('Report error:', safeErrorMetadata(error));
     return res.status(500).json({ message: 'Server error submitting report.' });
   }
