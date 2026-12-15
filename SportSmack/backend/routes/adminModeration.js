@@ -186,18 +186,19 @@ router.put('/reports/:id', async (req, res) => {
             lockKey
           );
 
+          const normalizedLeague = String(message.league).trim().toLowerCase();
           const discipline = await tx.gameChatDiscipline.upsert({
             where: {
               userId_league_gameId: {
                 userId: message.userId,
-                league: message.league,
+                league: normalizedLeague,
                 gameId: message.gameId
               }
             },
             update: {},
             create: {
               userId: message.userId,
-              league: message.league,
+              league: normalizedLeague,
               gameId: message.gameId
             }
           });
@@ -229,7 +230,7 @@ router.put('/reports/:id', async (req, res) => {
 
           chatCardResult = {
             userId: message.userId,
-            league: message.league,
+            league: normalizedLeague,
             gameId: message.gameId,
             card,
             yellowCards: updatedDiscipline.yellowCards,
