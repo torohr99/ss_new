@@ -357,6 +357,21 @@ module.exports = function(io) {
           }
         }
 
+        // A red card is scoped to this exact game and persists across reconnects.
+        const chatDiscipline = await prisma.gameChatDiscipline.findUnique({
+          where: {
+            userId_league_gameId: {
+              userId: socket.user.id,
+              league,
+              gameId
+            }
+          }
+        });
+        if (chatDiscipline?.banned) {
+          readOnly = true;
+          readOnlyReason = 'Red card: You are banned from posting in this game chat.';
+        }
+
         // Save the final authorization state for send_message.
         socket.gameContext = {
           league,
@@ -434,7 +449,12 @@ module.exports = function(io) {
           readOnly,
           readOnlyReason,
           messages: messages.reverse(),
-          aiAnalysis
+          aiAnalysis,
+          chatDiscipline: chatDiscipline ? {
+            yellowCards: chatDiscipline.yellowCards,
+            redCards: chatDiscipline.redCards,
+            banned: chatDiscipline.banned
+          } : null
         });
 
       } catch (err) {
