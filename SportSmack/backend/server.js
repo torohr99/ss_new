@@ -107,6 +107,8 @@ const io = new Server(server, {
 });
 
 io.adapter(createAdapter(pubClient, subClient));
+// Expose the shared Redis-backed Socket.IO server to authenticated moderation routes.
+app.set('io', io);
 
 // Low-cardinality per-replica runtime diagnostics, including HTTP concurrency.
 setupSocketDiagnostics(io, logger, {
