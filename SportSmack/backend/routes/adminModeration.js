@@ -147,6 +147,7 @@ router.put('/reports/:id', async (req, res) => {
         return res.status(400).json({ message: 'Invalid reported content ID.' });
       }
 
+      let chatCardResult = null;
       await prisma.$transaction(async tx => {
         if (report.targetType === 'POST') {
           const target = await tx.post.findUnique({
@@ -161,8 +162,94 @@ router.put('/reports/:id', async (req, res) => {
           const result = await tx.comment.deleteMany({ where: { id: targetId } });
           if (result.count !== 1) throw new Error('MODERATION_TARGET_NOT_FOUND');
         } else {
-          const result = await tx.gameMessage.deleteMany({ where: { id: targetId } });
+          // Serialize removals for the same author/game across API replicas. The
+          // unique discipline row then records one strike per distinct message.
+          const message = await tx.gameMessage.findUnique({
+            where: { id: targetId },
+            select: {
+              id: true,
+              userId: true,
+              league: true,
+              gameId: true
+            }
+          });
+          if (!message) throw new Error('MODERATION_TARGET_NOT_FOUND');
+
+          const lockKey = [
+            'game-chat-card',
+            message.userId,
+            String(message.league).toLowerCase(),
+            message.gameId
+          ].join(':');
+          await tx.$queryRawUnsafe(
+            'WITH card_lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtextextended($1, 0))) SELECT 1::int AS locked FROM card_lock',
+            lockKey
+          );
+
+          const normalizedLeague = String(message.league).trim().toLowerCase();
+          const strikeScope = {
+            userId: message.userId,
+            league: normalizedLeague,
+            gameId: message.gameId
+          };
+          // The ledger is keyed by the removed message ID, so multiple reports
+          // for one message can never count as multiple offenses. It also keeps
+          // automated moderation history out of the moderator-card calculation.
+          const offenseNumber =
+            await tx.gameChatStrike.count({ where: strikeScope }) + 1;
+          const isSecondOffense = offenseNumber >= 2;
+          const card = isSecondOffense ? 'RED' : 'YELLOW';
+          await tx.gameChatStrike.create({
+            data: {
+              messageId: message.id,
+              ...strikeScope,
+              card
+            }
+          });
+
+          const discipline = await tx.gameChatDiscipline.upsert({
+            where: {
+              userId_league_gameId: strikeScope
+            },
+            update: {},
+            create: strikeScope
+          });
+          const updatedDiscipline = await tx.gameChatDiscipline.update({
+            where: { id: discipline.id },
+            data: {
+              yellowCards: 1,
+              redCards: isSecondOffense ? 1 : 0,
+              banned: isSecondOffense
+            }
+          });
+
+          await tx.notification.create({
+            data: {
+              user_id: message.userId,
+              type: 'GAME_CHAT_CARD',
+              message: isSecondOffense
+                ? 'You received a red card and are banned from this game chat after a second removed message.'
+                : 'You received a yellow card after a moderator removed one of your game chat messages. A second removed message will result in a red card and a game-chat ban.'
+            }
+          });
+
+          const result = await tx.gameMessage.deleteMany({
+            where: { id: targetId }
+          });
           if (result.count !== 1) throw new Error('MODERATION_TARGET_NOT_FOUND');
+
+          chatCardResult = {
+            userId: message.userId,
+            league: normalizedLeague,
+            gameId: message.gameId,
+            card,
+            yellowCards: updatedDiscipline.yellowCards,
+            redCards: updatedDiscipline.redCards,
+            banned: updatedDiscipline.banned,
+            notice: isSecondOffense
+              ? 'A red card has been issued. This user is banned from this game chat.'
+              : 'A yellow card has been issued for a removed chat message.'
+          };
         }
 
         await tx.report.updateMany({
@@ -179,11 +266,34 @@ router.put('/reports/:id', async (req, res) => {
         });
       });
 
+      // Redis-backed Socket.IO adapter delivers the notice to every API replica.
+      // The event contains no reporter identity or report details.
+      if (chatCardResult) {
+        const io = req.app.get('io');
+        if (io) {
+          io.to(`game_${String(chatCardResult.league).toLowerCase()}_${chatCardResult.gameId}`)
+            .emit('chat_moderation_notice', {
+              userId: chatCardResult.userId,
+              card: chatCardResult.card,
+              banned: chatCardResult.banned,
+              message: chatCardResult.notice
+            });
+        }
+      }
+
       return res.json({
         success: true,
         status: 'REMOVED',
         targetType: report.targetType,
-        targetId: report.targetId
+        targetId: report.targetId,
+        ...(chatCardResult ? {
+          chatCard: {
+            card: chatCardResult.card,
+            yellowCards: chatCardResult.yellowCards,
+            redCards: chatCardResult.redCards,
+            banned: chatCardResult.banned
+          }
+        } : {})
       });
     }
 

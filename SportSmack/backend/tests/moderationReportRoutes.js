@@ -14,10 +14,21 @@ const gameMessages = [{
   gameId: 'PILOT-TEST',
   league: 'NFL',
   user: users[1]
+}, {
+  id: 8,
+  content: 'Second disposable staging chat message',
+  createdAt: new Date(),
+  gameId: 'PILOT-TEST',
+  league: 'NFL',
+  user: users[1]
 }];
 const reports = [];
 let nextReportId = 1;
 let currentUserId = 1;
+const disciplines = [];
+const strikes = [];
+const notifications = [];
+const chatEvents = [];
 
 let transactionTail = Promise.resolve();
 
@@ -36,8 +47,8 @@ const prismaMock = {
     }
   },
   async $queryRawUnsafe(query, lockKey) {
-    assert.match(query, /WITH report_lock AS MATERIALIZED/);
-    assert.match(query, /SELECT 1::int AS locked FROM report_lock/);
+    assert.match(query, /WITH (?:report|card)_lock AS MATERIALIZED/);
+    assert.match(query, /SELECT 1::int AS locked FROM (?:report|card)_lock/);
     assert.equal(typeof lockKey, 'string');
     return [{ locked: 1 }];
   },
@@ -59,9 +70,66 @@ const prismaMock = {
   gameMessage: {
     async findUnique({ where }) {
       return gameMessages.find(message => message.id === where.id) || null;
+    },
+    async deleteMany({ where }) {
+      const index = gameMessages.findIndex(message => message.id === where.id);
+      if (index < 0) return { count: 0 };
+      gameMessages.splice(index, 1);
+      return { count: 1 };
+    }
+  },
+  gameChatStrike: {
+    async count({ where }) {
+      return strikes.filter(item =>
+        item.userId === where.userId &&
+        item.league === where.league &&
+        item.gameId === where.gameId
+      ).length;
+    },
+    async create({ data }) {
+      if (strikes.some(item => item.messageId === data.messageId)) {
+        throw new Error('duplicate message strike');
+      }
+      const strike = { id: strikes.length + 1, ...data };
+      strikes.push(strike);
+      return strike;
+    }
+  },
+  gameChatDiscipline: {
+    async upsert({ where, create }) {
+      let discipline = disciplines.find(item =>
+        item.userId === where.userId_league_gameId.userId &&
+        item.league === where.userId_league_gameId.league &&
+        item.gameId === where.userId_league_gameId.gameId
+      );
+      if (!discipline) {
+        discipline = { id: disciplines.length + 1, yellowCards: 0, redCards: 0, banned: false, ...create };
+        disciplines.push(discipline);
+      }
+      return { ...discipline };
+    },
+    async update({ where, data }) {
+      const discipline = disciplines.find(item => item.id === where.id);
+      if (!discipline) throw new Error('discipline missing');
+      if (data.yellowCards?.increment) discipline.yellowCards += data.yellowCards.increment;
+      else if (typeof data.yellowCards === 'number') discipline.yellowCards = data.yellowCards;
+      if (data.redCards?.increment) discipline.redCards += data.redCards.increment;
+      else if (typeof data.redCards === 'number') discipline.redCards = data.redCards;
+      if (data.banned !== undefined) discipline.banned = data.banned;
+      return { ...discipline };
+    }
+  },
+  notification: {
+    async create({ data }) {
+      const item = { id: notifications.length + 1, ...data };
+      notifications.push(item);
+      return item;
     }
   },
   report: {
+    async findUnique({ where }) {
+      return reports.find(report => report.id === where.id) || null;
+    },
     async findFirst({ where }) {
       return reports.find(report =>
         report.reporterId === where.reporterId &&
@@ -96,6 +164,15 @@ const prismaMock = {
           ? (b.createdAt - a.createdAt) || (b.id - a.id)
           : (a.createdAt - b.createdAt) || (a.id - b.id))
         .slice(0, take);
+    },
+    async updateMany({ where, data }) {
+      const matching = reports.filter(report =>
+        report.targetType === where.targetType &&
+        report.targetId === where.targetId &&
+        report.status === where.status
+      );
+      for (const report of matching) Object.assign(report, data);
+      return { count: matching.length };
     }
   }
 };
@@ -137,6 +214,15 @@ for (const modulePath of ['../middleware/admin', '../middleware/rateLimits']) {
 const moderationRoutes = require('../routes/moderation');
 const adminModerationRoutes = require('../routes/adminModeration');
 const app = express();
+app.set('io', {
+  to(room) {
+    return {
+      emit(event, payload) {
+        chatEvents.push({ room, event, payload });
+      }
+    };
+  }
+});
 app.use(express.json());
 app.use('/api/moderation', moderationRoutes);
 app.use('/api/admin/moderation', adminModerationRoutes);
@@ -158,6 +244,14 @@ test.beforeEach(() => {
     { id: 2, username: 'reported-user' }
   );
   reports.length = 0;
+  disciplines.length = 0;
+  strikes.length = 0;
+  notifications.length = 0;
+  chatEvents.length = 0;
+  gameMessages.splice(0, gameMessages.length,
+    { id: 7, content: 'Disposable staging chat message', createdAt: new Date(), gameId: 'PILOT-TEST', league: 'NFL', user: users[1], userId: 2 },
+    { id: 8, content: 'Second disposable staging chat message', createdAt: new Date(), gameId: 'PILOT-TEST', league: 'NFL', user: users[1], userId: 2 }
+  );
   nextReportId = 1;
   currentUserId = 1;
   transactionTail = Promise.resolve();
@@ -335,4 +429,77 @@ test('reporting own account and nonexistent targets is rejected', async () => {
   assert.equal(selfReport.status, 400);
   assert.equal(missing.status, 404);
   assert.equal(reports.length, 0);
+});
+
+
+test('multiple reports for one removed chat message issue exactly one yellow card', async () => {
+  const payload = { targetType: 'GAME_MESSAGE', targetId: '7', reason: 'HARASSMENT' };
+  const first = await postReport(payload);
+  currentUserId = 3;
+  users.push({ id: 3, username: 'reporter-two' });
+  const second = await postReport(payload);
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+
+  const reportId = (await first.json()).reportId;
+  const removal = await fetch(baseUrl + '/api/admin/moderation/reports/' + reportId, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'REMOVED' })
+  });
+  const result = await removal.json();
+
+  assert.equal(removal.status, 200);
+  assert.equal(result.chatCard.card, 'YELLOW');
+  assert.equal(result.chatCard.yellowCards, 1);
+  assert.equal(result.chatCard.redCards, 0);
+  assert.equal(result.chatCard.banned, false);
+  assert.equal(gameMessages.some(message => message.id === 7), false);
+  assert.equal(reports.every(report => report.status === 'REMOVED'), true);
+  assert.equal(disciplines.length, 1);
+  assert.equal(strikes.length, 1);
+  assert.equal(strikes[0].messageId, 7);
+  assert.equal(notifications.length, 1);
+  assert.equal(chatEvents.length, 1);
+  assert.equal(chatEvents[0].room, 'game_nfl_PILOT-TEST');
+  assert.equal(chatEvents[0].event, 'chat_moderation_notice');
+  assert.equal(chatEvents[0].payload.card, 'YELLOW');
+});
+
+test('removal of a second distinct chat message issues a red card and bans only that game chat', async () => {
+  const firstReport = await postReport({
+    targetType: 'GAME_MESSAGE', targetId: '7', reason: 'HARASSMENT'
+  });
+  const firstId = (await firstReport.json()).reportId;
+  const firstRemoval = await fetch(baseUrl + '/api/admin/moderation/reports/' + firstId, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'REMOVED' })
+  });
+  assert.equal(firstRemoval.status, 200);
+  assert.equal((await firstRemoval.json()).chatCard.card, 'YELLOW');
+
+  const secondReport = await postReport({
+    targetType: 'GAME_MESSAGE', targetId: '8', reason: 'HARASSMENT'
+  });
+  const secondId = (await secondReport.json()).reportId;
+  const secondRemoval = await fetch(baseUrl + '/api/admin/moderation/reports/' + secondId, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'REMOVED' })
+  });
+  const result = await secondRemoval.json();
+
+  assert.equal(secondRemoval.status, 200);
+  assert.equal(result.chatCard.card, 'RED');
+  assert.equal(result.chatCard.yellowCards, 1);
+  assert.equal(result.chatCard.redCards, 1);
+  assert.equal(result.chatCard.banned, true);
+  assert.equal(disciplines[0].banned, true);
+  assert.equal(strikes.length, 2);
+  assert.deepEqual(strikes.map(item => item.card), ['YELLOW', 'RED']);
+  assert.equal(notifications.length, 2);
+  assert.equal(chatEvents.length, 2);
+  assert.equal(chatEvents[1].payload.card, 'RED');
+  assert.equal(chatEvents[1].payload.banned, true);
 });
