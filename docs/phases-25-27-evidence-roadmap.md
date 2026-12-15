@@ -1,0 +1,152 @@
+# SportSmack Phases 25–27 — Evidence-Based Roadmap
+**Updated:** 2026-12-15  
+**Scope:** Staging-first. Production remains unchanged unless the operator separately authorizes a production action.
+
+This document records verified implementation status and separates it from remaining validation. Percentages are intentionally omitted because they imply precision that the current evidence does not support.
+
+## Executive status
+
+| Phase | Current disposition | Main remaining exit criteria |
+|---|---|---|
+| 25 — Capacity measurement and scale-out readiness | In progress; historical tests and observability exist, but a final representative capacity qualification is incomplete | Repeatable mixed workload, synchronized resource evidence, generator qualification, instrumentation overhead, restart/retention attribution, evidence-based thresholds, final report |
+| 26 — Account deletion and data lifecycle | In progress; endpoint exists but its direct-delete implementation is not a safe deletion workflow | Full FK/data inventory, retention decisions, transactional cleanup, media cleanup/retry, user-facing flow, staging-only destructive tests |
+| 27 — Product, moderation, and launch readiness | Advancing; chat visibility and yellow/red cards accepted by operator; resolved-report history merged but deployment/acceptance still needs confirmation | History acceptance, moderation queue/history regression, remaining privacy/legal/product checks, final staging acceptance and GO/NO-GO |
+
+## Phase 25 — Capacity measurement and scale-out readiness
+
+### Verified evidence already available
+
+Historical Phase 22 records include:
+- 500 VUs / 5 minutes: 71,159 requests, zero HTTP failures, p95 205.17 ms.
+- 1,000 VUs / 30 minutes: 862,450 requests, zero HTTP failures/check failures, p95 85.56 ms.
+- 2,000 VUs / 5 minutes: 270,659 requests, zero HTTP failures/check failures, p95 514.73 ms.
+- A historical 3,000-VU / 2-minute run failed its latency target at p95 8.34 seconds.
+- A later 1,500-VU synthetic-fixture run had zero HTTP failures but p95 16.09 seconds and p99 18.14 seconds; generator capacity was not independently qualified for that run.
+
+Phase 23 added staging load-test infrastructure, fixture safeguards, authenticated socket tests, and correlated API/host telemetry. Prior tests exercised up to 1,250 HTTP VUs and staged Socket.IO workloads. Results varied by workload and must not be combined into one capacity claim.
+
+Existing Railway dashboard:
+https://railway.com/project/4b2afe71-336b-4c42-9745-9e57e1b02df0/observability?environmentId=2b7d7d4f-0535-4dd3-88b7-dbcc3d8b7c79
+
+### Remaining work
+
+1. **Inventory and qualify the test harness**
+   - Pin k6 and Node versions and record script commit hashes.
+   - Confirm staging-only host/origin guards and disposable load-test identities.
+   - Capture load-generator CPU, memory, event-loop delay, file descriptors, network, and exit status.
+   - Verify the workflow and required artifacts are available from the intended staging revision before scheduling a run.
+2. **Instrumentation overhead**
+   - Run the same deterministic workload with diagnostics disabled and enabled.
+   - Compare request throughput, p50/p95/p99, API CPU/memory, and database/Redis metrics.
+   - Keep the diagnostic configuration and workload identical; report run-to-run variability.
+3. **Mixed workload**
+   - Use a bounded, reproducible mixture of authenticated feed reads, profile/activity reads, passive socket connections, room joins, and low-rate chat sends.
+   - Use only dedicated load-test identities and existing seeded fixtures.
+   - Keep separate pure HTTP, passive socket, and active Game Hub measurements so one workload does not hide another's bottleneck.
+4. **Synchronized telemetry**
+   - Align k6 timestamps with per-replica API CPU/memory/restarts, Postgres CPU/connections/query latency/locks, Redis CPU/memory/clients/latency, worker metrics, and media request/error counts.
+   - Capture before, during, and after the exact test window.
+5. **Durable retention and restart attribution**
+   - Establish a low-cost retention/export method for summary metrics and test artifacts.
+   - Correlate restarts and deployment events with each test window.
+   - Do not rely on dashboard snapshots alone as a durable capacity record.
+6. **Scale-out thresholds**
+   - Define warning/stop thresholds based on observed saturation, queueing, error rates, tail latency, connection budget, and restart behavior.
+   - Do not infer persistent concurrent-user capacity from HTTP VUs.
+7. **Final report**
+   - Publish tested workload, code/script SHA, test duration, VU/connection profile, generator capacity, p50/p95/p99, errors, per-service resource peaks, limitations, and a conservative recommended operating envelope.
+   - Do not claim 3k, 5k, 10k, or million-user capacity until that exact tier and representative workload have been validated.
+
+### Next execution sequence
+
+- First: verify current staging revision and workflow availability; run a short, low-risk harness validation.
+- Second: paired instrumentation on/off comparison.
+- Third: representative mixed-workload qualification at a conservative load, increasing only after review.
+- Fourth: controlled soak and scale-out threshold/report.
+- Do not overlap load tests or run them against production.
+
+## Phase 26 — Account deletion and data lifecycle
+
+### Current implementation audit
+
+The current `DELETE /api/users/me` handler in `SportSmack/backend/routes/users.js` calls `prisma.user.delete({ where: { id: req.user.id } })` and clears the auth cookie only after that succeeds. The users router already applies `authMiddleware` with `router.use(authMiddleware)`; the deletion route also attaches it again.
+
+This is not yet a complete deletion workflow. The PostgreSQL Prisma schema includes user-linked records with restrictive/default relations, including:
+- authored posts, comments, likes, Game Hub messages, reports and notifications;
+- friendships, favorite teams, badges, blocks, and bracket picks;
+- fantasy leagues, fantasy teams, transactions, waiver claims, trades and related records;
+- report resolver references and invitation creator references;
+- GameChatStrike and GameChatDiscipline records, which explicitly cascade from User;
+- Invitation creator references, which use SetNull.
+
+A direct User deletion can therefore fail on dependent rows. More importantly, blindly cascading every relationship could destroy shared league records, moderation audit history, or content belonging to other users.
+
+The media API issues per-user R2 keys and supports deletion of an unreferenced image owned by the authenticated user. Account deletion must not assume that deleting a database row automatically deletes R2 objects.
+
+### Required decisions and implementation
+
+1. **Data-retention policy**
+   - Decide which authored content is deleted, anonymized, or retained where necessary for other users or legal/audit purposes.
+   - Decide how to handle shared fantasy leagues and records owned/used by other users.
+   - Define moderation-report and security/audit retention.
+   - Define what happens to messages in Game Hub and chat discipline history.
+   - Publish clear user-facing deletion/retention language before enabling the action.
+2. **Dependency inventory**
+   - Produce a complete FK graph from the actual staging PostgreSQL catalog, not Prisma schema inspection alone.
+   - Include every table referencing User directly or indirectly and identify shared records.
+   - Check current row counts only for the two approved disposable staging accounts; do not expose unrelated user data.
+3. **Transactional deletion**
+   - Implement a narrowly scoped service with an explicit, tested deletion order or a carefully reviewed database migration.
+   - Preserve records that policy says must remain, using deliberate anonymization or ownership transfer rather than accidental cascade.
+   - Make the database portion atomic and idempotent.
+4. **Media lifecycle**
+   - Enumerate only the target account's R2 keys using the exact account key prefix.
+   - Use a retryable deletion/outbox process so R2 failure cannot leave an account half-deleted without a recoverable record.
+   - Verify database references are removed before deleting objects; never delete shared or another user's media.
+5. **User-facing flow**
+   - Add Account Settings deletion controls with clear irreversible-action warning and re-authentication/confirmation.
+   - Clear the auth session and prevent subsequent account access only after the database deletion state is committed.
+   - Provide an auditable completion result without retaining unnecessary personal data.
+6. **Testing and recovery**
+   - Add integration tests using disposable PostgreSQL and a mocked media worker.
+   - Verify comments/likes/content, reports, friendships/blocks, fantasy data, invitations, notifications, strikes, profile media, and post media according to the approved retention policy.
+   - Verify retry behavior, idempotency, rollback on database failure, and orphan detection.
+   - Only then test the two approved disposable staging accounts, `thor` and `trtest1`, one at a time, after recording exact pre-state and verifying backup/recovery.
+   - Never use production accounts or production data for deletion tests.
+
+### Immediate blocker
+
+The deletion semantics for user-authored posts/messages and shared fantasy ownership need an explicit retention decision before destructive code or database cascades are implemented. No account has been deleted.
+
+## Phase 27 — Product, moderation, and launch readiness
+
+### Completed and operator-accepted
+
+- Game Hub cross-user message visibility was fixed and operator-tested.
+- Duplicate reporting of the same item is prevented.
+- Moderator removal was tested and removed content disappeared from the chatroom.
+- Yellow/red card behavior was tested successfully by the operator:
+  - first distinct moderator-removed Game Hub message: yellow card;
+  - second distinct removed message in the same game: red card;
+  - red-card user remains able to read but cannot post or create polls;
+  - restriction survives reconnect;
+  - multiple reports on one message count as one strike.
+- PR #159 adds an ADMIN-only, read-only, filtered, cursor-paginated resolved-report history with reporter/resolver metadata and target preview. It has been merged into staging; staging deployment and operator acceptance remain to be confirmed.
+
+### Remaining acceptance
+
+1. Confirm the staging deployment includes PR #159 and the resolved-report history appears for an ADMIN account.
+2. Verify filters for REMOVED, DISMISSED, REVIEWED, and ALL; pagination; ordering; and empty history.
+3. Confirm non-admin access is denied by the API, not merely hidden in the UI.
+4. Exercise report types for users, posts/comments, and Game Hub messages; verify duplicate prevention, pending queue count, ordering, and resolution history.
+5. Review privacy policy, terms, contact details, account deletion disclosures, and data-retention language.
+6. Keep ads default-deny and excluded from authenticated, user-generated-content, account, and admin pages. Do not enable monetization without privacy/consent review for applicable jurisdictions.
+7. Complete staging acceptance across registration/invitation, authentication, privacy/blocking, feed, Game Hub, fantasy, moderation, and account settings.
+8. Produce a documented GO/NO-GO decision with technical evidence, known limitations, primary/backup responder, rollback plan, and approved pilot scope.
+
+## Production guardrails
+
+- No production deployment, migration, configuration change, load test, account deletion, or data cleanup is authorized by this roadmap.
+- No paid service or plan upgrade is assumed.
+- No production capacity claim is made from synthetic VU counts.
+- Staging destructive tests require exact target verification and explicit operator confirmation.
