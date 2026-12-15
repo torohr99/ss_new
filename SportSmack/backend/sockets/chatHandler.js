@@ -658,6 +658,34 @@ module.exports = function(io) {
         return callback && callback({ success: false, message: 'Not joined to this game' });
       }
 
+      if (socket.gameContext.readOnly) {
+        return callback?.({
+          success: false,
+          message: socket.gameContext.readOnlyReason || 'This game chat is read-only.'
+        });
+      }
+
+      if (!socket.gameContext.followsGameTeam) {
+        return callback?.({
+          success: false,
+          message: 'You must follow one of the teams in this game to create a poll.'
+        });
+      }
+
+      const discipline = await prisma.gameChatDiscipline.findFirst({
+        where: {
+          userId: socket.user.id,
+          league: { equals: league, mode: 'insensitive' },
+          gameId
+        }
+      });
+      if (discipline?.banned) {
+        return callback?.({
+          success: false,
+          message: 'You have received a red card and are banned from this chat.'
+        });
+      }
+
       try {
         const pollData = {
           isPoll: true,
