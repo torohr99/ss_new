@@ -39,12 +39,12 @@ export default function AdminModerationPage() {
     }
   }, []);
 
-  const loadHistory = useCallback(async (reset = false, requestedStatus = historyStatus) => {
+  const loadHistory = useCallback(async (reset = false, requestedStatus = 'ALL', currentCursor = null) => {
     setHistoryLoading(true);
     setError('');
     try {
       const params = new URLSearchParams({ status: requestedStatus, limit: '25' });
-      const cursor = reset ? null : historyCursor;
+      const cursor = reset ? null : currentCursor;
       if (cursor) params.set('cursor', String(cursor));
       const response = await fetch(`${API_URL}/api/admin/moderation/history?${params}`, {
         credentials: 'include',
@@ -60,7 +60,7 @@ export default function AdminModerationPage() {
     } finally {
       setHistoryLoading(false);
     }
-  }, [historyCursor, historyStatus]);
+  }, []);
 
   useEffect(() => {
     if (user?.role === 'ADMIN') {
@@ -207,7 +207,7 @@ export default function AdminModerationPage() {
           </article>
         ))}
         {historyCursor && (
-          <button type="button" className="btn btn-secondary" onClick={() => loadHistory(false)} disabled={historyLoading}>
+          <button type="button" className="btn btn-secondary" onClick={() => loadHistory(false, historyStatus, historyCursor)} disabled={historyLoading}>
             {historyLoading ? 'Loading…' : 'Load more history'}
           </button>
         )}
