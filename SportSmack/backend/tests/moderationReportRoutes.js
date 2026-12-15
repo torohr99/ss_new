@@ -140,6 +140,15 @@ const prismaMock = {
           ? (b.createdAt - a.createdAt) || (b.id - a.id)
           : (a.createdAt - b.createdAt) || (a.id - b.id))
         .slice(0, take);
+    },
+    async updateMany({ where, data }) {
+      const matching = reports.filter(report =>
+        report.targetType === where.targetType &&
+        report.targetId === where.targetId &&
+        report.status === where.status
+      );
+      for (const report of matching) Object.assign(report, data);
+      return { count: matching.length };
     }
   }
 };
