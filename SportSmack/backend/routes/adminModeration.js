@@ -113,6 +113,61 @@ router.get('/reports', async (req, res) => {
 });
 
 /*
+ * GET /api/admin/moderation/history
+ * Bounded, cursor-paginated audit view of resolved reports.
+ */
+router.get('/history', async (req, res) => {
+  try {
+    const allowedStatuses = ['REVIEWED', 'DISMISSED', 'REMOVED'];
+    const requestedStatus = String(req.query.status || 'ALL').toUpperCase();
+    if (requestedStatus !== 'ALL' && !allowedStatuses.includes(requestedStatus)) {
+      return res.status(400).json({ message: 'Invalid moderation history status.' });
+    }
+
+    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 25, 1), 50);
+    const cursor = req.query.cursor === undefined
+      ? null
+      : Number.parseInt(req.query.cursor, 10);
+    if (cursor !== null && (!Number.isSafeInteger(cursor) || cursor < 1)) {
+      return res.status(400).json({ message: 'Invalid moderation history cursor.' });
+    }
+
+    const statuses = requestedStatus === 'ALL' ? allowedStatuses : [requestedStatus];
+    const where = { status: { in: statuses } };
+    const [total, rows] = await Promise.all([
+      prisma.report.count({ where }),
+      prisma.report.findMany({
+        where,
+        orderBy: [{ resolvedAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        include: {
+          reporter: { select: { id: true, username: true } },
+          resolver: { select: { id: true, username: true } }
+        }
+      })
+    ]);
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const reports = await Promise.all(page.map(async report => ({
+      ...report,
+      targetPreview: await getTargetPreview(report)
+    })));
+
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.json({
+      reports,
+      total,
+      nextCursor: hasMore ? page[page.length - 1].id : null
+    });
+  } catch (error) {
+    console.error('Moderation history error:', safeErrorMetadata(error));
+    return res.status(500).json({ message: 'Server error fetching moderation history.' });
+  }
+});
+
+/*
  * PUT /api/admin/moderation/reports/:id
  * status: REVIEWED | DISMISSED | REMOVED
  * REMOVED is limited to a reported post, comment, or game message.
