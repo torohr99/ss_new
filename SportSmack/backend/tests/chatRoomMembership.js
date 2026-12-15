@@ -279,6 +279,46 @@ test('authenticated non-followers can read messages from every author in a share
   assert.deepEqual(socket.joinedRooms, ['game_testleague_game-123']);
 });
 
+test('mixed-case league input joins the canonical shared room and reads mixed-case history', async () => {
+  let historyQuery;
+  const { setupChatSockets } = loadChatHandler({
+    gameMessage: {
+      findMany: async query => {
+        historyQuery = query;
+        return [{
+          id: 201,
+          gameId: 'game-123',
+          league: 'NFL',
+          userId: 22,
+          content: 'Visible regardless of league casing',
+          createdAt: new Date('2026-01-03T00:00:00.000Z'),
+          user: { id: 22, username: 'another-participant' }
+        }];
+      }
+    }
+  });
+  const io = createIo();
+  const socket = createConnectedSocket();
+  setupChatSockets(io);
+  io.connect(socket);
+
+  const response = await new Promise(resolve => {
+    socket.handlers.get('join_game')(
+      { league: 'NFL', gameId: 'game-123' },
+      resolve
+    );
+  });
+
+  assert.equal(response.success, true);
+  assert.equal(socket.gameContext.league, 'nfl');
+  assert.deepEqual(socket.joinedRooms, ['game_nfl_game-123']);
+  assert.deepEqual(historyQuery.where, {
+    gameId: 'game-123',
+    league: { equals: 'nfl', mode: 'insensitive' }
+  });
+  assert.equal(response.messages[0].content, 'Visible regardless of league casing');
+});
+
 test('failed game history retrieval does not leave a socket in the room', async () => {
   const { setupChatSockets } = loadChatHandler({
     gameMessage: {
