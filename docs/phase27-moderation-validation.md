@@ -219,3 +219,12 @@ The last collector run confirmed authenticated access from the preview origin an
 PR #140 adds Mailjet HTTPS sending for staging signup verification and is merged to `staging` as `45802de01497e7f07743bbb121916dcbbfd7051d`. The operator has a Mailjet account with a verified sender address, but staging credentials have not yet been configured and delivery to two distinct disposable recipients has not been confirmed. The live report acceptance matrix therefore remains blocked; do not use real accounts as substitutes or bypass verification.
 
 No new live post/user/Game Hub report correlation, duplicate-report, independent-reporter, or historical missing-report investigation result is claimed by this update. Existing automated route tests cover USER and GAME_MESSAGE reports, duplicate same-reporter HTTP 409, independent reporter behavior, and queue ordering/count; they remain test-suite evidence, not deployed live acceptance. **Phase 27 remains 60% complete.** Ads remain disabled and default-deny.
+
+
+## 2026-12-15 — report acceptance and shared Game Hub visibility
+
+- PR #149 merged to staging as `614972b98bec4dc3d4b6aff51945ae2436a1b8eb`. SportSmack CI, staging smoke, and Vercel deployment checks all completed successfully.
+- The operator confirmed the staging report/moderation acceptance checklist passed, including reporter/moderator report-ID correlation, duplicate-report rejection, report-type checks, and moderation action checks. The reporter confirmation for the existing test case displayed `Report #9`.
+- This closes the current live report-ID and moderation regression gate. It does not close the separate policy/legal/consent review, moderator least-privilege design, or retention/escalation-policy work. Advertising remains disabled and default-deny.
+- Game Hub source review found no friendship-based filtering in either persisted history retrieval or Socket.IO room broadcasts. Authenticated users can join and read the room; following a participating team is a separate posting-eligibility rule, and post-game read-only rules remain in force.
+- A regression test is being added to prove that an authenticated non-follower can join a pregame room and receive persisted messages authored by multiple unrelated users. This is a source-level regression guard, not a substitute for the operator's live two-account visibility check if the symptom persists.
