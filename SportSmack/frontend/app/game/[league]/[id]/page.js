@@ -320,7 +320,7 @@ export default function GameHubPage({ params }) {
           setMessages(prev => [...prev, {
             id: `chat-card-notice-${Date.now()}-${notice.card || 'CARD'}`,
             type: 'system',
-            content: notice.userId === user?.id
+            content: String(notice.userId) === String(user?.id)
               ? (notice.card === 'RED'
                 ? 'You received a red card and are now banned from posting in this game chat.'
                 : 'You received a yellow card. A second removed message will result in a red card and a game-chat ban.')
@@ -330,7 +330,7 @@ export default function GameHubPage({ params }) {
             createdAt: new Date().toISOString(),
             user: { username: 'SportSmack' }
           }]);
-          if (notice.userId === user?.id && notice.banned) {
+          if (String(notice.userId) === String(user?.id) && notice.banned) {
             setReadOnly(true);
             setReadOnlyReason('Red card: You are banned from posting in this game chat.');
           }
