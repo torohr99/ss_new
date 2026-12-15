@@ -423,8 +423,11 @@ module.exports = function(io) {
           });
         }
 
-        // Only join after league/game processing and history retrieval succeed.
-        socket.join(room);
+        // Await adapter-backed room membership before acknowledging the join.
+        // Redis adapters may complete room subscription asynchronously; returning
+        // success before that completes can leave a freshly connected client out
+        // of broadcasts sent immediately by another API replica.
+        await socket.join(room);
 
         callback({
           success: true,

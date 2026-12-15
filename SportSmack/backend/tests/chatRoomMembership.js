@@ -223,6 +223,31 @@ test('game room membership is added only after game history loads successfully',
   );
 });
 
+test('join_game waits for asynchronous Socket.IO adapter room membership before acknowledging', async () => {
+  const { setupChatSockets } = loadChatHandler();
+  const io = createIo();
+  const socket = createConnectedSocket();
+  let membershipReady = false;
+  socket.join = async room => {
+    await new Promise(resolve => setImmediate(resolve));
+    socket.joinedRooms.push(room);
+    membershipReady = true;
+  };
+  setupChatSockets(io);
+  io.connect(socket);
+
+  const response = await new Promise(resolve => {
+    socket.handlers.get('join_game')(
+      { league: 'testleague', gameId: 'game-async-join' },
+      result => resolve({ ...result, membershipReadyAtAck: membershipReady })
+    );
+  });
+
+  assert.equal(response.success, true);
+  assert.equal(response.membershipReadyAtAck, true);
+  assert.deepEqual(socket.joinedRooms, ['game_testleague_game-async-join']);
+});
+
 test('authenticated non-followers can read messages from every author in a shared game room', async () => {
   const history = [
     {
