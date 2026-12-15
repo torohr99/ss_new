@@ -22,6 +22,10 @@ function loadChatHandler(prismaOverrides = {}, sportsApiOverrides = {}) {
     gameChatDiscipline: {
       findUnique: async () => null,
       ...(prismaOverrides.gameChatDiscipline || {})
+    },
+    gameChatStrike: {
+      count: async () => 0,
+      ...(prismaOverrides.gameChatStrike || {})
     }
   };
 
@@ -449,12 +453,8 @@ test('send_message broadcasts to the canonical room when league casing differs',
 
 test('red-card users can read the room but cannot post after reconnecting', async () => {
   const { setupChatSockets } = loadChatHandler({
-    gameChatDiscipline: {
-      findUnique: async () => ({
-        yellowCards: 1,
-        redCards: 1,
-        banned: true
-      })
+    gameChatStrike: {
+      count: async () => 2
     }
   });
   const io = createIo();
@@ -484,9 +484,8 @@ test('red-card users cannot create polls from an already connected game socket',
         team: { id: 1, name: 'Home', city: '', abbreviation: 'HOM' }
       }]
     },
-    gameChatDiscipline: {
-      findUnique: async () => null,
-      findFirst: async () => ({ banned: true })
+    gameChatStrike: {
+      count: async () => 2
     }
   });
   const io = createIo();
