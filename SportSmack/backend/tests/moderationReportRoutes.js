@@ -152,18 +152,30 @@ const prismaMock = {
       return report;
     },
     async count({ where }) {
-      return reports.filter(report => report.status === where.status).length;
+      return reports.filter(report =>
+        typeof where.status === 'string'
+          ? report.status === where.status
+          : where.status?.in?.includes(report.status)
+      ).length;
     },
-    async findMany({ where, orderBy, take }) {
-      const descending = Array.isArray(orderBy)
+    async findMany({ where, orderBy, take, cursor, skip = 0 }) {
+      const resolvedSort = Array.isArray(orderBy)
+        ? orderBy[0]?.resolvedAt === 'desc'
+        : false;
+      const descending = resolvedSort || (Array.isArray(orderBy)
         ? orderBy[0]?.createdAt === 'desc'
-        : orderBy?.createdAt === 'desc';
-      return reports
-        .filter(report => report.status === where.status)
+        : orderBy?.createdAt === 'desc');
+      const matching = reports
+        .filter(report =>
+          typeof where.status === 'string'
+            ? report.status === where.status
+            : where.status?.in?.includes(report.status)
+        )
         .sort((a, b) => descending
-          ? (b.createdAt - a.createdAt) || (b.id - a.id)
-          : (a.createdAt - b.createdAt) || (a.id - b.id))
-        .slice(0, take);
+          ? ((b.resolvedAt || b.createdAt) - (a.resolvedAt || a.createdAt)) || (b.id - a.id)
+          : ((a.resolvedAt || a.createdAt) - (b.resolvedAt || b.createdAt)) || (a.id - b.id));
+      const cursorIndex = cursor ? matching.findIndex(report => report.id === cursor.id) : -1;
+      return matching.slice(cursor ? cursorIndex + skip : 0, (cursor ? cursorIndex + skip : 0) + take);
     },
     async updateMany({ where, data }) {
       const matching = reports.filter(report =>
@@ -502,4 +514,47 @@ test('removal of a second distinct chat message issues a red card and bans only 
   assert.equal(chatEvents.length, 2);
   assert.equal(chatEvents[1].payload.card, 'RED');
   assert.equal(chatEvents[1].payload.banned, true);
+});
+
+
+test('moderation history is bounded, filtered, and cursor paginated', async () => {
+  const baseTime = Date.now();
+  for (let id = 1; id <= 60; id += 1) {
+    reports.push({
+      id,
+      reporterId: 1,
+      targetType: 'USER',
+      targetId: '2',
+      reason: 'OTHER',
+      details: null,
+      status: id % 2 ? 'REMOVED' : 'DISMISSED',
+      createdAt: new Date(baseTime + id),
+      resolvedAt: new Date(baseTime + id),
+      resolvedBy: 1,
+      reporter: users[0],
+      resolver: users[0]
+    });
+  }
+
+  const firstResponse = await fetch(baseUrl + '/api/admin/moderation/history?status=REMOVED&limit=10');
+  const first = await firstResponse.json();
+  assert.equal(firstResponse.status, 200);
+  assert.equal(first.total, 30);
+  assert.equal(first.reports.length, 10);
+  assert.equal(first.reports[0].id, 59);
+  assert.equal(first.nextCursor, 41);
+
+  const secondResponse = await fetch(baseUrl + '/api/admin/moderation/history?status=REMOVED&limit=10&cursor=' + first.nextCursor);
+  const second = await secondResponse.json();
+  assert.equal(secondResponse.status, 200);
+  assert.equal(second.reports.length, 10);
+  assert.equal(second.reports[0].id, 39);
+  assert.equal(second.reports.every(report => report.status === 'REMOVED'), true);
+});
+
+test('moderation history rejects unsupported statuses and invalid cursors', async () => {
+  const invalidStatus = await fetch(baseUrl + '/api/admin/moderation/history?status=PENDING');
+  const invalidCursor = await fetch(baseUrl + '/api/admin/moderation/history?cursor=not-a-number');
+  assert.equal(invalidStatus.status, 400);
+  assert.equal(invalidCursor.status, 400);
 });

@@ -13,6 +13,11 @@ export default function AdminModerationPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [historyStatus, setHistoryStatus] = useState('ALL');
+  const [historyCursor, setHistoryCursor] = useState(null);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   const loadReports = useCallback(async () => {
     setLoading(true);
@@ -34,9 +39,35 @@ export default function AdminModerationPage() {
     }
   }, []);
 
+  const loadHistory = useCallback(async (reset = false, requestedStatus = 'ALL', currentCursor = null) => {
+    setHistoryLoading(true);
+    setError('');
+    try {
+      const params = new URLSearchParams({ status: requestedStatus, limit: '25' });
+      const cursor = reset ? null : currentCursor;
+      if (cursor) params.set('cursor', String(cursor));
+      const response = await fetch(`${API_URL}/api/admin/moderation/history?${params}`, {
+        credentials: 'include',
+        cache: 'no-store'
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to load moderation history.');
+      setHistory(previous => reset ? data.reports : [...previous, ...data.reports]);
+      setHistoryCursor(data.nextCursor);
+      setHistoryTotal(data.total || 0);
+    } catch (loadError) {
+      setError(loadError.message || 'Unable to load moderation history.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    if (user?.role === 'ADMIN') loadReports();
-  }, [user, loadReports]);
+    if (user?.role === 'ADMIN') {
+      loadReports();
+      loadHistory(true, 'ALL');
+    }
+  }, [user, loadReports, loadHistory]);
 
   const resolveReport = async (report, status) => {
     const actionLabel = status === 'REMOVED' ? 'remove this content' : status.toLowerCase();
@@ -130,6 +161,57 @@ export default function AdminModerationPage() {
         </article>
       );
       })}
+
+      <section style={{ marginTop: '2.5rem' }}>
+        <h2 className="page-title">Resolved report history</h2>
+        <p style={{ color: 'var(--text-secondary)' }}>
+          Audit previously reviewed, dismissed, and removed reports. This history is read-only.
+        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', margin: '1rem 0' }}>
+          <label htmlFor="moderation-history-status">Status</label>
+          <select
+            id="moderation-history-status"
+            value={historyStatus}
+            onChange={event => {
+              const nextStatus = event.target.value;
+              setHistoryStatus(nextStatus);
+              setHistoryCursor(null);
+              loadHistory(true, nextStatus);
+            }}
+            disabled={historyLoading}
+          >
+            <option value="ALL">All resolved reports</option>
+            <option value="REMOVED">Removed</option>
+            <option value="DISMISSED">Dismissed</option>
+            <option value="REVIEWED">Reviewed</option>
+          </select>
+          <span>{history.length} of {historyTotal} reports loaded</span>
+          <button type="button" className="btn btn-secondary" onClick={() => loadHistory(true)} disabled={historyLoading}>
+            {historyLoading ? 'Loading…' : 'Refresh history'}
+          </button>
+        </div>
+        {history.length === 0 && !historyLoading && <div className="placeholder-post">No resolved reports in this view.</div>}
+        {history.map(report => (
+          <article key={report.id} className="placeholder-post" style={{ marginBottom: '0.75rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+              <strong>#{report.id} · {report.targetType} · {report.status}</strong>
+              <span style={{ color: 'var(--text-secondary)' }}>
+                {report.resolvedAt ? new Date(report.resolvedAt).toLocaleString() : 'Resolution date unavailable'}
+              </span>
+            </div>
+            <p><strong>Target:</strong> {report.targetId} · <strong>Reason:</strong> {report.reason}</p>
+            <p><strong>Reporter:</strong> {report.reporter?.username || 'Unknown'} · <strong>Resolved by:</strong> {report.resolver?.username || 'Unknown'}</p>
+            {report.targetPreview?.user?.username && <p><strong>Author:</strong> {report.targetPreview.user.username}</p>}
+            {report.targetPreview?.username && <p><strong>Account:</strong> {report.targetPreview.username}</p>}
+            {report.targetPreview?.gameId && <p><strong>Game:</strong> {report.targetPreview.league} · {report.targetPreview.gameId}</p>}
+          </article>
+        ))}
+        {historyCursor && (
+          <button type="button" className="btn btn-secondary" onClick={() => loadHistory(false, historyStatus, historyCursor)} disabled={historyLoading}>
+            {historyLoading ? 'Loading…' : 'Load more history'}
+          </button>
+        )}
+      </section>
     </main>
   );
 }
