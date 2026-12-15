@@ -250,6 +250,25 @@ test('concurrent duplicate submissions are serialized by the database uniqueness
   assert.equal(successBody.reportId, reports[0].id);
 });
 
+test('a reporter may submit a new report after the earlier report is resolved', async () => {
+  const payload = {
+    targetType: 'POST',
+    targetId: '11',
+    reason: 'SPAM',
+    details: 'Resolved then re-reported test'
+  };
+
+  const first = await postReport(payload);
+  assert.equal(first.status, 201);
+  reports[0].status = 'DISMISSED';
+
+  const second = await postReport(payload);
+  assert.equal(second.status, 201);
+  const secondBody = await second.json();
+  assert.equal(secondBody.reportId, 2);
+  assert.equal(reports.length, 2);
+});
+
 test('a distinct reporter can submit an independent report for the same target', async () => {
   const payload = {
     targetType: 'POST',
