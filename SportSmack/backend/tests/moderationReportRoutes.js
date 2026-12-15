@@ -27,6 +27,7 @@ let nextReportId = 1;
 let currentUserId = 1;
 const disciplines = [];
 const notifications = [];
+const chatEvents = [];
 
 let transactionTail = Promise.resolve();
 
@@ -193,6 +194,15 @@ for (const modulePath of ['../middleware/admin', '../middleware/rateLimits']) {
 const moderationRoutes = require('../routes/moderation');
 const adminModerationRoutes = require('../routes/adminModeration');
 const app = express();
+app.set('io', {
+  to(room) {
+    return {
+      emit(event, payload) {
+        chatEvents.push({ room, event, payload });
+      }
+    };
+  }
+});
 app.use(express.json());
 app.use('/api/moderation', moderationRoutes);
 app.use('/api/admin/moderation', adminModerationRoutes);
@@ -216,6 +226,7 @@ test.beforeEach(() => {
   reports.length = 0;
   disciplines.length = 0;
   notifications.length = 0;
+  chatEvents.length = 0;
   gameMessages.splice(0, gameMessages.length,
     { id: 7, content: 'Disposable staging chat message', createdAt: new Date(), gameId: 'PILOT-TEST', league: 'NFL', user: users[1], userId: 2 },
     { id: 8, content: 'Second disposable staging chat message', createdAt: new Date(), gameId: 'PILOT-TEST', league: 'NFL', user: users[1], userId: 2 }
@@ -426,6 +437,10 @@ test('multiple reports for one removed chat message issue exactly one yellow car
   assert.equal(reports.every(report => report.status === 'REMOVED'), true);
   assert.equal(disciplines.length, 1);
   assert.equal(notifications.length, 1);
+  assert.equal(chatEvents.length, 1);
+  assert.equal(chatEvents[0].room, 'game_nfl_PILOT-TEST');
+  assert.equal(chatEvents[0].event, 'chat_moderation_notice');
+  assert.equal(chatEvents[0].payload.card, 'YELLOW');
 });
 
 test('removal of a second distinct chat message issues a red card and bans only that game chat', async () => {
@@ -459,4 +474,7 @@ test('removal of a second distinct chat message issues a red card and bans only 
   assert.equal(result.chatCard.banned, true);
   assert.equal(disciplines[0].banned, true);
   assert.equal(notifications.length, 2);
+  assert.equal(chatEvents.length, 2);
+  assert.equal(chatEvents[1].payload.card, 'RED');
+  assert.equal(chatEvents[1].payload.banned, true);
 });
