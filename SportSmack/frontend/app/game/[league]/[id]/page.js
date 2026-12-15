@@ -297,11 +297,43 @@ export default function GameHubPage({ params }) {
               }
               setReadOnly(response.readOnly);
               setReadOnlyReason(response.readOnlyReason);
+              if (response.chatDiscipline?.yellowCards || response.chatDiscipline?.banned) {
+                setMessages(prev => [...prev, {
+                  id: `chat-card-history-${league}-${gameId}`,
+                  type: 'system',
+                  content: response.chatDiscipline.banned
+                    ? 'You have a red card and are banned from posting in this game chat.'
+                    : 'You have received a yellow card in this game chat. A second removed message results in a red card and a chat ban.',
+                  createdAt: new Date().toISOString(),
+                  user: { username: 'SportSmack' }
+                }]);
+              }
             } else {
               setReadOnly(true);
               setReadOnlyReason(response.message || 'Error joining game');
             }
           });
+        });
+
+        socket.on('chat_moderation_notice', (notice) => {
+          if (!notice) return;
+          setMessages(prev => [...prev, {
+            id: `chat-card-notice-${Date.now()}-${notice.card || 'CARD'}`,
+            type: 'system',
+            content: notice.userId === user?.id
+              ? (notice.card === 'RED'
+                ? 'You received a red card and are now banned from posting in this game chat.'
+                : 'You received a yellow card. A second removed message will result in a red card and a game-chat ban.')
+              : notice.card === 'RED'
+                ? 'A red card has been issued in this game chat. The user is banned from posting here.'
+                : 'A yellow card has been issued in this game chat.',
+            createdAt: new Date().toISOString(),
+            user: { username: 'SportSmack' }
+          }]);
+          if (notice.userId === user?.id && notice.banned) {
+            setReadOnly(true);
+            setReadOnlyReason('Red card: You are banned from posting in this game chat.');
+          }
         });
 
         socket.on('new_message', (msg) => {
@@ -626,7 +658,7 @@ export default function GameHubPage({ params }) {
                     : ''}
                 </span>
 
-                {msg.user?.id !== user?.id &&
+                {msg.type !== 'system' && msg.user?.id !== user?.id &&
                   msg.type !== 'poll' && (
                     <button
                       type="button"
@@ -698,7 +730,9 @@ export default function GameHubPage({ params }) {
                 )}
               </div>
               
-              {msg.type === 'poll' ? (
+              {msg.type === 'system' ? (
+                <div role="status" style={{ fontWeight: 700, color: msg.content.includes('red card') || msg.content.includes('Red card') ? '#ff6b6b' : '#f4c542' }}>{msg.content}</div>
+              ) : msg.type === 'poll' ? (
                 <div>
                   <strong>{msg.poll_question}</strong>
                   {!msg.poll_voted && (
