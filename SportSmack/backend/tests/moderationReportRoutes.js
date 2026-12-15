@@ -112,7 +112,9 @@ const prismaMock = {
       const discipline = disciplines.find(item => item.id === where.id);
       if (!discipline) throw new Error('discipline missing');
       if (data.yellowCards?.increment) discipline.yellowCards += data.yellowCards.increment;
+      else if (typeof data.yellowCards === 'number') discipline.yellowCards = data.yellowCards;
       if (data.redCards?.increment) discipline.redCards += data.redCards.increment;
+      else if (typeof data.redCards === 'number') discipline.redCards = data.redCards;
       if (data.banned !== undefined) discipline.banned = data.banned;
       return { ...discipline };
     }
