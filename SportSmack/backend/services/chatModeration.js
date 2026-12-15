@@ -159,58 +159,9 @@ async function processGameMessageReport(
   await prisma.$transaction(
     async tx => {
       if (isViolation) {
-        const discipline =
-          await tx.gameChatDiscipline.upsert({
-            where: {
-              userId_league_gameId: {
-                userId:
-                  message.userId,
-                league:
-                  message.league,
-                gameId:
-                  message.gameId
-              }
-            },
-            update: {},
-            create: {
-              userId:
-                message.userId,
-              league:
-                message.league,
-              gameId:
-                message.gameId
-            }
-          });
-
-        const offenseNumber =
-          discipline.yellowCards +
-          discipline.redCards +
-          1;
-
-        if (offenseNumber === 1) {
-          await tx.gameChatDiscipline.update({
-            where: {
-              id: discipline.id
-            },
-            data: {
-              yellowCards: {
-                increment: 1
-              }
-            }
-          });
-        } else {
-          await tx.gameChatDiscipline.update({
-            where: {
-              id: discipline.id
-            },
-            data: {
-              redCards: {
-                increment: 1
-              },
-              banned: true
-            }
-          });
-        }
+        // Automated classification does not issue game-chat cards. Cards are
+        // reserved for a moderator's explicit REMOVED action and are counted
+        // from the unique GameChatStrike ledger.
 
         await tx.gameMessage.update({
           where: {
