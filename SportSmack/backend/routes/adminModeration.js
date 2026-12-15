@@ -187,30 +187,40 @@ router.put('/reports/:id', async (req, res) => {
           );
 
           const normalizedLeague = String(message.league).trim().toLowerCase();
-          const discipline = await tx.gameChatDiscipline.upsert({
-            where: {
-              userId_league_gameId: {
-                userId: message.userId,
-                league: normalizedLeague,
-                gameId: message.gameId
-              }
-            },
-            update: {},
-            create: {
-              userId: message.userId,
-              league: normalizedLeague,
-              gameId: message.gameId
+          const strikeScope = {
+            userId: message.userId,
+            league: normalizedLeague,
+            gameId: message.gameId
+          };
+          // The ledger is keyed by the removed message ID, so multiple reports
+          // for one message can never count as multiple offenses. It also keeps
+          // automated moderation history out of the moderator-card calculation.
+          const offenseNumber =
+            await tx.gameChatStrike.count({ where: strikeScope }) + 1;
+          const isSecondOffense = offenseNumber >= 2;
+          const card = isSecondOffense ? 'RED' : 'YELLOW';
+          await tx.gameChatStrike.create({
+            data: {
+              messageId: message.id,
+              ...strikeScope,
+              card
             }
           });
 
-          const isSecondOffense =
-            discipline.yellowCards + discipline.redCards >= 1;
-          const card = isSecondOffense ? 'RED' : 'YELLOW';
+          const discipline = await tx.gameChatDiscipline.upsert({
+            where: {
+              userId_league_gameId: strikeScope
+            },
+            update: {},
+            create: strikeScope
+          });
           const updatedDiscipline = await tx.gameChatDiscipline.update({
             where: { id: discipline.id },
-            data: isSecondOffense
-              ? { redCards: { increment: 1 }, banned: true }
-              : { yellowCards: { increment: 1 } }
+            data: {
+              yellowCards: 1,
+              redCards: isSecondOffense ? 1 : 0,
+              banned: isSecondOffense
+            }
           });
 
           await tx.notification.create({
