@@ -38,6 +38,7 @@ model User {
   friendOf             Friendship[]         @relation("UserFriendOf")
   friends              Friendship[]         @relation("UserFriends")
   chatDisciplines      GameChatDiscipline[]
+  chatStrikes           GameChatStrike[]
   gameMessages         GameMessage[]
   likes                Like[]
   notifications        Notification[]
@@ -196,6 +197,20 @@ model GameMessage {
 
   @@index([gameId, createdAt])
   @@index([league, gameId, createdAt])
+}
+
+model GameChatStrike {
+  id        Int      @id @default(autoincrement())
+  messageId Int      @unique
+  userId    Int
+  league    String
+  gameId    String
+  card      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, league, gameId, createdAt])
 }
 
 model GameChatDiscipline {
