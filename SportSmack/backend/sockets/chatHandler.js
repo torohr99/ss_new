@@ -370,6 +370,9 @@ module.exports = function(io) {
           readOnlyReason
         };
 
+        // Game-room history is shared with every authenticated room member.
+        // Do not scope reads to friendships or the viewer's followed teams; follow status
+        // controls posting eligibility below, not visibility of other participants' messages.
         // Fetch recent messages
         let messages = await prisma.gameMessage.findMany({
           where: { gameId: String(gameId), league },
