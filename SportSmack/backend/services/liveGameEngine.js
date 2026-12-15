@@ -140,6 +140,7 @@ class LiveGameEngine {
     gameId
   ) {
     try {
+      league = String(league || '').trim().toLowerCase();
       const mapping =
         sportsApi.LEAGUE_MAP[
           String(league).toLowerCase()
@@ -413,7 +414,8 @@ class LiveGameEngine {
     if (!this.io || !analysis) {
       return;
     }
-  
+
+    league = String(league || '').trim().toLowerCase();
     const roomId =
       `game_${league}_${gameId}`;
   
@@ -438,6 +440,7 @@ class LiveGameEngine {
       return;
     }
 
+    league = String(league || '').trim().toLowerCase();
     const roomId =
       `game_${league}_${gameId}`;
 
