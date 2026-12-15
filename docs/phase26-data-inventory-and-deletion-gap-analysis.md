@@ -183,3 +183,25 @@ The operator created a Mailjet account and verified an existing sender address. 
 After deployment, the operator must enter `EMAIL_PROVIDER=mailjet`, `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, and `MAILJET_FROM` directly in the **staging API** Railway service. Never share credentials in chat. Verify actual inbox delivery to two distinct controlled disposable addresses before creating test accounts. Do not create disposable users until that test passes.
 
 The previously approved two-account deletion characterization plan remains unchanged and unexecuted. No deletion call, account creation, relationship/media fixture or production data change has occurred. **Phase 26 remains 30% complete** until the provider setup and two-account test gate are verified.
+
+
+## 2026-12-15 — invitation-based staging fixtures remove the email-provider blocker
+
+PR #144's staging invitation signup path changes the Phase 26 fixture prerequisite. A valid administrator-issued invitation is a high-entropy, single-use, seven-day, email-bound bearer token; the token is stored as a hash, is consumed atomically with account creation, and the new invited account is created with `isVerified=true`. The invitation is therefore the pilot's explicit verification mechanism and does not send a separate verification email.
+
+This means the previously documented Mailjet configuration and two-recipient delivery test are **not required** to create the two disposable Phase 26 staging accounts. Do not configure or share Mailjet credentials solely for this deletion test. This does not establish general signup-email deliverability; the ordinary non-invitation registration flow still uses the configured email provider.
+
+### Next operator action — create the two approved disposable staging accounts
+
+1. Sign in to the **staging frontend** as the existing staging ADMIN and open `/admin/invitations`.
+2. Check the existing invitation list first. Do not revoke or consume an unrelated invitation. The pilot cap is 25 consumed plus currently active invitations.
+3. Create one invitation for `phase26-delete-01@sportsmack.test`. Copy its generated staging signup link immediately; the raw token is shown only once.
+4. Create one invitation for `phase26-delete-02@sportsmack.test`. Copy its generated staging signup link immediately.
+5. Open each link in a separate browser profile/private session and complete signup with unique, clearly labeled disposable usernames (for example, `phase26_delete_01` and `phase26_delete_02`). Use unique passwords locally; do not send passwords or invitation URLs/tokens in chat.
+6. Confirm both accounts can log in to staging and are marked verified. Report only the two resulting usernames and whether both logins succeeded.
+
+These reserved `.test` email addresses are identity labels for the invitation flow; no inbox delivery is expected or required. The invitations remain email-bound, so enter the exact matching address at signup. Do not use real addresses, existing accounts, production, or any account other than these two new disposable staging accounts for the approved characterization.
+
+Once both disposable accounts exist, continue with the previously approved exact-ID staging plan: populate the listed representative relationships and disposable media, capture before-state counts and exact R2 object keys, call the current direct deletion endpoint once for the designated disposable account, inspect atomicity and all remaining relations, then clean up only exact test IDs/keys. No deletion implementation or UI is authorized by the characterization test itself. The second disposable account is retained for relationship and ownership scenarios; do not delete it until its fixture role is complete.
+
+**Status:** the email-provider dependency is removed for this narrowly scoped fixture setup. The account fixtures, relationship rows, media objects, before-state inventory, deletion characterization, cleanup, and deletion workflow remain unperformed. Phase 26 remains blocked only on creation of the two disposable staging accounts and subsequent controlled fixture work, not on Mailjet delivery.
