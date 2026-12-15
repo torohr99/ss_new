@@ -106,6 +106,9 @@ const prismaMock = {
     }
   },
   report: {
+    async findUnique({ where }) {
+      return reports.find(report => report.id === where.id) || null;
+    },
     async findFirst({ where }) {
       return reports.find(report =>
         report.reporterId === where.reporterId &&
