@@ -72,6 +72,7 @@ async function updateGamePoll(
   gameId
 ) {
   try {
+    league = String(league || '').trim().toLowerCase();
     const mapping =
       sportsApi.LEAGUE_MAP?.[
         String(league).toLowerCase()
@@ -143,7 +144,7 @@ async function updateGamePoll(
       await prisma.gameMessage.findFirst({
         where: {
           gameId: String(gameId),
-          league: String(league),
+          league: { equals: league, mode: 'insensitive' },
           type: 'poll',
           createdAt: {
             gte:
