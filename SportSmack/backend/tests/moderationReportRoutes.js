@@ -50,6 +50,19 @@ const prismaMock = {
       ) || null;
     },
     async create({ data }) {
+      // Model the database partial unique index, including concurrent inserts
+      // that both passed the route's initial findFirst check.
+      const duplicatePending = reports.some(report =>
+        report.reporterId === data.reporterId &&
+        report.targetType === data.targetType &&
+        report.targetId === data.targetId &&
+        report.status === 'PENDING'
+      );
+      if (duplicatePending) {
+        const error = new Error('Unique constraint failed');
+        error.code = 'P2002';
+        throw error;
+      }
       const report = {
         id: nextReportId++,
         status: 'PENDING',
@@ -208,6 +221,27 @@ test('same reporter cannot create duplicate pending reports for one target', asy
   assert.equal(first.status, 201);
   assert.equal(duplicate.status, 409);
   assert.equal(reports.length, 1);
+});
+
+test('concurrent duplicate submissions are serialized by the database uniqueness constraint', async () => {
+  const payload = {
+    targetType: 'POST',
+    targetId: '11',
+    reason: 'SPAM',
+    details: 'Concurrent duplicate test'
+  };
+
+  const responses = await Promise.all([
+    postReport(payload),
+    postReport(payload)
+  ]);
+  const statuses = responses.map(response => response.status).sort();
+
+  assert.deepEqual(statuses, [201, 409]);
+  assert.equal(reports.length, 1);
+  const successResponse = responses.find(response => response.status === 201);
+  const successBody = await successResponse.json();
+  assert.equal(successBody.reportId, reports[0].id);
 });
 
 test('a distinct reporter can submit an independent report for the same target', async () => {
