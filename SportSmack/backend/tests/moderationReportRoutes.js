@@ -26,6 +26,7 @@ const reports = [];
 let nextReportId = 1;
 let currentUserId = 1;
 const disciplines = [];
+const strikes = [];
 const notifications = [];
 const chatEvents = [];
 
@@ -75,6 +76,23 @@ const prismaMock = {
       if (index < 0) return { count: 0 };
       gameMessages.splice(index, 1);
       return { count: 1 };
+    }
+  },
+  gameChatStrike: {
+    async count({ where }) {
+      return strikes.filter(item =>
+        item.userId === where.userId &&
+        item.league === where.league &&
+        item.gameId === where.gameId
+      ).length;
+    },
+    async create({ data }) {
+      if (strikes.some(item => item.messageId === data.messageId)) {
+        throw new Error('duplicate message strike');
+      }
+      const strike = { id: strikes.length + 1, ...data };
+      strikes.push(strike);
+      return strike;
     }
   },
   gameChatDiscipline: {
@@ -225,6 +243,7 @@ test.beforeEach(() => {
   );
   reports.length = 0;
   disciplines.length = 0;
+  strikes.length = 0;
   notifications.length = 0;
   chatEvents.length = 0;
   gameMessages.splice(0, gameMessages.length,
@@ -436,6 +455,8 @@ test('multiple reports for one removed chat message issue exactly one yellow car
   assert.equal(gameMessages.some(message => message.id === 7), false);
   assert.equal(reports.every(report => report.status === 'REMOVED'), true);
   assert.equal(disciplines.length, 1);
+  assert.equal(strikes.length, 1);
+  assert.equal(strikes[0].messageId, 7);
   assert.equal(notifications.length, 1);
   assert.equal(chatEvents.length, 1);
   assert.equal(chatEvents[0].room, 'game_nfl_PILOT-TEST');
@@ -473,6 +494,8 @@ test('removal of a second distinct chat message issues a red card and bans only 
   assert.equal(result.chatCard.redCards, 1);
   assert.equal(result.chatCard.banned, true);
   assert.equal(disciplines[0].banned, true);
+  assert.equal(strikes.length, 2);
+  assert.deepEqual(strikes.map(item => item.card), ['YELLOW', 'RED']);
   assert.equal(notifications.length, 2);
   assert.equal(chatEvents.length, 2);
   assert.equal(chatEvents[1].payload.card, 'RED');
