@@ -19,7 +19,25 @@ const reports = [];
 let nextReportId = 1;
 let currentUserId = 1;
 
+let transactionTail = Promise.resolve();
+
 const prismaMock = {
+  async $transaction(callback) {
+    // Simulate the transaction-scoped lock by serializing transaction
+    // callbacks. The production query locks only the matching reporter/target.
+    const previous = transactionTail;
+    let release;
+    transactionTail = new Promise(resolve => { release = resolve; });
+    await previous;
+    try {
+      return await callback(prismaMock);
+    } finally {
+      release();
+    }
+  },
+  async $queryRawUnsafe() {
+    return [];
+  },
   user: {
     async findUnique({ where }) {
       return users.find(user => user.id === where.id) || null;
@@ -50,19 +68,6 @@ const prismaMock = {
       ) || null;
     },
     async create({ data }) {
-      // Model the database partial unique index, including concurrent inserts
-      // that both passed the route's initial findFirst check.
-      const duplicatePending = reports.some(report =>
-        report.reporterId === data.reporterId &&
-        report.targetType === data.targetType &&
-        report.targetId === data.targetId &&
-        report.status === 'PENDING'
-      );
-      if (duplicatePending) {
-        const error = new Error('Unique constraint failed');
-        error.code = 'P2002';
-        throw error;
-      }
       const report = {
         id: nextReportId++,
         status: 'PENDING',
@@ -152,6 +157,7 @@ test.beforeEach(() => {
   reports.length = 0;
   nextReportId = 1;
   currentUserId = 1;
+  transactionTail = Promise.resolve();
 });
 
 async function postReport(body) {
