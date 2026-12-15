@@ -10,13 +10,23 @@ function loadChatHandler(prismaOverrides = {}, sportsApiOverrides = {}) {
   );
 
   const prisma = {
+    ...prismaOverrides,
     gameMessage: {
-      findMany: async () => []
+      findMany: async () => [],
+      ...(prismaOverrides.gameMessage || {})
     },
     userTeam: {
-      findMany: async () => []
+      findMany: async () => [],
+      ...(prismaOverrides.userTeam || {})
     },
-    ...prismaOverrides
+    gameChatDiscipline: {
+      findUnique: async () => null,
+      ...(prismaOverrides.gameChatDiscipline || {})
+    },
+    gameChatStrike: {
+      count: async () => 0,
+      ...(prismaOverrides.gameChatStrike || {})
+    }
   };
 
   const sportsApi = {
@@ -438,4 +448,72 @@ test('send_message broadcasts to the canonical room when league casing differs',
     io.emitted.map(event => ({ room: event.room, event: event.event })),
     [{ room: 'game_testleague_game-123', event: 'new_message' }]
   );
+});
+
+
+test('red-card users can read the room but cannot post after reconnecting', async () => {
+  const { setupChatSockets } = loadChatHandler({
+    gameChatStrike: {
+      count: async () => 2
+    }
+  });
+  const io = createIo();
+  const socket = createConnectedSocket();
+  setupChatSockets(io);
+  io.connect(socket);
+
+  const response = await new Promise(resolve => {
+    socket.handlers.get('join_game')(
+      { league: 'testleague', gameId: 'game-banned' },
+      resolve
+    );
+  });
+
+  assert.equal(response.success, true);
+  assert.equal(response.readOnly, true);
+  assert.match(response.readOnlyReason, /red card/i);
+  assert.equal(response.chatDiscipline.banned, true);
+  assert.deepEqual(socket.joinedRooms, ['game_testleague_game-banned']);
+});
+
+
+test('red-card users cannot create polls from an already connected game socket', async () => {
+  const { setupChatSockets } = loadChatHandler({
+    userTeam: {
+      findMany: async () => [{
+        team: { id: 1, name: 'Home', city: '', abbreviation: 'HOM' }
+      }]
+    },
+    gameChatStrike: {
+      count: async () => 2
+    }
+  });
+  const io = createIo();
+  const socket = createConnectedSocket();
+  setupChatSockets(io);
+  io.connect(socket);
+
+  const joined = await new Promise(resolve => {
+    socket.handlers.get('join_game')(
+      { league: 'testleague', gameId: 'game-poll-ban' },
+      resolve
+    );
+  });
+  assert.equal(joined.success, true);
+
+  const pollResult = await new Promise(resolve => {
+    socket.handlers.get('create_poll')(
+      {
+        league: 'testleague',
+        gameId: 'game-poll-ban',
+        question: 'Test?',
+        options: ['Yes', 'No']
+      },
+      resolve
+    );
+  });
+
+  assert.equal(pollResult.success, false);
+  assert.match(pollResult.message, /red card/i);
+  assert.equal(io.emitted.length, 0);
 });
