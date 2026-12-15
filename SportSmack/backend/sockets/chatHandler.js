@@ -357,6 +357,24 @@ module.exports = function(io) {
           }
         }
 
+        // A red card is scoped to this exact game and persists across reconnects.
+        const moderatorStrikeCount = await prisma.gameChatStrike.count({
+          where: {
+            userId: socket.user.id,
+            league,
+            gameId
+          }
+        });
+        const chatDiscipline = {
+          yellowCards: moderatorStrikeCount > 0 ? 1 : 0,
+          redCards: moderatorStrikeCount >= 2 ? 1 : 0,
+          banned: moderatorStrikeCount >= 2
+        };
+        if (chatDiscipline.banned) {
+          readOnly = true;
+          readOnlyReason = 'Red card: You are banned from posting in this game chat.';
+        }
+
         // Save the final authorization state for send_message.
         socket.gameContext = {
           league,
@@ -434,7 +452,12 @@ module.exports = function(io) {
           readOnly,
           readOnlyReason,
           messages: messages.reverse(),
-          aiAnalysis
+          aiAnalysis,
+          chatDiscipline: chatDiscipline ? {
+            yellowCards: chatDiscipline.yellowCards,
+            redCards: chatDiscipline.redCards,
+            banned: chatDiscipline.banned
+          } : null
         });
 
       } catch (err) {
@@ -502,16 +525,15 @@ module.exports = function(io) {
         });
       }
 
-      const discipline =
-        await prisma.gameChatDiscipline.findFirst({
-          where: {
-            userId: socket.user.id,
-            league: { equals: league, mode: 'insensitive' },
-            gameId
-          }
-        });
-      
-      if (discipline?.banned) {
+      const moderatorStrikeCount = await prisma.gameChatStrike.count({
+        where: {
+          userId: socket.user.id,
+          league,
+          gameId
+        }
+      });
+
+      if (moderatorStrikeCount >= 2) {
         return callback({
           success: false,
           message:
@@ -636,6 +658,34 @@ module.exports = function(io) {
         socket.gameContext.league !== league
       ) {
         return callback && callback({ success: false, message: 'Not joined to this game' });
+      }
+
+      if (socket.gameContext.readOnly) {
+        return callback?.({
+          success: false,
+          message: socket.gameContext.readOnlyReason || 'This game chat is read-only.'
+        });
+      }
+
+      if (!socket.gameContext.followsGameTeam) {
+        return callback?.({
+          success: false,
+          message: 'You must follow one of the teams in this game to create a poll.'
+        });
+      }
+
+      const moderatorStrikeCount = await prisma.gameChatStrike.count({
+        where: {
+          userId: socket.user.id,
+          league,
+          gameId
+        }
+      });
+      if (moderatorStrikeCount >= 2) {
+        return callback?.({
+          success: false,
+          message: 'You have received a red card and are banned from this chat.'
+        });
       }
 
       try {
