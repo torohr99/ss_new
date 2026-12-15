@@ -35,8 +35,11 @@ const prismaMock = {
       release();
     }
   },
-  async $queryRawUnsafe() {
-    return [];
+  async $queryRawUnsafe(query, lockKey) {
+    assert.match(query, /WITH report_lock AS MATERIALIZED/);
+    assert.match(query, /SELECT 1::int AS locked FROM report_lock/);
+    assert.equal(typeof lockKey, 'string');
+    return [{ locked: 1 }];
   },
   user: {
     async findUnique({ where }) {
