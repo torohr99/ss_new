@@ -219,6 +219,66 @@ test('game room membership is added only after game history loads successfully',
   );
 });
 
+test('authenticated non-followers can read messages from every author in a shared game room', async () => {
+  const history = [
+    {
+      id: 102,
+      gameId: 'game-123',
+      league: 'testleague',
+      userId: 22,
+      content: 'Message from another room participant',
+      createdAt: new Date('2026-01-02T00:00:00.000Z'),
+      user: { id: 22, username: 'unrelated-user-two' }
+    },
+    {
+      id: 101,
+      gameId: 'game-123',
+      league: 'testleague',
+      userId: 11,
+      content: 'Message from an unrelated participant',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      user: { id: 11, username: 'unrelated-user-one' }
+    }
+  ];
+  let historyQuery;
+  const { setupChatSockets } = loadChatHandler({
+    gameMessage: {
+      findMany: async query => {
+        historyQuery = query;
+        return history;
+      }
+    }
+  });
+  const io = createIo();
+  const socket = createConnectedSocket();
+  setupChatSockets(io);
+  io.connect(socket);
+
+  const response = await new Promise(resolve => {
+    socket.handlers.get('join_game')(
+      { league: 'testleague', gameId: 'game-123' },
+      resolve
+    );
+  });
+
+  assert.equal(response.success, true);
+  assert.equal(response.readOnly, false);
+  assert.equal(socket.gameContext.followsGameTeam, false);
+  assert.deepEqual(historyQuery.where, {
+    gameId: 'game-123',
+    league: 'testleague'
+  });
+  assert.deepEqual(
+    response.messages.map(message => message.id),
+    [101, 102]
+  );
+  assert.deepEqual(
+    response.messages.map(message => message.user.username),
+    ['unrelated-user-one', 'unrelated-user-two']
+  );
+  assert.deepEqual(socket.joinedRooms, ['game_testleague_game-123']);
+});
+
 test('failed game history retrieval does not leave a socket in the room', async () => {
   const { setupChatSockets } = loadChatHandler({
     gameMessage: {
