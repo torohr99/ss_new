@@ -19,7 +19,25 @@ const reports = [];
 let nextReportId = 1;
 let currentUserId = 1;
 
+let transactionTail = Promise.resolve();
+
 const prismaMock = {
+  async $transaction(callback) {
+    // Simulate the transaction-scoped lock by serializing transaction
+    // callbacks. The production query locks only the matching reporter/target.
+    const previous = transactionTail;
+    let release;
+    transactionTail = new Promise(resolve => { release = resolve; });
+    await previous;
+    try {
+      return await callback(prismaMock);
+    } finally {
+      release();
+    }
+  },
+  async $queryRawUnsafe() {
+    return [];
+  },
   user: {
     async findUnique({ where }) {
       return users.find(user => user.id === where.id) || null;
@@ -139,6 +157,7 @@ test.beforeEach(() => {
   reports.length = 0;
   nextReportId = 1;
   currentUserId = 1;
+  transactionTail = Promise.resolve();
 });
 
 async function postReport(body) {
@@ -208,6 +227,46 @@ test('same reporter cannot create duplicate pending reports for one target', asy
   assert.equal(first.status, 201);
   assert.equal(duplicate.status, 409);
   assert.equal(reports.length, 1);
+});
+
+test('concurrent duplicate submissions are serialized by the database uniqueness constraint', async () => {
+  const payload = {
+    targetType: 'POST',
+    targetId: '11',
+    reason: 'SPAM',
+    details: 'Concurrent duplicate test'
+  };
+
+  const responses = await Promise.all([
+    postReport(payload),
+    postReport(payload)
+  ]);
+  const statuses = responses.map(response => response.status).sort();
+
+  assert.deepEqual(statuses, [201, 409]);
+  assert.equal(reports.length, 1);
+  const successResponse = responses.find(response => response.status === 201);
+  const successBody = await successResponse.json();
+  assert.equal(successBody.reportId, reports[0].id);
+});
+
+test('a reporter may submit a new report after the earlier report is resolved', async () => {
+  const payload = {
+    targetType: 'POST',
+    targetId: '11',
+    reason: 'SPAM',
+    details: 'Resolved then re-reported test'
+  };
+
+  const first = await postReport(payload);
+  assert.equal(first.status, 201);
+  reports[0].status = 'DISMISSED';
+
+  const second = await postReport(payload);
+  assert.equal(second.status, 201);
+  const secondBody = await second.json();
+  assert.equal(secondBody.reportId, 2);
+  assert.equal(reports.length, 2);
 });
 
 test('a distinct reporter can submit an independent report for the same target', async () => {

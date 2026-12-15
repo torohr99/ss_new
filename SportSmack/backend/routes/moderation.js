@@ -131,28 +131,46 @@ router.post('/report', reportLimiter, async (req, res) => {
     const normalizedDetails =
       typeof details === 'string' ? details.trim().slice(0, 1000) : '';
 
-    const existing = await prisma.report.findFirst({
-      where: {
-        reporterId: req.user.id,
-        targetType,
-        targetId: String(parsedTargetId),
-        status: 'PENDING'
-      }
+    // Serialize submissions for this reporter/target across API replicas.
+    // A transaction-scoped PostgreSQL advisory lock closes the race in which
+    // simultaneous requests both pass a check-then-insert duplicate lookup.
+    const reportLockKey = [
+      req.user.id,
+      targetType,
+      parsedTargetId
+    ].join(':');
+
+    const report = await prisma.$transaction(async tx => {
+      await tx.$queryRawUnsafe(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+        reportLockKey
+      );
+
+      const existing = await tx.report.findFirst({
+        where: {
+          reporterId: req.user.id,
+          targetType,
+          targetId: String(parsedTargetId),
+          status: 'PENDING'
+        }
+      });
+
+      if (existing) return null;
+
+      return tx.report.create({
+        data: {
+          reporterId: req.user.id,
+          targetType,
+          targetId: String(parsedTargetId),
+          reason,
+          details: normalizedDetails || null
+        }
+      });
     });
 
-    if (existing) {
+    if (!report) {
       return res.status(409).json({ message: 'You have already reported this.' });
     }
-
-    const report = await prisma.report.create({
-      data: {
-        reporterId: req.user.id,
-        targetType,
-        targetId: String(parsedTargetId),
-        reason,
-        details: normalizedDetails || null
-      }
-    });
 
     return res.status(201).json({ success: true, reportId: report.id });
   } catch (error) {
