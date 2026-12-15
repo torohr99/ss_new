@@ -475,3 +475,46 @@ test('red-card users can read the room but cannot post after reconnecting', asyn
   assert.equal(response.chatDiscipline.banned, true);
   assert.deepEqual(socket.joinedRooms, ['game_testleague_game-banned']);
 });
+
+
+test('red-card users cannot create polls from an already connected game socket', async () => {
+  const { setupChatSockets } = loadChatHandler({
+    userTeam: {
+      findMany: async () => [{
+        team: { id: 1, name: 'Home', city: '', abbreviation: 'HOM' }
+      }]
+    },
+    gameChatDiscipline: {
+      findUnique: async () => null,
+      findFirst: async () => ({ banned: true })
+    }
+  });
+  const io = createIo();
+  const socket = createConnectedSocket();
+  setupChatSockets(io);
+  io.connect(socket);
+
+  const joined = await new Promise(resolve => {
+    socket.handlers.get('join_game')(
+      { league: 'testleague', gameId: 'game-poll-ban' },
+      resolve
+    );
+  });
+  assert.equal(joined.success, true);
+
+  const pollResult = await new Promise(resolve => {
+    socket.handlers.get('create_poll')(
+      {
+        league: 'testleague',
+        gameId: 'game-poll-ban',
+        question: 'Test?',
+        options: ['Yes', 'No']
+      },
+      resolve
+    );
+  });
+
+  assert.equal(pollResult.success, false);
+  assert.match(pollResult.message, /red card/i);
+  assert.equal(io.emitted.length, 0);
+});
