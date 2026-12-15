@@ -127,17 +127,21 @@ function createConnectedSocket() {
 
 function createIo() {
   const connectionHandlers = [];
+  const emitted = [];
 
   return {
+    emitted,
     use() {},
     on(event, handler) {
       if (event === 'connection') {
         connectionHandlers.push(handler);
       }
     },
-    to() {
+    to(room) {
       return {
-        emit() {}
+        emit(event, payload) {
+          emitted.push({ room, event, payload });
+        }
       };
     },
     connect(socket) {
@@ -355,4 +359,58 @@ test('failed game history retrieval does not leave a socket in the room', async 
   } finally {
     console.error = originalConsoleError;
   }
+});
+
+
+test('send_message broadcasts to the canonical room when league casing differs', async () => {
+  const persisted = [];
+  const { setupChatSockets } = loadChatHandler({
+    userTeam: {
+      findMany: async () => [{
+        team: { id: 1, name: 'Home', city: '', abbreviation: 'HOM' }
+      }]
+    },
+    gameChatDiscipline: {
+      findFirst: async () => null
+    },
+    gameMessage: {
+      findMany: async () => [],
+      create: async ({ data }) => {
+        const message = {
+          id: 301,
+          ...data,
+          user: { id: 7, username: 'socket-test' }
+        };
+        persisted.push(message);
+        return message;
+      }
+    }
+  });
+  const io = createIo();
+  const socket = createConnectedSocket();
+  setupChatSockets(io);
+  io.connect(socket);
+
+  const joined = await new Promise(resolve => {
+    socket.handlers.get('join_game')(
+      { league: 'TESTLEAGUE', gameId: 'game-123' },
+      resolve
+    );
+  });
+  assert.equal(joined.success, true);
+  assert.deepEqual(socket.joinedRooms, ['game_testleague_game-123']);
+
+  const sent = await new Promise(resolve => {
+    socket.handlers.get('send_message')(
+      { league: 'TESTLEAGUE', gameId: 'game-123', content: 'Visible to the whole room' },
+      resolve
+    );
+  });
+
+  assert.equal(sent.success, true);
+  assert.equal(persisted[0].league, 'testleague');
+  assert.deepEqual(
+    io.emitted.map(event => ({ room: event.room, event: event.event })),
+    [{ room: 'game_testleague_game-123', event: 'new_message' }]
+  );
 });

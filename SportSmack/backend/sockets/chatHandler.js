@@ -454,7 +454,8 @@ module.exports = function(io) {
             'You are sending messages too quickly.'
         });
       }
-      const league = String(data.league || '').trim();
+      // Match join_game's canonical room key before authorization, persistence, and broadcast.
+      const league = String(data.league || '').trim().toLowerCase();
       const gameId = String(data.gameId || '').trim();
       const content = String(data.content || '').trim();
 
