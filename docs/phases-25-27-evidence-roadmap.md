@@ -59,7 +59,7 @@ https://railway.com/project/4b2afe71-336b-4c42-9745-9e57e1b02df0/observability?e
 
 ### Next execution sequence
 
-- First: verify current staging revision and workflow availability; run a short, low-risk harness validation.
+- The staging-pinned Phase 25 manual mixed-capacity workflow is merged (PR #161). Next: the operator starts it manually in GitHub Actions; review both job artifacts and synchronized Railway telemetry before any further ramp.
 - Second: paired instrumentation on/off comparison.
 - Third: representative mixed-workload qualification at a conservative load, increasing only after review.
 - Fourth: controlled soak and scale-out threshold/report.
@@ -131,7 +131,7 @@ The deletion semantics for user-authored posts/messages and shared fantasy owner
   - red-card user remains able to read but cannot post or create polls;
   - restriction survives reconnect;
   - multiple reports on one message count as one strike.
-- PR #159 adds an ADMIN-only, read-only, filtered, cursor-paginated resolved-report history with reporter/resolver metadata and target preview. It has been merged into staging; staging deployment and operator acceptance remain to be confirmed.
+- PR #159 adds an ADMIN-only, read-only, filtered, cursor-paginated resolved-report history with reporter/resolver metadata and target preview. It is deployed to staging, and the operator confirmed the history and filters appear and work in the administrator account.
 
 ### Remaining acceptance
 
