@@ -150,3 +150,11 @@ The deletion semantics for user-authored posts/messages and shared fantasy owner
 - No paid service or plan upgrade is assumed.
 - No production capacity claim is made from synthetic VU counts.
 - Staging destructive tests require exact target verification and explicit operator confirmation.
+
+## Evidence update — 2026-12-17
+
+- [Run 50181212374](https://github.com/torohr99/ss_new/actions/runs/50181212374) on staging SHA 6b1e3fd6: both jobs passed. HTTP 250 VUs, 91,421 requests, 0% failures, p95 104.81 ms, 228,540 checks passed. Socket target 250, 250 active at hold end after 600 seconds, zero unexpected disconnects, connect p95 482 ms. This is concurrent feed and passive socket evidence, not active chat or a general user capacity guarantee.
+- Railway staging metrics, 23:10–23:35 UTC, 60-second samples: API combined CPU peak 0.755 cores, memory peak 347,271,168 bytes; Postgres peak 0.213 cores and 130,265,088 bytes; Redis peak 0.00335 cores and 13,651,968 bytes; worker peak 0.0257 cores and 172,494,848 bytes. Window includes surrounding time; not per-replica peaks. Connections split 132/118 across replicas.
+- PR #162 merged into staging. Live database inventory still requires execution and review before deletion testing.
+- Operator approved preserving shared fantasy and bracket leagues: require ownership transfer to an existing member before deleting the owner's account; never delete a shared league merely because its owner leaves.
+- Remaining: instrumentation comparison, active mixed workload, longer soak, detailed service/replica telemetry and thresholds; deletion implementation and recovery validation; final staging acceptance and launch decision. No production changes authorized.
