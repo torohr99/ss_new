@@ -18,6 +18,37 @@ const POSITIONS = [
   'DST'
 ];
 
+function InviteFriends({ leagueId }) {
+  const [friends, setFriends] = useState([]);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setBusy(true);
+    try {
+      const res = await axios.get(`${API}/api/fantasy/league/${leagueId}/invite-friends`, { withCredentials: true });
+      setFriends(res.data);
+      setMessage(res.data.length ? '' : 'No eligible friends to invite.');
+    } catch (err) { setMessage(err.response?.data?.error || 'Could not load friends.'); }
+    finally { setBusy(false); }
+  };
+  const invite = async (friendId) => {
+    setBusy(true);
+    try {
+      const res = await axios.post(`${API}/api/fantasy/league/${leagueId}/invite-friends`, { friendId }, { withCredentials: true });
+      setMessage(res.data.message);
+      setFriends(prev => prev.filter(f => f.id !== friendId));
+    } catch (err) { setMessage(err.response?.data?.error || 'Could not send invitation.'); }
+    finally { setBusy(false); }
+  };
+  return <section style={{ margin: '1rem 0' }}>
+    <button className="fantasy-button fantasy-button-secondary" disabled={busy} onClick={load}>Invite friends</button>
+    {message && <p role="status">{message}</p>}
+    {friends.map(f => <div key={f.id} style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+      <span>{f.username}</span><button disabled={busy} onClick={() => invite(f.id)}>Send invite</button>
+    </div>)}
+  </section>;
+}
+
 export default function LeaguePage({ params }) {
   const { id } = params;
   const router = useRouter();
@@ -458,6 +489,7 @@ export default function LeaguePage({ params }) {
         </div>
       
         <h1>{league.name}</h1>
+        {league.ownerId === currentUser?.id && league.status === 'PREDRAFT' && <InviteFriends leagueId={league.id} />}
       
         <div className="fantasy-hero-subtitle">
           {myTeam.name}
