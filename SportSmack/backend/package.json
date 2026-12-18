@@ -38,7 +38,8 @@
     "qs": "6.16.2",
     "minimatch": "11.0.12",
     "engine.io": "6.6.13",
-    "ws": "8.23.2"
+    "ws": "8.23.2",
+    "semver": "7.8.6"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
