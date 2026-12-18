@@ -355,6 +355,57 @@ router.get(
    LEAGUES
 ========================================================= */
 
+// Invite an accepted friend to join a pre-draft league. Joining remains the recipient's choice.
+router.get('/league/:id/invite-friends', authenticateToken, async (req, res) => {
+  const leagueId = Number(req.params.id);
+  if (!Number.isSafeInteger(leagueId) || leagueId < 1) return res.status(400).json({ error: 'Invalid league ID' });
+  try {
+    const league = await prisma.fantasyLeague.findUnique({ where: { id: leagueId } });
+    if (!league || league.ownerId !== req.user.id) return res.status(403).json({ error: 'League owner required' });
+    if (league.status !== 'PREDRAFT') return res.status(400).json({ error: 'League is no longer accepting teams' });
+    const friendships = await prisma.friendship.findMany({
+      where: { status: 'ACCEPTED', OR: [{ user_id: req.user.id }, { friend_id: req.user.id }] },
+      select: { user_id: true, friend_id: true, user: { select: { id: true, username: true } }, friend: { select: { id: true, username: true } } }
+    });
+    const teams = await prisma.fantasyTeam.findMany({ where: { leagueId }, select: { userId: true } });
+    const members = new Set(teams.map(t => t.userId));
+    const friends = new Map();
+    for (const f of friendships) {
+      const other = f.user_id === req.user.id ? f.friend : f.user;
+      if (other.id !== req.user.id && !members.has(other.id)) friends.set(other.id, other);
+    }
+    res.json([...friends.values()].sort((a, b) => a.username.localeCompare(b.username)));
+  } catch (err) {
+    console.error('League friend list error:', safeErrorMetadata(err));
+    res.status(500).json({ error: 'Could not load friends' });
+  }
+});
+
+router.post('/league/:id/invite-friends', authenticateToken, async (req, res) => {
+  const leagueId = Number(req.params.id);
+  const friendId = Number(req.body.friendId);
+  if (!Number.isSafeInteger(leagueId) || leagueId < 1 || !Number.isSafeInteger(friendId) || friendId < 1 || friendId === req.user.id)
+    return res.status(400).json({ error: 'Invalid league or friend' });
+  try {
+    const league = await prisma.fantasyLeague.findUnique({ where: { id: leagueId } });
+    if (!league || league.ownerId !== req.user.id) return res.status(403).json({ error: 'League owner required' });
+    if (league.status !== 'PREDRAFT') return res.status(400).json({ error: 'League is no longer accepting teams' });
+    const friendship = await prisma.friendship.findFirst({ where: { status: 'ACCEPTED', OR: [
+      { user_id: req.user.id, friend_id: friendId }, { user_id: friendId, friend_id: req.user.id }
+    ] } });
+    if (!friendship) return res.status(400).json({ error: 'Choose an accepted friend' });
+    const member = await prisma.fantasyTeam.findFirst({ where: { leagueId, userId: friendId } });
+    if (member) return res.status(400).json({ error: 'Friend is already in this league' });
+    const message = 'You were invited to fantasy league "' + league.name + '". Open Fantasy Football and join using league ID ' + leagueId + '.';
+    const existing = await prisma.notification.findFirst({ where: { user_id: friendId, type: 'FANTASY_LEAGUE_INVITE', message } });
+    if (!existing) await prisma.notification.create({ data: { user_id: friendId, type: 'FANTASY_LEAGUE_INVITE', message } });
+    res.json({ message: existing ? 'Invitation already sent' : 'Invitation sent' });
+  } catch (err) {
+    console.error('League invitation error:', safeErrorMetadata(err));
+    res.status(500).json({ error: 'Could not send invitation' });
+  }
+});
+
 router.post('/league', authenticateToken, async (req, res) => {
   const { name } = req.body;
 
