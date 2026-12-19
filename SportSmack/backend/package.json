@@ -29,7 +29,8 @@
     "test:socket-integration": "node --check scripts/phase22SocketIntegration.js && node scripts/phase22SocketIntegration.js",
     "test:metrics": "node --test tests/metrics.js",
     "test:invitations": "node --test tests/invitationRoutes.js",
-    "test:moderation-reports": "node --test tests/moderationReportRoutes.js"
+    "test:moderation-reports": "node --test tests/moderationReportRoutes.js",
+    "test:account-deletion": "node --test tests/accountDeletionPolicy.js"
   },
   "engines": {
     "node": ">=22 <25"
