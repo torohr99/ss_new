@@ -73,3 +73,18 @@ Remaining:
 ## Production guardrail
 
 Production remains NO-GO. No production deployment, migration, load test, data mutation, or rollout is authorized by this document.
+
+
+## Evidence update — diagnostics-disabled run 50528041276
+
+The operator completed GitHub Actions run [50528041276](https://github.com/torohr99/ss_new/actions/runs/50528041276) on the staging branch with the `diagnostics-disabled` label after setting `FEED_DIAGNOSTICS_SAMPLE_EVERY=0` and redeploying the staging API.
+
+- Workflow: success; one matched feed-only job completed. Test used 250 VUs, 5-minute ramp, 10-minute hold, 25 existing load-test accounts, staging endpoints only.
+- k6 console: 91,585 requests, 95.13 requests/sec, 45,780 iterations, 228,950 checks passed, zero failed checks, zero HTTP request failures; p50 91.08 ms, p90 100.19 ms, p95 105.24 ms, p99 161.9 ms, max 1.398 s. All three console thresholds passed.
+- Railway HTTP edge records for the run window (19:05–19:30 UTC): 91,587 requests, zero 5xx (0%), p95 total edge duration 23.20 ms. The small request-count difference from k6 is expected because the two systems count at different layers/windows.
+- Railway sampled per-replica peaks over the same window: API replica CPU 0.797 and 0.542 cores; API memory 114.7 and 166.8 MiB. PostgreSQL CPU 0.211 cores / memory 155.1 MiB; Redis CPU 0.0035 cores / memory 13.9 MiB; Worker CPU 0.0071 cores / memory 116.7 MiB. These are sampled infrastructure metrics, not instantaneous maxima between samples.
+- Generator artifact includes runner CPU/RSS/file-descriptor telemetry and the full k6 JSON metrics export; artifact ID 17326790513, retained until 2027-01-18.
+
+**Export discrepancy:** the k6 console log reports `http_req_failed` = 0.00% and all thresholds passing, but `k6-summary.json` records `http_req_failed` with `passes: 0`, `fails: 91585`, and threshold `rate<0.01: false`; it similarly marks the duration thresholds false even though the console reports p95 105.24 ms and p99 161.9 ms with both thresholds passing. Therefore the run is a successful console-observed workload, but JSON threshold fields must not be used for pass/fail until the discrepancy is reproduced and explained. Keep this issue open for both run 50528041276 and earlier run 50524109879.
+
+**Next operator step:** run the matched `diagnostics-sampled-500` condition only after setting the staging API variable to 500, waiting for redeploy, and verifying health. Keep all other settings unchanged. After the second run, restore the setting to 0 or remove it, redeploy, and verify health.
