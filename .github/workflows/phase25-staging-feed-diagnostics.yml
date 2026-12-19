@@ -93,7 +93,6 @@ jobs:
               f.write(label + "\n")
           command = ["k6", "run", "--summary-export", "artifacts/k6-summary.json",
                      "--summary-trend-stats", "avg,min,med,max,p(90),p(95),p(99)",
-                     "--out", "json=artifacts/k6-metrics.json",
                      "SportSmack/load-tests/api-feed-persistent-oss.js"]
           def cpu():
               with open("/proc/stat", encoding="utf-8") as f: v=[int(x) for x in f.readline().split()[1:]]
