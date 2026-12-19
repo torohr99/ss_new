@@ -67,7 +67,7 @@ jobs:
           test "$FRONTEND_URL" = "https://ss-new-backendfromr-git-staging-sport-smack.vercel.app"
           printf 'condition=%s\n' "${{ inputs.condition }}" > condition.txt
 
-      - name: Run feed workload and capture generator telemetry
+      - name: Run feed workload, sanitize summary, and capture generator telemetry
         shell: bash
         env:
           TEST_PASSWORD: ${{ secrets.SPORTSMACK_TEST_PASSWORD }}
@@ -79,11 +79,12 @@ jobs:
           cp condition.txt artifacts/
           { echo "ulimit_n=$(ulimit -n)"; echo "open_max=$(getconf OPEN_MAX || true)"; echo "nproc=$(nproc)"; } > artifacts/runner-limits.txt
           python3 - <<'PY'
-          import csv, datetime, json, os, subprocess, sys, time
+          import csv, datetime, json, os, re, subprocess, sys, time
           label = os.environ.get("CONDITION_LABEL", "unknown")
           with open("artifacts/condition.txt", "w", encoding="utf-8") as f:
               f.write(label + "\n")
           command = ["k6", "run", "--summary-export", "artifacts/k6-summary.json",
+                     "--summary-trend-stats", "avg,min,med,max,p(90),p(95),p(99)",
                      "--out", "json=artifacts/k6-metrics.json",
                      "SportSmack/load-tests/api-feed-persistent-oss.js"]
           def cpu():
@@ -115,11 +116,57 @@ jobs:
                       out.flush(); pt,pi,prev=ct,ci,now
               code=p.wait()
           open("artifacts/k6-exit-code.txt","w").write(str(code))
-          with open("artifacts/k6.log",encoding="utf-8") as f: print(f.read())
-          if code: sys.exit(code)
+
+          # k6's summary-export embeds setup_data returned by setup(), including
+          # load-test auth cookies and the load-test shared secret. Remove it
+          # before any artifact upload. Raw per-request metrics do not need it.
+          summary_path = "artifacts/k6-summary.json"
+          if os.path.exists(summary_path):
+              with open(summary_path, encoding="utf-8") as f:
+                  summary = json.load(f)
+              summary.pop("setup_data", None)
+              metrics = summary.get("metrics", {})
+              for metric_name in ("http_req_failed", "http_req_duration"):
+                  metric = metrics.get(metric_name)
+                  if isinstance(metric, dict):
+                      # k6 2.2.0's exported threshold metadata disagrees with
+                      # its own console evaluation for these Rate/Trend metrics.
+                      # Preserve observed values; use parsed console lines below.
+                      metric.pop("thresholds", None)
+                      metric.pop("passes", None)
+                      metric.pop("fails", None)
+              with open(summary_path, "w", encoding="utf-8") as f:
+                  json.dump(summary, f, indent=2, sort_keys=True)
+                  f.write("\n")
+
+          with open("artifacts/k6.log", encoding="utf-8") as f:
+              log_text = f.read()
+          threshold_results = []
+          for line in log_text.splitlines():
+              match = re.match(r"\s*([✓✗]) '([^']+)' (.*)$", line)
+              if match:
+                  threshold_results.append({
+                      "passed": match.group(1) == "✓",
+                      "threshold": match.group(2),
+                      "observed": match.group(3).strip()
+                  })
+          with open("artifacts/k6-threshold-verification.json", "w", encoding="utf-8") as f:
+              json.dump({
+                  "source": "k6 console threshold evaluation",
+                  "k6_exit_code": code,
+                  "thresholds": threshold_results
+              }, f, indent=2)
+              f.write("\n")
+          if code:
+              print(log_text)
+              sys.exit(code)
+          if not threshold_results or not all(x["passed"] for x in threshold_results):
+              print(log_text)
+              raise SystemExit("No complete passing k6 console threshold record; treating run as failed.")
+          print(log_text)
           PY
 
-      - name: Upload matched feed evidence
+      - name: Upload sanitized matched feed evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
