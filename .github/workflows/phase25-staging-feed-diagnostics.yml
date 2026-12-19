@@ -10,6 +10,14 @@ on:
         options:
           - diagnostics-disabled
           - diagnostics-sampled-500
+      hold_duration:
+        description: "Hold duration: 10m for matched diagnostics comparison, or 60m for the staging soak"
+        required: true
+        type: choice
+        options:
+          - 10m
+          - 60m
+        default: 10m
       confirmation:
         description: "Confirm the matching staging API setting has been applied and redeployed"
         required: true
@@ -28,7 +36,7 @@ jobs:
     name: Matched feed-only workload (250 VUs)
     if: inputs.confirmation
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 90
     environment:
       name: staging-load-test
     env:
@@ -38,7 +46,7 @@ jobs:
       USER_COUNT: "25"
       RAMP: "true"
       RAMP_DURATION: "5m"
-      HOLD_DURATION: "10m"
+      HOLD_DURATION: ${{ inputs.hold_duration }}
       TEST_EMAIL_PREFIX: loadtest
     steps:
       - name: Check out repository
