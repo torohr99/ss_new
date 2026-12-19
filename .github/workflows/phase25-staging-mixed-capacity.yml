@@ -2,6 +2,27 @@ name: Phase 25 staging mixed capacity qualification
 
 on:
   workflow_dispatch:
+    inputs:
+      game_league:
+        description: "League for the active Game Hub test"
+        required: true
+        type: choice
+        options:
+          - nfl
+          - nba
+          - mlb
+          - nhl
+          - ncaam
+          - ncaaw
+          - ncaaf
+          - ncaab
+          - wnba
+          - premier-league
+        default: nfl
+      game_id:
+        description: "Current upcoming/live ESPN event ID; loadtest01 must follow one of its teams"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -262,5 +283,63 @@ jobs:
         with:
           name: phase25-mixed-sockets-${{ github.run_id }}
           path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30
+
+  gamehub-active:
+    name: Active Game Hub messages (10 room sockets, 1 sender)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: staging-load-test
+    env:
+      BASE_URL: https://sportsmack-api-staging-production.up.railway.app
+      FRONTEND_URL: https://ss-new-backendfromr-git-staging-sport-smack.vercel.app
+      GAME_LEAGUE: ${{ inputs.game_league }}
+      GAME_ID: ${{ inputs.game_id }}
+      TEST_ACCOUNT_INDEX: "1"
+      TARGET_CONNECTIONS: "10"
+      RAMP_SECONDS: "60"
+      HOLD_SECONDS: "600"
+      MESSAGE_INTERVAL_SECONDS: "60"
+      TEST_EMAIL_PREFIX: loadtest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: SportSmack/backend/package-lock.json
+      - name: Install backend runtime dependencies
+        working-directory: SportSmack/backend
+        run: npm ci --omit=dev
+      - name: Verify exact staging-only Game Hub target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$BASE_URL" = "https://sportsmack-api-staging-production.up.railway.app"
+          test "$FRONTEND_URL" = "https://ss-new-backendfromr-git-staging-sport-smack.vercel.app"
+          test "$TEST_ACCOUNT_INDEX" = "1"
+          test "$TARGET_CONNECTIONS" = "10"
+      - name: Validate and run active Game Hub workload
+        working-directory: SportSmack/backend
+        env:
+          TEST_PASSWORD: ${{ secrets.SPORTSMACK_TEST_PASSWORD }}
+          LOAD_TEST_SECRET: ${{ secrets.SPORTSMACK_LOAD_TEST_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          node --check scripts/phase25GameHubLoad.js
+          { echo "ulimit_n=$(ulimit -n)"; echo "nproc=$(nproc)"; } > artifacts/runner-limits.txt
+          node scripts/phase25GameHubLoad.js 2>&1 | tee artifacts/gamehub-load.log
+      - name: Upload active Game Hub evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase25-active-gamehub-${{ github.run_id }}
+          path: SportSmack/backend/artifacts/
           if-no-files-found: warn
           retention-days: 30
