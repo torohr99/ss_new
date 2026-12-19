@@ -81,8 +81,11 @@ jobs:
       - name: Check authentication middleware
         run: node --check middleware/auth.js
 
-      - name: Check users routes
-        run: node --check routes/users.js
+      - name: Check users routes and account deletion policy
+        run: |
+          node --check routes/users.js
+          node --check lib/accountDeletionPolicy.js
+          npm run test:account-deletion
 
       - name: Check posts routes
         run: node --check routes/posts.js

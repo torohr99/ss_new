@@ -43,7 +43,7 @@ async function uploadProfileImage(file) {
 }
 
 export default function SettingsPage() {
-  const { user, loading: authLoading, updateUser } = useAuth();
+  const { user, loading: authLoading, updateUser, logout } = useAuth();
   const router = useRouter();
 
   const [profilePic, setProfilePic] = useState('');
@@ -56,6 +56,14 @@ export default function SettingsPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deletionPreview, setDeletionPreview] = useState(null);
+  const [deletionLoading, setDeletionLoading] = useState(false);
+  const [deletionPassword, setDeletionPassword] = useState('');
+  const [deletionConfirmation, setDeletionConfirmation] = useState('');
+  const [fantasyTransfers, setFantasyTransfers] = useState({});
+  const [bracketTransfers, setBracketTransfers] = useState({});
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deletionError, setDeletionError] = useState('');
 
   useEffect(() => {
     if (!authLoading && !user) router.push('/login');
@@ -64,6 +72,38 @@ export default function SettingsPage() {
       setPostPrivacy(user.postPrivacy || 'FRIENDS_ONLY');
     }
   }, [user, authLoading, router]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+
+    let cancelled = false;
+    setDeletionLoading(true);
+    setDeletionError('');
+
+    fetch(`${API_URL}/api/users/me/deletion-preview`, {
+      credentials: 'include'
+    })
+      .then(async response => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.message || 'Unable to load account deletion details.');
+        }
+        return data;
+      })
+      .then(data => {
+        if (!cancelled) setDeletionPreview(data);
+      })
+      .catch(error => {
+        if (!cancelled) setDeletionError(error.message || 'Unable to load account deletion details.');
+      })
+      .finally(() => {
+        if (!cancelled) setDeletionLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!profileFile) {
@@ -101,6 +141,69 @@ export default function SettingsPage() {
     setError('');
     setSuccess('');
     setProfileFile(file);
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeletionError('');
+
+    if (!deletionPreview) {
+      setDeletionError('Account deletion details have not loaded yet. Refresh the page and try again.');
+      return;
+    }
+
+    if (deletionConfirmation !== user.username) {
+      setDeletionError('Type your exact username to confirm account deletion.');
+      return;
+    }
+
+    if (!deletionPassword) {
+      setDeletionError('Enter your current password to continue.');
+      return;
+    }
+
+    const missingFantasyTransfer = deletionPreview.fantasyLeagues.some(
+      league => !fantasyTransfers[league.id]
+    );
+    const missingBracketTransfer = deletionPreview.bracketLeagues.some(
+      league => !bracketTransfers[league.id]
+    );
+
+    if (missingFantasyTransfer || missingBracketTransfer) {
+      setDeletionError('Choose an existing member as the new owner of every league before deleting your account.');
+      return;
+    }
+
+    setDeletingAccount(true);
+    try {
+      const response = await fetch(`${API_URL}/api/users/me`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          password: deletionPassword,
+          confirmation: deletionConfirmation,
+          fantasyTransfers: deletionPreview.fantasyLeagues.map(league => ({
+            leagueId: league.id,
+            newOwnerId: Number(fantasyTransfers[league.id])
+          })),
+          bracketTransfers: deletionPreview.bracketLeagues.map(league => ({
+            leagueId: league.id,
+            newOwnerId: Number(bracketTransfers[league.id])
+          }))
+        })
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.message || 'Account deletion failed.');
+      }
+
+      await logout();
+    } catch (error) {
+      setDeletionError(error.message || 'Account deletion failed.');
+    } finally {
+      setDeletingAccount(false);
+    }
   };
 
   const handleSave = async event => {
@@ -288,6 +391,191 @@ export default function SettingsPage() {
             {saving ? 'Saving...' : 'Save Changes'}
           </button>
         </form>
+
+        <section
+          aria-labelledby="delete-account-heading"
+          style={{
+            marginTop: '2rem',
+            paddingTop: '1.5rem',
+            borderTop: '2px solid var(--border-color)'
+          }}
+        >
+          <h2
+            id="delete-account-heading"
+            style={{ color: '#b91c1c', fontSize: '1.2rem', fontWeight: 700 }}
+          >
+            Delete Account
+          </h2>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', margin: '0.5rem 0 1rem' }}>
+            This permanently deletes your account, posts, comments, and Game Hub messages.
+            Shared fantasy and bracket leagues are preserved. You must transfer ownership of
+            every league you own to someone who is already a member or participant.
+          </p>
+
+          {deletionError && (
+            <div className="auth-error" role="alert" style={{ marginBottom: '1rem' }}>
+              {deletionError}
+            </div>
+          )}
+
+          {deletionLoading ? (
+            <p>Loading your account deletion details...</p>
+          ) : deletionPreview ? (
+            <>
+              <div style={{ padding: '0.9rem', borderRadius: '8px', background: 'var(--card-background, rgba(127,127,127,0.08))', marginBottom: '1rem' }}>
+                <strong>Content that will be deleted</strong>
+                <p style={{ fontSize: '0.9rem', marginTop: '0.35rem' }}>
+                  {deletionPreview.authoredContent.posts} posts · {deletionPreview.authoredContent.comments} comments · {deletionPreview.authoredContent.gameMessages} Game Hub messages
+                </p>
+              </div>
+
+              <h3 style={{ fontWeight: 700, marginBottom: '0.5rem' }}>Fantasy league ownership</h3>
+              {deletionPreview.fantasyLeagues.length === 0 ? (
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+                  You do not own any fantasy leagues.
+                </p>
+              ) : deletionPreview.fantasyLeagues.map(league => (
+                <div key={league.id} className="form-group" style={{ marginBottom: '1rem' }}>
+                  <label htmlFor={`fantasy-transfer-${league.id}`}>
+                    {league.name}
+                  </label>
+                  {league.eligibleMembers.length ? (
+                    <select
+                      id={`fantasy-transfer-${league.id}`}
+                      value={fantasyTransfers[league.id] || ''}
+                      onChange={event => setFantasyTransfers(current => ({
+                        ...current,
+                        [league.id]: event.target.value
+                      }))}
+                      disabled={deletingAccount}
+                    >
+                      <option value="">Select an existing league member</option>
+                      {league.eligibleMembers.map(member => (
+                        <option key={member.id} value={member.id}>
+                          {member.username}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p style={{ color: '#b91c1c', fontSize: '0.85rem' }}>
+                      No other members are in this league yet. Add a member before deleting your account.
+                    </p>
+                  )}
+                </div>
+              ))}
+
+              <h3 style={{ fontWeight: 700, margin: '1rem 0 0.5rem' }}>Bracket league ownership</h3>
+              {deletionPreview.bracketLeagues.length === 0 ? (
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+                  You do not own any bracket leagues.
+                </p>
+              ) : deletionPreview.bracketLeagues.map(league => (
+                <div key={league.id} className="form-group" style={{ marginBottom: '1rem' }}>
+                  <label htmlFor={`bracket-transfer-${league.id}`}>
+                    {league.name}
+                  </label>
+                  {league.eligibleMembers.length ? (
+                    <select
+                      id={`bracket-transfer-${league.id}`}
+                      value={bracketTransfers[league.id] || ''}
+                      onChange={event => setBracketTransfers(current => ({
+                        ...current,
+                        [league.id]: event.target.value
+                      }))}
+                      disabled={deletingAccount}
+                    >
+                      <option value="">Select an existing participant</option>
+                      {league.eligibleMembers.map(member => (
+                        <option key={member.id} value={member.id}>
+                          {member.username}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p style={{ color: '#b91c1c', fontSize: '0.85rem' }}>
+                      No other participants have submitted picks in this league. A participant must exist before ownership can be transferred.
+                    </p>
+                  )}
+                </div>
+              ))}
+
+              {deletionPreview.fantasyTeamBlockers.length > 0 && (
+                <div className="auth-error" style={{ marginBottom: '1rem' }}>
+                  Account deletion is blocked because your fantasy team is in a league that has started:
+                  <ul style={{ margin: '0.5rem 0 0 1.25rem' }}>
+                    {deletionPreview.fantasyTeamBlockers.map((team, index) => (
+                      <li key={`${team.leagueId}-${index}`}>
+                        {team.leagueName} ({team.status})
+                      </li>
+                    ))}
+                  </ul>
+                  Shared league activity will not be removed to bypass this restriction.
+                </div>
+              )}
+
+              <div className="form-group">
+                <label htmlFor="delete-current-password">Current password</label>
+                <input
+                  id="delete-current-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={deletionPassword}
+                  onChange={event => setDeletionPassword(event.target.value)}
+                  disabled={deletingAccount}
+                  placeholder="Enter your current password"
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="delete-username-confirmation">
+                  Type <strong>{user.username}</strong> to confirm
+                </label>
+                <input
+                  id="delete-username-confirmation"
+                  type="text"
+                  autoComplete="off"
+                  value={deletionConfirmation}
+                  onChange={event => setDeletionConfirmation(event.target.value)}
+                  disabled={deletingAccount}
+                  placeholder={user.username}
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleDeleteAccount}
+                disabled={
+                  deletingAccount ||
+                  deletionLoading ||
+                  !deletionPassword ||
+                  deletionConfirmation !== user.username ||
+                  deletionPreview.fantasyLeagues.some(league => !league.eligibleMembers.length || !fantasyTransfers[league.id]) ||
+                  deletionPreview.bracketLeagues.some(league => !league.eligibleMembers.length || !bracketTransfers[league.id]) ||
+                  deletionPreview.fantasyTeamBlockers.length > 0
+                }
+                style={{
+                  width: '100%',
+                  marginTop: '0.5rem',
+                  padding: '0.85rem',
+                  borderRadius: '8px',
+                  border: '1px solid #b91c1c',
+                  background: '#b91c1c',
+                  color: '#fff',
+                  fontWeight: 700,
+                  cursor: deletingAccount ? 'wait' : 'pointer',
+                  opacity: deletingAccount ? 0.7 : 1
+                }}
+              >
+                {deletingAccount ? 'Deleting account...' : 'Permanently Delete Account'}
+              </button>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.78rem', marginTop: '0.6rem' }}>
+                Your selected ownership transfers and account deletion are processed together. If any check fails, the entire operation is rolled back and your account and leagues remain unchanged.
+              </p>
+            </>
+          ) : (
+            <p>Unable to load deletion details. Refresh this page to try again.</p>
+          )}
+        </section>
       </div>
     </div>
   );
