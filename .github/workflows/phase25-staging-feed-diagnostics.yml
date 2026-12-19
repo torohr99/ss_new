@@ -1,0 +1,131 @@
+name: Phase 25 staging feed diagnostics comparison
+
+on:
+  workflow_dispatch:
+    inputs:
+      condition:
+        description: "Operator label for the current staging FEED_DIAGNOSTICS_SAMPLE_EVERY setting"
+        required: true
+        type: choice
+        options:
+          - diagnostics-disabled
+          - diagnostics-sampled-500
+      confirmation:
+        description: "Confirm the matching staging API setting has been applied and redeployed"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase23-staging-load-generator
+  cancel-in-progress: false
+
+jobs:
+  feed:
+    name: Matched feed-only workload (250 VUs)
+    if: inputs.confirmation
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment:
+      name: staging-load-test
+    env:
+      BASE_URL: https://sportsmack-api-staging-production.up.railway.app
+      FRONTEND_URL: https://ss-new-backendfromr-git-staging-sport-smack.vercel.app
+      VUS: "250"
+      USER_COUNT: "25"
+      RAMP: "true"
+      RAMP_DURATION: "5m"
+      HOLD_DURATION: "10m"
+      TEST_EMAIL_PREFIX: loadtest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned k6
+        shell: bash
+        run: |
+          set -euo pipefail
+          K6_VERSION="2.2.0"
+          curl --fail --silent --show-error --location \
+            "https://github.com/grafana/k6/releases/download/v${K6_VERSION}/k6-v${K6_VERSION}-linux-amd64.tar.gz" \
+            --output /tmp/k6.tar.gz
+          mkdir -p /tmp/k6-extract
+          tar -xzf /tmp/k6.tar.gz -C /tmp/k6-extract
+          K6_BINARY="$(find /tmp/k6-extract -type f -name k6 -print -quit)"
+          test -n "$K6_BINARY"
+          sudo install "$K6_BINARY" /usr/local/bin/k6
+          k6 version
+
+      - name: Verify exact staging target and label
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$BASE_URL" = "https://sportsmack-api-staging-production.up.railway.app"
+          test "$FRONTEND_URL" = "https://ss-new-backendfromr-git-staging-sport-smack.vercel.app"
+          printf 'condition=%s\n' "${{ inputs.condition }}" > condition.txt
+
+      - name: Run feed workload and capture generator telemetry
+        shell: bash
+        env:
+          TEST_PASSWORD: ${{ secrets.SPORTSMACK_TEST_PASSWORD }}
+          LOAD_TEST_SECRET: ${{ secrets.SPORTSMACK_LOAD_TEST_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          cp condition.txt artifacts/
+          { echo "ulimit_n=$(ulimit -n)"; echo "open_max=$(getconf OPEN_MAX || true)"; echo "nproc=$(nproc)"; } > artifacts/runner-limits.txt
+          python3 - <<'PY'
+          import csv, datetime, json, os, subprocess, sys, time
+          condition = os.environ.get("GITHUB_EVENT_PATH")
+          with open(condition, encoding="utf-8") as f:
+              event = json.load(f)
+          label = event.get("inputs", {}).get("condition", "unknown")
+          with open("artifacts/condition.txt", "w", encoding="utf-8") as f:
+              f.write(label + "\\n")
+          command = ["k6", "run", "--summary-export", "artifacts/k6-summary.json",
+                     "--out", "json=artifacts/k6-metrics.json",
+                     "SportSmack/load-tests/api-feed-persistent-oss.js"]
+          def cpu():
+              with open("/proc/stat", encoding="utf-8") as f: v=[int(x) for x in f.readline().split()[1:]]
+              return sum(v), v[3] + (v[4] if len(v)>4 else 0)
+          def proc(pid):
+              try:
+                  with open(f"/proc/{pid}/stat", encoding="utf-8") as f: raw=f.read()
+                  v=raw[raw.rfind(")")+2:].split()
+                  ticks=int(v[11])+int(v[12])
+                  with open(f"/proc/{pid}/status", encoding="utf-8") as f: lines=f.read().splitlines()
+                  rss=next((int(x.split()[1]) for x in lines if x.startswith("VmRSS:")),0)/1024
+                  return ticks,rss,len(os.listdir(f"/proc/{pid}/fd"))
+              except (OSError,ValueError,IndexError): return None
+          with open("artifacts/k6.log","w",encoding="utf-8") as log:
+              p=subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,env=os.environ.copy())
+              with open("artifacts/runner-host-metrics.csv","w",newline="",encoding="utf-8") as out:
+                  w=csv.writer(out); w.writerow(["timestamp_utc","host_cpu_percent","k6_cpu_percent_one_core","k6_rss_mb","k6_open_fds"])
+                  pt,pi=cpu(); pp=proc(p.pid); prev=time.monotonic()
+                  while p.poll() is None:
+                      time.sleep(1); now=time.monotonic(); ct,ci=cpu()
+                      hp=100*((ct-pt)-(ci-pi))/(ct-pt) if ct>pt else 0
+                      cp=proc(p.pid); pc=""; rss=""; fds=""
+                      if cp:
+                          rss,fds=cp[1],cp[2]
+                          if pp: pc=100*(cp[0]-pp[0])/os.sysconf("SC_CLK_TCK")/max(now-prev,.001)
+                          pp=cp
+                      w.writerow([datetime.datetime.now(datetime.timezone.utc).isoformat(),round(hp,2),round(pc,2) if pc!="" else "",round(rss,1) if rss!="" else "",fds])
+                      out.flush(); pt,pi,prev=ct,ci,now
+              code=p.wait()
+          open("artifacts/k6-exit-code.txt","w").write(str(code))
+          with open("artifacts/k6.log",encoding="utf-8") as f: print(f.read())
+          if code: sys.exit(code)
+          PY
+
+      - name: Upload matched feed evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase25-feed-diagnostics-${{ inputs.condition }}-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30
