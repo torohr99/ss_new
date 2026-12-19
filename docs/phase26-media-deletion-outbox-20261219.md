@@ -21,7 +21,7 @@ Staging-first implementation. No user account or R2 object is deleted by the cod
 - CI's existing PostgreSQL migration stage applies the additive outbox migration and generates Prisma Client.
 
 ## Deployment gate
-PR #168 is open against `staging`. After CI passes and it is merged, the new additive migration must be applied to the staging database before account deletion is used again. The staging API/Worker deploy must then reach SUCCESS. The existing account-deletion transaction will roll back if the outbox table is not present; do not attempt another deletion before the migration is confirmed applied.
+PR #168 was merged to `staging` as `889aedd58349e2feb7cfcd500169559ffe333f2e`. The staging API deployment `af98ab5d-3063-423d-b7cf-0fecf3c8ad19` and Worker deployment `7730987f-18e2-4d56-bac4-52d528750721` reached SUCCESS. The operator then applied migration `zzzz_20261219180000_add_media_deletion_outbox` to the live staging database and verified that Prisma reports 13 migrations and `Database schema is up to date!`. Railway currently reports API 2/2 online, Worker 1/1 online, PostgreSQL and Redis online, with no active warnings/criticals or pending work. Staging smoke run [50515911624](https://github.com/torohr99/ss_new/actions/runs/50515911624) passed. The migration/deployment gate is therefore cleared; do not repeat the migration.
 
 ## Operator acceptance still required
 1. On staging, upload a disposable profile image and disposable post image to an approved disposable account.
@@ -31,3 +31,6 @@ PR #168 is open against `staging`. After CI passes and it is merged, the new add
 5. If a media object remains, report the deletion time and whether it remains visible; do not manually delete unrelated R2 objects.
 
 No production migration, deletion, or media operation is authorized by this record.
+
+## Post-migration status
+The migration and deployment gate above is complete. The only remaining operator acceptance step for this feature is a controlled test with disposable profile and post images, followed by verification that both owned objects disappear after the asynchronous Worker queue runs. The test must use a disposable account with no shared league/data obligations, or an account whose exact state and ownership-transfer requirements have been checked first.
