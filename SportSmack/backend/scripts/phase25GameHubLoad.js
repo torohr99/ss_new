@@ -49,7 +49,7 @@ if (!/^[a-z0-9_-]{2,30}$/.test(league)) {
   throw new Error('GAME_LEAGUE contains unsupported characters.');
 }
 const supportedLeagues = new Set(['nfl', 'nba', 'mlb', 'nhl', 'ncaam', 'ncaaw', 'ncaaf', 'ncaab', 'wnba', 'premier-league']);
-if (!supportedLeagues.has(league) || !/^\\d{5,20}$/.test(gameId)) {
+if (!supportedLeagues.has(league) || !/^\d{5,20}$/.test(gameId)) {
   throw new Error('GAME_LEAGUE must be supported and GAME_ID must be a numeric ESPN event ID.');
 }
 
