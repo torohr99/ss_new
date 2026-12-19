@@ -158,3 +158,26 @@ The deletion semantics for user-authored posts/messages and shared fantasy owner
 - PR #162 merged into staging. Live database inventory still requires execution and review before deletion testing.
 - Operator approved preserving shared fantasy and bracket leagues: require ownership transfer to an existing member before deleting the owner's account; never delete a shared league merely because its owner leaves.
 - Remaining: instrumentation comparison, active mixed workload, longer soak, detailed service/replica telemetry and thresholds; deletion implementation and recovery validation; final staging acceptance and launch decision. No production changes authorized.
+
+
+## Evidence update — 2026-12-19
+
+### Phase 25 — capacity
+- The latest completed Phase 25 mixed workload run remains run **50181212374**: 250 HTTP VUs with 91,421 requests, 0% HTTP failures, p95 104.81 ms, and 250 authenticated passive sockets held for 600 seconds with zero unexpected disconnects and connect p95 482 ms.
+- This validates that bounded synthetic read traffic and passive socket sessions worked in that test window. It does not establish active chat write capacity, unique-user capacity, regional capacity, or a million-user envelope.
+- Remaining work: matched instrumentation-on/off test, active Game Hub workload, longer soak, synchronized per-replica/DB/Redis/Worker/media evidence, generator qualification, restart-aware retention, and explicit operating/stop thresholds.
+- Next operator gate: manually start the existing `Phase 25 staging mixed capacity qualification` workflow in GitHub Actions on the latest `staging` SHA. Do not increase the load tier until artifacts and Railway telemetry have been reviewed.
+
+### Phase 26 — account deletion and lifecycle
+- PR #167 merged to staging as commit `f6659402435277ead12c121ec63b4ce2d890294b`; CI and staging smoke passed, and Railway staging API deployment `30732631-6179-4895-a30c-c04a9ab7fc88` reached SUCCESS.
+- Operator manually verified account deletion end-to-end using the approved disposable staging account: deletion was blocked until an existing fantasy league member was selected; after deletion the account could not log in and the shared league remained with ownership transferred to the selected member.
+- The current implementation also includes bracket ownership transfer validation, authored post/comment/Game Hub message cleanup, relationship cleanup, password reauthentication, exact-username confirmation, and transaction rollback on failed checks. Active fantasy team participation/history is blocked rather than destroyed.
+- PR #168 adds a durable retryable R2 media-deletion outbox. It is not merged or deployed yet. Its additive migration must be applied to staging before the next account-deletion test. Do not attempt another deletion until this migration and the Worker/API deployment are confirmed.
+- Remaining: PR #168 CI/merge/deploy, apply staging migration, verify actual owned profile/post R2 object deletion and retry behavior, broader populated-account deletion integration tests, retention schedule and backup expiry evidence, and privacy/terms legal review.
+
+### Phase 27 — moderation and product readiness
+- Operator acceptance is now recorded for cross-user Game Hub room visibility, moderator removal, duplicate-report prevention/report IDs, yellow/red card behavior and read-only enforcement, and ADMIN resolved-report history filters.
+- This PR updates the Privacy Policy and Terms to describe the implemented account-deletion and shared-league transfer behavior, including asynchronous media cleanup and backup-retention limitations. The wording remains an operational draft pending qualified legal review.
+- Remaining: final report-type/history/pagination regression review, least-privilege moderator model decision, verified provider/analytics/cookie/retention inventory, legal review, full staging acceptance matrix, operator runbook/rollback evidence, and documented GO/NO-GO.
+- Production remains **NO-GO**. No production deployment, migration, load test, account deletion, or ad activation is included in this work.
+
