@@ -11,16 +11,27 @@ const REQUEST_TIMEOUT_MS = 10 * 1000;
 
 async function recordFailure(job, code) {
   const attempts = job.attempts + 1;
-  const nextAttemptAt = new Date(Date.now() + mediaDeleteRetryDelayMs(attempts));
-  await prisma.mediaDeletionJob.updateMany({
+  const retryDelayMs = mediaDeleteRetryDelayMs(attempts);
+  const nextAttemptAt = new Date(Date.now() + retryDelayMs);
+  const errorCode = String(code || 'UNKNOWN').slice(0, 80);
+  const updated = await prisma.mediaDeletionJob.updateMany({
     where: { id: job.id, status: 'PROCESSING' },
     data: {
       status: 'PENDING',
       attempts,
       nextAttemptAt,
       leaseUntil: null,
-      lastErrorCode: String(code || 'UNKNOWN').slice(0, 80)
+      lastErrorCode: errorCode
     }
+  });
+
+  // Emit only bounded operational metadata. Never log owner IDs, object keys,
+  // URLs, signed tokens, or response bodies.
+  console.warn('Media deletion attempt failed; retry scheduled.', {
+    errorCode,
+    attempts,
+    retryDelayMs,
+    retryRecordUpdated: updated.count === 1
   });
 }
 
