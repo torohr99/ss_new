@@ -55,6 +55,8 @@ No account deletion or media-object deletion is authorized by this plan.
 
 Pilot decision: ADMIN-only moderation remains the launch model. Do not add a MODERATOR role before pilot.
 
+Automated route-test coverage already present in `SportSmack/backend/tests/moderationReportRoutes.js` (15 test cases): user and Game Hub reports; target previews; duplicate-report rejection including concurrent submissions; re-report after resolution; independent reporters; newest-first bounded queue and total count; invalid/self/nonexistent targets; one yellow card for multiple reports of the same removed chat message; red card and game-chat ban on a second distinct removed message; history filtering, cursor pagination, invalid filters/cursors, and empty history. This is substantial automated coverage, but it does not replace the remaining live staging acceptance matrix or operator verification of ADMIN/USER access.
+
 Completed operator-accepted behavior:
 - Room messages visible to all room members.
 - Duplicate reports blocked; report IDs visible.
