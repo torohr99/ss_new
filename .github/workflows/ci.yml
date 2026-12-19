@@ -113,6 +113,12 @@ jobs:
           node --check lib/redis.js
           node --check lib/redisOptions.js
 
+      - name: Check retryable media deletion queue
+        run: |
+          node --check services/mediaDeletionQueue.js
+          node --check lib/mediaDeletionPolicy.js
+          npm run test:media-deletion
+
       - name: Check background worker
         run: node --check worker.js
 
