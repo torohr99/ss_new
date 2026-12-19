@@ -63,3 +63,10 @@ The operator independently verified that the original post image disappeared fro
 **Not yet tested:** a profile-picture object. A separate profile-image acceptance test remains necessary before declaring all account-owned media paths accepted. Also retain the existing requirements for retry/idempotency validation, backup-retention/expiry evidence, broader deletion integration coverage, and qualified legal review.
 
 Do not manually delete R2 objects. No production account, object, migration, or service was involved.
+
+
+## Worker lock follow-up — 2026-12-19
+
+The Worker build containing PR #174's safe TTL diagnostic deployed successfully on staging as `7335acd6-9c63-4cd8-98a7-dea41f119c88`. The diagnostic showed the previous deployment's Redis lock TTL counting down (82 seconds to 2 seconds) after the old container stopped. The new Worker then acquired the lock and logged that it started successfully at 18:28:11 UTC. This is consistent with a stale lock lease expiring normally, not a second active Worker continuously renewing the lock.
+
+The operator's post-image R2 deletion acceptance remains passed. No manual lock deletion, Redis key mutation, or R2 cleanup was performed. The separate profile-picture test and the other retention/legal gates remain outstanding.
