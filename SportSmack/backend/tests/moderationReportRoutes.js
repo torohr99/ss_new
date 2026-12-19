@@ -59,12 +59,27 @@ const prismaMock = {
   },
   post: {
     async findUnique({ where }) {
-      return where.id === 11 ? { id: 11 } : null;
+      return where.id === 11
+        ? {
+            id: 11,
+            content: 'Disposable post content',
+            created_at: new Date(),
+            user: users[1]
+          }
+        : null;
     }
   },
   comment: {
     async findUnique({ where }) {
-      return where.id === 12 ? { id: 12 } : null;
+      return where.id === 12
+        ? {
+            id: 12,
+            content: 'Disposable comment content',
+            created_at: new Date(),
+            user: users[1],
+            post: { id: 11 }
+          }
+        : null;
     }
   },
   gameMessage: {
@@ -557,4 +572,83 @@ test('moderation history rejects unsupported statuses and invalid cursors', asyn
   const invalidCursor = await fetch(baseUrl + '/api/admin/moderation/history?cursor=not-a-number');
   assert.equal(invalidStatus.status, 400);
   assert.equal(invalidCursor.status, 400);
+});
+
+
+test('POST and COMMENT report previews return bounded target context', async () => {
+  const postResponse = await postReport({
+    targetType: 'POST',
+    targetId: '11',
+    reason: 'SPAM',
+    details: 'Disposable post report'
+  });
+  const commentResponse = await postReport({
+    targetType: 'COMMENT',
+    targetId: '12',
+    reason: 'HARASSMENT',
+    details: 'Disposable comment report'
+  });
+
+  assert.equal(postResponse.status, 201);
+  assert.equal(commentResponse.status, 201);
+
+  const queueResponse = await fetch(baseUrl + '/api/admin/moderation/reports', {
+    cache: 'no-store'
+  });
+  const queue = await queueResponse.json();
+
+  assert.equal(queueResponse.status, 200);
+  assert.equal(queue.length, 2);
+  const postReportRow = queue.find(report => report.targetType === 'POST');
+  const commentReportRow = queue.find(report => report.targetType === 'COMMENT');
+  assert.equal(postReportRow.targetPreview.content, 'Disposable post content');
+  assert.equal(commentReportRow.targetPreview.content, 'Disposable comment content');
+  assert.equal(commentReportRow.targetPreview.post.id, 11);
+});
+
+test('resolved moderation history supports ALL, REVIEWED, DISMISSED, and REMOVED filters', async () => {
+  const baseTime = Date.now();
+  for (const [index, status] of ['REVIEWED', 'DISMISSED', 'REMOVED'].entries()) {
+    reports.push({
+      id: index + 1,
+      reporterId: 1,
+      targetType: 'USER',
+      targetId: '2',
+      reason: 'OTHER',
+      details: null,
+      status,
+      createdAt: new Date(baseTime + index),
+      resolvedAt: new Date(baseTime + index),
+      resolvedBy: 1,
+      reporter: users[0],
+      resolver: users[0]
+    });
+  }
+
+  const allResponse = await fetch(baseUrl + '/api/admin/moderation/history?status=ALL');
+  const all = await allResponse.json();
+  assert.equal(allResponse.status, 200);
+  assert.equal(all.total, 3);
+  assert.deepEqual(all.reports.map(report => report.status), ['REMOVED', 'DISMISSED', 'REVIEWED']);
+
+  for (const status of ['REVIEWED', 'DISMISSED', 'REMOVED']) {
+    const response = await fetch(baseUrl + '/api/admin/moderation/history?status=' + status);
+    const result = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(result.total, 1);
+    assert.equal(result.reports.length, 1);
+    assert.equal(result.reports[0].status, status);
+  }
+});
+
+test('resolved moderation history returns a clean empty page when no reports exist', async () => {
+  const response = await fetch(baseUrl + '/api/admin/moderation/history?status=ALL');
+  const result = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(result, {
+    reports: [],
+    total: 0,
+    nextCursor: null
+  });
 });
