@@ -220,3 +220,28 @@ The deletion semantics for user-authored posts/messages and shared fantasy owner
 - Phase 26: 70% — account deletion and shared-league preservation were operator-tested; media outbox is deployed/migrated but actual R2 deletion failed and needs diagnosis/retest.
 - Phase 27: 80% — core moderation behavior and server-side ADMIN boundary are operator-tested; final regression, policy, provider/legal review and launch acceptance remain.
 - Production remains **NO-GO**. No production deployment, migration, load test, account deletion, or media cleanup was performed.
+
+
+## Evidence update — 2026-12-19 (Phase 25 run 50519709045 and retry diagnostics)
+
+### Phase 25 — capacity
+- Run [50519709045](https://github.com/torohr99/ss_new/actions/runs/50519709045) completed successfully on staging SHA `6274a93a1bbc7cc0b73547e429486beb51eaed47`. Its HTTP artifact records 250 max VUs, 93,203 requests, 0 HTTP failures, 66.13 ms p95 request duration, and 232,995 passing checks.
+- The socket artifact records 250/250 initial connections, but also **250 unexpected disconnects during the hold**, all of which reconnected; reconnect recovery p95 was 1,269 ms. The API was redeployed during the run (18:00:06 UTC) and the Worker shortly afterward (18:00:37 UTC), so this is not a clean 10-minute stability qualification. The workflow exited successfully because the old assertion accepted a disconnect whenever it was later recovered.
+- PR #172 tightens the socket acceptance gate: any unexpected disconnect or reconnect during the hold now fails the qualification. Rerun only after all staging deployments are settled; do not deploy during the hold.
+- The prior run [50181212374](https://github.com/torohr99/ss_new/actions/runs/50181212374) remains the clean 250-socket hold evidence previously recorded. Neither run exercises active Game Hub chat writes or the matched instrumentation-on/off comparison.
+
+### Phase 26 — account deletion and media lifecycle
+- The media outbox remains unaccepted: recent Worker batches continued to report `deleted: 0` and `retried: 1` for the remaining job(s). The safe diagnostic added in PR #170 was emitted as a second console argument, which Railway's log collector truncated before the error category could be read.
+- The latest API deployment is on staging commit `ace95af53549cde6236de03342725720b8cadbf9`, but the latest Worker deployment at the time of this review reports commit `e4ad3f8efd667c1398545b3179347e6e80d1c78d` (an older commit). A redeploy with an explicit staging commit SHA is required to ensure the Worker runs the current media deletion code.
+- PR #172 changes the safe diagnostic to one JSON-serialized log string. After merge, deploy the Worker explicitly from the current staging head, inspect the next retry's error category, fix the specific cause, and verify the existing post image is removed. Do not delete another account or manually delete the R2 object for this diagnosis.
+- The API logs confirm `startWorker: false`, so the API replicas are not competing to run background jobs; the dedicated Worker service is the intended processor. The Worker lock contention observed during the overlapping redeploys was transient startup contention, not evidence that the API was processing the queue.
+
+### Phase 27 — moderation and launch readiness
+- No new moderation behavior was changed in this run. Existing operator acceptance remains: cross-user Game Hub visibility, report duplicate prevention and IDs, moderator removal, yellow/red card behavior, resolved-report history filters, and server-side ADMIN-only denial for a normal USER role.
+- Remaining work is unchanged: report-type/history/pagination regression, decision on ADMIN-only versus a distinct least-privilege MODERATOR role, provider/analytics/cookie/retention inventory outside repository source, legal review, full staging acceptance matrix, operator runbook/rollback evidence, and documented GO/NO-GO.
+
+### Current completion estimates
+- Phase 25: **65%** — bounded HTTP feed performance and the earlier clean passive-socket run are useful evidence; the latest socket run was interrupted by deployments and exposed a false-positive acceptance condition, now being corrected in PR #172. Active chat writes, paired instrumentation comparison, soak, synchronized telemetry and thresholds remain.
+- Phase 26: **70%** — account deletion and shared-league preservation are operator-tested; outbox migration/deployment are in place, but actual R2 deletion still fails and the Worker diagnostic/deployment mismatch must be resolved.
+- Phase 27: **80%** — core moderation and ADMIN boundary are operator-tested; regression review, role decision, provider/legal review, full acceptance and GO/NO-GO remain.
+- Production remains **NO-GO**. No production deployment, migration, account deletion, load test, or R2 cleanup was performed.
