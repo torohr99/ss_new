@@ -328,3 +328,73 @@ This section supersedes earlier statements in this historical evidence log that 
 - Phase 26: **85%**
 - Phase 27: **85%**
 - Production remains **NO-GO**. Passing staging checks and bounded load tests are not production certification or a million-user capacity guarantee.
+
+
+## Acceptance update — Phase 25 run 50524109879; Phase 26 and 27 operator confirmations (2026-12-19)
+
+This section supersedes all earlier Phase 25–27 estimates and open-test statements above where they conflict.
+
+### Phase 25 — three-part staging qualification
+
+Workflow [50524109879](https://github.com/torohr99/ss_new/actions/runs/50524109879) completed successfully. All three workload jobs passed, and there were no staging deployments during the test window.
+
+**HTTP feed — 250 VUs, 15m30s**
+- 94,007 requests; 97.83 requests/second.
+- 0 HTTP failures; 235,005 checks passed, 0 failed.
+- p95 HTTP request duration 49.44 ms; p99 62.29 ms; max 1.339 s.
+- k6 console log explicitly reports both duration thresholds and the HTTP failure-rate threshold passed. The exported summary JSON has boolean threshold fields that do not agree with the console report; use the k6 console log as the authoritative threshold evidence pending artifact-format reconciliation.
+- Generator: peak host CPU 17.63%, p95 6.03%; peak k6 RSS 218.8 MB.
+
+**Authenticated passive sockets — 250 connections**
+- 250/250 successful connections; all 250 active at hold end.
+- 600-second hold; zero connection errors, reconnect attempts, reconnect errors, recovered disconnects, or unexpected disconnects.
+- Connection p95 237 ms; event-loop delay p95 21.12 ms (max 28.9 ms).
+- Socket generator peak Node RSS 110.3 MB.
+
+**Active Game Hub chat**
+- 10 room sockets on two API replicas (initial distribution 4/6), one approved existing account (`loadtest01`), one sender, 10 uniquely marked messages across a 10-minute hold.
+- All 10 messages delivered exactly once to every one of the 10 room sockets; cross-replica fanout verified; zero unexpected disconnects.
+- A fresh connection confirmed all 10 messages in persisted chat history.
+- The test deliberately leaves its uniquely marked messages for operator-approved cleanup. Exact marker prefix: `PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_`; league/game: `nba/401910158`. Delete only the 10 exact marker values after confirming the preflight query returns exactly 10 rows in staging PostgreSQL.
+
+**Synchronized Railway metrics, 18:31–18:50 UTC**
+- API replica `115d8bc7`: peak 0.618 CPU cores, peak 227 MiB memory.
+- API replica `d1413fa3`: peak 0.515 CPU cores, peak 154 MiB memory.
+- PostgreSQL: peak 0.225 CPU cores, peak 155 MiB memory.
+- Redis: peak 0.0034 CPU cores, peak 13.9 MiB memory.
+- Worker: peak 0.0054 CPU cores, peak 77.9 MiB memory.
+- No HTTP 5xx requests were recorded in the test window.
+- Two optional Gemini pregame-analysis calls logged redacted provider failures; the Game Hub join and active chat workload passed, and the feed workload had zero HTTP failures. Keep this as a non-blocking external-AI reliability follow-up rather than hiding it.
+
+**Remaining Phase 25 work**
+1. Remove the 10 uniquely marked staging test messages using the guarded exact-match cleanup procedure.
+2. Perform a matched instrumentation-disabled versus instrumentation-enabled comparison (no Railway secrets/configuration are to be read by the assistant).
+3. Run a longer soak and capture recovery/operational behavior without deploying during the hold.
+4. Reconcile the k6 JSON threshold metadata with the console log.
+5. Establish evidence-based warning/stop thresholds and publish the conservative capacity envelope. These tests do not establish million-user capacity.
+
+**Current estimate: 82%.**
+
+### Phase 26 — account deletion and media lifecycle
+
+- Operator confirms the same staging account-deletion test included both a profile picture and a post image, and **both were successfully deleted from Cloudflare R2**.
+- This closes the separate profile-picture acceptance gap; do not ask the operator to repeat that test.
+- The Worker configuration correction, successful outbox batch (`examined: 2, claimed: 2, deleted: 2, retried: 0`), and operator R2 confirmation remain recorded.
+- Shared fantasy/bracket league preservation and required ownership transfer before owner deletion remain accepted.
+- Remaining: controlled retry/idempotency test under a deliberately induced failure; broader automated populated-account deletion coverage; document the actual backup retention/expiry schedule and verify it operationally; qualified legal review of privacy/retention wording.
+- **Current estimate: 92%.**
+
+### Phase 27 — moderation and launch readiness
+
+- Operator explicitly approved retaining the currently tested **ADMIN-only moderation permissions for the initial pilot**. A separate MODERATOR role is deferred until after the pilot.
+- Do not implement a new role or change current server authorization for the initial pilot.
+- Previously accepted moderation behaviors and PR #173 regression tests remain valid.
+- Remaining: external provider/dashboard/CDN/Vercel/Cloudflare analytics, cookie and retention inventory; qualified legal review; final staging acceptance matrix; operator runbook and rollback exercise; final GO/NO-GO.
+- **Current estimate: 90%.**
+
+### Current completion estimates
+
+- Phase 25: **82%**
+- Phase 26: **92%**
+- Phase 27: **90%**
+- Production remains **NO-GO**. These estimates represent staging work completion, not production certification or a capacity guarantee.
