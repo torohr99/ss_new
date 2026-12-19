@@ -132,3 +132,58 @@ test('retries a failed Worker response with bounded backoff and a safe error cod
     loaded.restore();
   }
 });
+
+
+test('reclaims an expired processing lease and completes the deletion job', async () => {
+  const expiredJob = {
+    ...job,
+    status: 'PROCESSING',
+    leaseUntil: new Date(Date.now() - 1000)
+  };
+  const calls = { claims: [], removed: 0 };
+  const prisma = {
+    mediaDeletionJob: {
+      async findMany(args) {
+        assert.ok(args.where.OR.some(condition =>
+          condition.status === 'PROCESSING' &&
+          condition.leaseUntil?.lte instanceof Date
+        ));
+        return [expiredJob];
+      },
+      async updateMany(args) {
+        calls.claims.push(args);
+        return { count: 1 };
+      },
+      async deleteMany(args) {
+        calls.removed += 1;
+        assert.deepEqual(args, { where: { id: 7, status: 'PROCESSING' } });
+        return { count: 1 };
+      }
+    }
+  };
+  const loaded = loadQueue(prisma);
+  const originalFetch = global.fetch;
+  const originalUrl = process.env.MEDIA_WORKER_URL;
+  const originalSecret = process.env.MEDIA_UPLOAD_SECRET;
+  process.env.MEDIA_WORKER_URL = 'https://media.sportsmack.example';
+  process.env.MEDIA_UPLOAD_SECRET = 'test-only-media-deletion-secret-that-is-at-least-32-characters';
+  global.fetch = async () => new Response(JSON.stringify({ success: true }), { status: 200 });
+
+  try {
+    const result = await loaded.service.processPendingMediaDeletions(5);
+    assert.deepEqual(result, { examined: 1, claimed: 1, deleted: 1, retried: 0 });
+    assert.equal(calls.claims.length, 1);
+    assert.ok(calls.claims[0].where.OR.some(condition =>
+      condition.status === 'PROCESSING' &&
+      condition.leaseUntil?.lte instanceof Date
+    ));
+    assert.equal(calls.removed, 1);
+  } finally {
+    global.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.MEDIA_WORKER_URL;
+    else process.env.MEDIA_WORKER_URL = originalUrl;
+    if (originalSecret === undefined) delete process.env.MEDIA_UPLOAD_SECRET;
+    else process.env.MEDIA_UPLOAD_SECRET = originalSecret;
+    loaded.restore();
+  }
+});

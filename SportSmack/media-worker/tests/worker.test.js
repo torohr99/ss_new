@@ -354,6 +354,27 @@ test('delete removes the R2 object and invalidates every configured variant', as
   });
 });
 
+test('repeated authorized delete requests are idempotent when the object is already absent', async () => {
+  await withCacheMock(async () => {
+    const bucket = createBucket();
+    const env = makeEnv(bucket);
+    const token = signedToken({ action: 'delete' });
+    const request = () => new Request('https://media.test/delete/' + KEY, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + token }
+    });
+
+    const first = await worker.fetch(request(), env, {});
+    const second = await worker.fetch(request(), env, {});
+
+    assert.equal(first.status, 200);
+    assert.equal(second.status, 200);
+    assert.deepEqual(await first.json(), { success: true });
+    assert.deepEqual(await second.json(), { success: true });
+    assert.equal(bucket.objects.has(KEY), false);
+  });
+});
+
 test('image delivery rejects malformed keys and unsupported variants', async () => {
   const malformed = await worker.fetch(
     new Request('https://media.test/%E0%A4%A'),
