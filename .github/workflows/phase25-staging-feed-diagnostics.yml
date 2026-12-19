@@ -160,7 +160,9 @@ jobs:
           if code:
               print(log_text)
               sys.exit(code)
-          if not threshold_results or not all(x["passed"] for x in threshold_results):
+          expected_thresholds = {"p(95)<2000", "p(99)<5000", "rate<0.01"}
+          observed_thresholds = {x["threshold"] for x in threshold_results}
+          if observed_thresholds != expected_thresholds or not all(x["passed"] for x in threshold_results):
               print(log_text)
               raise SystemExit("No complete passing k6 console threshold record; treating run as failed.")
           print(log_text)
