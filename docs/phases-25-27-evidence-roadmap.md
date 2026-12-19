@@ -195,3 +195,28 @@ The deletion semantics for user-authored posts/messages and shared fantasy owner
 1. Phase 26: run the controlled disposable-account/profile-image/post-image deletion test described in `docs/phase26-media-deletion-outbox-20261219.md`; do not use an account with shared data unless its state has first been reviewed and the required league transfer is ready.
 2. Phase 25: the existing manual workflow currently runs 250-VU HTTP feed traffic and 250 authenticated passive sockets only. It does not generate active Game Hub chat sends, nor does it run a matched instrumentation-off/on pair. Its results must not be described as a full mixed active-chat qualification.
 3. Phase 27: the next acceptance work remains report-type/role/pagination regression, provider/analytics/cookie/retention inventory, legal review, and the full staging acceptance matrix. Production remains NO-GO.
+
+
+## Evidence update — 2026-12-19 (operator acceptance and media retry diagnosis)
+
+### Phase 25
+- The only Phase 25 `workflow_dispatch` run currently visible in the repository is [50181212374](https://github.com/torohr99/ss_new/actions/runs/50181212374), which completed successfully on staging SHA `6b1e3fd6e056ee7c5eb8e3b75a3136a85adfcf6b`.
+- Operator reports the workflow completed successfully. This remains the bounded HTTP feed + authenticated passive socket qualification; it does not cover active Game Hub message sends, matched instrumentation on/off, or a longer soak.
+- Workflow entry point: [Phase 25 staging mixed capacity qualification](https://github.com/torohr99/ss_new/actions/workflows/phase25-staging-mixed-capacity.yml).
+
+### Phase 26
+- Operator deleted an approved disposable staging account after uploading a post image. The account could no longer log in, and a friend saw the expected missing-user profile response after refresh. This verifies the account/content deletion behavior for that test.
+- The post image remained in the staging R2 bucket. Railway logs show the outbox job was examined and claimed, but the Worker reported `deleted: 0, retried: 1`. Thus R2 deletion is **not yet accepted**.
+- PR #170 was merged as `27accd48b6924c8adc9d443f902396e51246a3ab`. It adds bounded retry-failure diagnostics (error category, attempt count, delay, and update result) without logging user IDs, object keys, URLs, tokens, or response bodies. Staging Worker deployment `3e746340-4cd9-47bd-94ea-9842243eafdd` reached SUCCESS; the API deployment was still rolling out at the time this note was written.
+- Next: inspect the safe failure category emitted by the Worker on its next retry, fix the specific failure, and repeat a controlled staging deletion/media verification. Do not manually delete the remaining R2 object or broaden deletion to unrelated objects.
+
+### Phase 27
+- Operator confirmed the normal USER role receives HTTP 403 from `GET /api/admin/moderation/reports` with `Administrator access required.`, verifying server-side role enforcement.
+- Source review found no direct application references to Google Analytics, Meta Pixel, Hotjar, Mixpanel, PostHog, Segment, or Microsoft Clarity tracking integrations. This is a repository-source audit only; it does not verify third-party dashboard, CDN, Vercel, or Cloudflare configuration.
+- Remaining: final report-type/history/pagination checks, decide ADMIN-only versus a separate MODERATOR role, verify provider/analytics/cookie/retention configuration outside source code, legal review, full staging acceptance, and documented GO/NO-GO.
+
+### Updated estimated completion
+- Phase 25: 65% — bounded feed/socket workload passed; active chat workload, paired instrumentation comparison, soak, synchronized telemetry and operating thresholds remain.
+- Phase 26: 70% — account deletion and shared-league preservation were operator-tested; media outbox is deployed/migrated but actual R2 deletion failed and needs diagnosis/retest.
+- Phase 27: 80% — core moderation behavior and server-side ADMIN boundary are operator-tested; final regression, policy, provider/legal review and launch acceptance remain.
+- Production remains **NO-GO**. No production deployment, migration, load test, account deletion, or media cleanup was performed.
