@@ -43,7 +43,7 @@ Already verified in staging:
 - Account-deletion policy requires ownership transfer to an existing member; shared fantasy/bracket leagues are preserved.
 
 Remaining:
-1. Add/verify a deterministic idempotency test for repeated delete requests and a stale/expired lease recovery test.
+1. Added deterministic automated tests for repeated authorized media DELETE requests (the second delete remains successful when the object is already absent) and reclaiming an expired PROCESSING lease. These are unit tests; the staging worker/R2 path remains verified by the operator's successful two-job run.
 2. Add populated-account integration coverage for posts/comments/reactions/notifications/friendships and league ownership edge cases, using disposable staging fixtures only.
 3. Run a controlled staging retry test only after an approved reversible way to induce a Worker 503 is agreed; do not break the live Worker or change production.
 4. Verify backup retention/expiry in provider settings and document restore evidence.
