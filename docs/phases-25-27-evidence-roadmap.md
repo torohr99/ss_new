@@ -181,3 +181,17 @@ The deletion semantics for user-authored posts/messages and shared fantasy owner
 - Remaining: final report-type/history/pagination regression review, least-privilege moderator model decision, verified provider/analytics/cookie/retention inventory, legal review, full staging acceptance matrix, operator runbook/rollback evidence, and documented GO/NO-GO.
 - Production remains **NO-GO**. No production deployment, migration, load test, account deletion, or ad activation is included in this work.
 
+
+
+## Evidence update — 2026-12-19 (post-migration verification)
+
+- PR #168 was merged to `staging` as `889aedd58349e2feb7cfcd500169559ffe333f2e`. The staging API deployment `af98ab5d-3063-423d-b7cf-0fecf3c8ad19` and Worker deployment `7730987f-18e2-4d56-bac4-52d528750721` both reached SUCCESS.
+- The operator applied `zzzz_20261219180000_add_media_deletion_outbox` to the live staging PostgreSQL database using `npx prisma migrate deploy --schema prisma/schema.postgres.prisma`. A subsequent `npx prisma migrate status --schema prisma/schema.postgres.prisma` reported 13 migrations found and `Database schema is up to date!`.
+- Current Railway staging environment status: API 2/2 online, Worker 1/1 online, PostgreSQL online, Redis online; zero active warnings/criticals, zero recent failed deployments in the checked 24-hour window, and no pending Railway work. GitHub Staging Smoke Test run [50515911624](https://github.com/torohr99/ss_new/actions/runs/50515911624) completed successfully on the merge SHA.
+- This verifies migration application, deploy health, and smoke checks. It does **not** yet verify that real staging-owned profile/post objects are removed by the outbox Worker. That remains the next Phase 26 operator acceptance test.
+- Supersedes the earlier statements in the 2026-12-19 entry that PR #168 was still open and its migration was pending.
+
+### Updated operator gates
+1. Phase 26: run the controlled disposable-account/profile-image/post-image deletion test described in `docs/phase26-media-deletion-outbox-20261219.md`; do not use an account with shared data unless its state has first been reviewed and the required league transfer is ready.
+2. Phase 25: the existing manual workflow currently runs 250-VU HTTP feed traffic and 250 authenticated passive sockets only. It does not generate active Game Hub chat sends, nor does it run a matched instrumentation-off/on pair. Its results must not be described as a full mixed active-chat qualification.
+3. Phase 27: the next acceptance work remains report-type/role/pagination regression, provider/analytics/cookie/retention inventory, legal review, and the full staging acceptance matrix. Production remains NO-GO.
