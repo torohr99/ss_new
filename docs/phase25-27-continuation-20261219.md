@@ -114,3 +114,26 @@ PR #182 merged to staging as commit 46e0c91eff5cfdda0a11095c9ddffe6d2ac9d48d. Th
 A guarded 60-minute soak profile is being added to the same workflow. Select `hold_duration=60m`, `condition=diagnostics-disabled`, and `confirmation=true` after the operator confirms the staging API is healthy and the sampling variable is unset/disabled. The workflow has a 90-minute job timeout and retains the staging-only URLs, 250-VU cap, 25 existing load-test accounts, concurrency lock, and sanitized artifact handling.
 
 Remaining Phase 25 gates: 60-minute soak, supervised restart/recovery, and publish the conservative capacity envelope and stop thresholds. The A/B result supports enabling 1-in-500 sampling only if operationally useful, but does not establish capacity beyond the tested 250-VU feed workload.
+
+
+## Evidence update — sanitized 60-minute staging soak run 50533633622
+
+The operator completed the guarded 60-minute `diagnostics-disabled` staging-only feed soak after PR #183 was merged and the staging API redeployed. GitHub Actions run [50533633622](https://github.com/torohr99/ss_new/actions/runs/50533633622) succeeded on staging commit `695804d4353b67e839af5f8aab4f061329a1c923`. Artifact ID 17331215492 is retained until 2027-01-18.
+
+- Workload: 250 VUs, 5-minute ramp, 60-minute hold, 25 existing load-test accounts, staging API/frontend only. Full workflow duration about 66 minutes including ramp-down.
+- k6: 456,729 requests (115.30 req/s), 228,352 iterations, 1,141,810 checks passed and zero failed, zero HTTP failures.
+- Latency: average 61.53 ms, median 59.02 ms, p90 68.78 ms, p95 74.06 ms, p99 100.60 ms, maximum 1.516 s. Console thresholds passed: p95 <2,000 ms, p99 <5,000 ms, failure rate <1%.
+- Sanitized `k6-summary.json` reports `http_req_failed.value=0`, zero check failures, and the same observed latency percentiles. Separate `k6-threshold-verification.json` records all three console thresholds as passing. This resolves the earlier ambiguity for this run; the separate verification artifact is the authoritative record of threshold evaluation.
+- Runner telemetry (3,960 one-second samples): host CPU average 2.44%, max 12.56%; k6 CPU average 9.88% of one core, max 21.99%; k6 RSS average 249.0 MiB, max 356.2 MiB; open file descriptors average 246.8, max 258.
+- Railway aligned metrics (2026-12-19 20:05–21:15 UTC): zero API HTTP 5xx; API replica CPU peaks approximately 0.98 and 0.46 cores, memory peaks approximately 153 and 161 MiB; PostgreSQL CPU peak approximately 0.24 cores and memory approximately 153 MiB; Redis CPU peak approximately 0.0036 cores; Worker CPU peak approximately 0.0067 cores. These are sampled infrastructure metrics and not instantaneous maxima between samples.
+- The run supports a stable 250-VU feed-only workload for a 60-minute hold on the current staging configuration. It does not establish a maximum capacity limit, all-feature concurrency, or million-user readiness.
+
+### Artifact-size optimization
+
+The soak artifact contained a 2.55-GB uncompressed per-request k6 JSON stream, while the summary, console log, threshold verification, and runner telemetry already provide the data required for this phase's analysis. A follow-up workflow change removes the redundant raw per-request stream from future artifacts, substantially reducing artifact size and retention overhead. It does not change the test workload or pass/fail thresholds.
+
+### Remaining Phase 25 gates
+
+1. Supervised controlled restart/recovery exercise, including API health, socket reconnect/rejoin, and persisted Game Hub history.
+2. Publish conservative tested workload envelope and explicit alert/stop thresholds.
+3. Retain explicit limitations: 250-VU feed-only test is not an all-feature capacity or million-concurrent-user claim.
