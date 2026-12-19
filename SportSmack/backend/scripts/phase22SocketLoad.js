@@ -400,10 +400,18 @@ async function main() {
   console.log('\nSocket.IO load-test summary:');
   console.log(JSON.stringify(result, null, 2));
 
+  // A recovered reconnect is still an unexpected outage. In particular,
+  // a deployment during the hold must invalidate this stability run rather
+  // than being counted as a clean 10-minute socket hold.
   if (
     result.connectionSuccessRate < 0.99 ||
+    result.successfulConnections !== targetConnections ||
+    result.connectionErrors > 0 ||
     result.activeConnectionsAtHoldEnd !== targetConnections ||
-    result.unexpectedDisconnects !== result.recoveredDisconnects
+    result.unexpectedDisconnects !== 0 ||
+    result.reconnectAttempts !== 0 ||
+    result.reconnections !== 0 ||
+    result.reconnectErrors !== 0
   ) {
     process.exitCode = 1;
   }

@@ -27,12 +27,17 @@ async function recordFailure(job, code) {
 
   // Emit only bounded operational metadata. Never log owner IDs, object keys,
   // URLs, signed tokens, or response bodies.
-  console.warn('Media deletion attempt failed; retry scheduled.', {
-    errorCode,
-    attempts,
-    retryDelayMs,
-    retryRecordUpdated: updated.count === 1
-  });
+  // Keep the complete, bounded diagnostic in one log string. Railway's
+  // log collector can truncate separately serialized console arguments.
+  console.warn(
+    'Media deletion attempt failed; retry scheduled. ' +
+    JSON.stringify({
+      errorCode,
+      attempts,
+      retryDelayMs,
+      retryRecordUpdated: updated.count === 1
+    })
+  );
 }
 
 async function deleteObject(job) {
