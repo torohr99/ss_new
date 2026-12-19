@@ -246,3 +246,12 @@ The deletion semantics for user-authored posts/messages and shared fantasy owner
 - Phase 26: **70%** — account deletion and shared-league preservation are operator-tested; outbox migration/deployment are in place, but actual R2 deletion still fails and the Worker diagnostic/deployment mismatch must be resolved.
 - Phase 27: **80%** — core moderation and ADMIN boundary are operator-tested; regression review, role decision, provider/legal review, full acceptance and GO/NO-GO remain.
 - Production remains **NO-GO**. No production deployment, migration, account deletion, load test, or R2 cleanup was performed.
+
+
+## Follow-up — 2026-12-19 (Worker configuration corrected; lock contention under investigation)
+
+- Operator confirmed the staging Worker had a different `MEDIA_UPLOAD_SECRET` from the API and lacked `MEDIA_WORKER_URL`. The operator corrected both on the staging Worker and its deployment `8dc05f3d-a998-4b06-95ac-de58abdeb4ce` succeeded on staging commit `df608248e35b686500bab3751af73e8c317ddcf2`.
+- The new Worker starts and connects to Redis, but continues to log `Another SportSmack background worker is already active` and has not yet acquired the singleton lock. No post-correction media-deletion attempt has occurred, so R2 cleanup is still unverified. API service remains 2/2 online; Worker 1/1 online; database and Redis online.
+- PR #174 adds safe diagnostics logging only the Redis lock's remaining TTL on failed acquisition; it never logs the lock token/value. This will show whether the lock is expiring naturally or being renewed by another process. The Worker code uses a 90-second lock TTL and renews it every 30 seconds once acquired.
+- Next: merge PR #174 after checks pass, deploy the Worker on staging, inspect TTL diagnostics, identify the process holding the lock, then allow the queued media jobs to retry. Do not manually delete R2 objects or create/delete accounts for this diagnosis.
+- Phase 26 is not complete until the original image is verified absent from R2 and the completed outbox job is removed. Profile-picture cleanup still needs a separate acceptance test.
