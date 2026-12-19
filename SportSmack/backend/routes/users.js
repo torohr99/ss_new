@@ -710,49 +710,381 @@ router.put('/me', async (req, res) => {
   }
 });
 
-router.delete(
-  '/me',
-  authMiddleware,
-  async (req, res) => {
-    try {
-      await prisma.user.delete({
-        where: {
-          id: req.user.id
+// @route   GET /api/users/me/deletion-preview
+// @desc    Show the content and shared leagues affected by account deletion.
+router.get('/me/deletion-preview', async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const [
+      user,
+      posts,
+      comments,
+      gameMessages,
+      fantasyLeagues,
+      bracketLeagues,
+      fantasyTeams
+    ] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, username: true }
+      }),
+      prisma.post.count({ where: { user_id: userId } }),
+      prisma.comment.count({ where: { user_id: userId } }),
+      prisma.gameMessage.count({ where: { userId } }),
+      prisma.fantasyLeague.findMany({
+        where: { ownerId: userId },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          teams: {
+            where: { userId: { not: userId } },
+            select: {
+              userId: true,
+              user: { select: { username: true } }
+            }
+          }
+        },
+        orderBy: { createdAt: 'asc' }
+      }),
+      prisma.bracketLeague.findMany({
+        where: { ownerId: userId },
+        select: {
+          id: true,
+          name: true,
+          picks: {
+            where: { userId: { not: userId } },
+            select: {
+              userId: true,
+              user: { select: { username: true } }
+            }
+          }
+        },
+        orderBy: { createdAt: 'asc' }
+      }),
+      prisma.fantasyTeam.findMany({
+        where: { userId },
+        select: {
+          id: true,
+          leagueId: true,
+          league: {
+            select: { name: true, status: true }
+          }
         }
-      });
+      })
+    ]);
 
-      res.clearCookie(
-        'smack_auth',
-        {
-          httpOnly: true,
-          secure:
-            process.env.NODE_ENV ===
-            'production',
-          sameSite:
-            process.env.NODE_ENV ===
-            'production'
-              ? 'none'
-              : 'lax'
-        }
-      );
+    if (!user) {
+      return res.status(404).json({ message: 'Account not found.' });
+    }
 
-      return res.json({
-        message:
-          'Account deleted successfully.'
-      });
-    } catch (error) {
-      logger.error(
-        { error: safeErrorMetadata(error) },
-        'Account deletion failed'
-      );
+    return res.json({
+      username: user.username,
+      authoredContent: { posts, comments, gameMessages },
+      fantasyLeagues: fantasyLeagues.map(league => ({
+        id: league.id,
+        name: league.name,
+        status: league.status,
+        eligibleMembers: Array.from(
+          new Map(league.teams.map(team => [
+            team.userId,
+            { id: team.userId, username: team.user.username }
+          ])).values()
+        )
+      })),
+      bracketLeagues: bracketLeagues.map(league => ({
+        id: league.id,
+        name: league.name,
+        eligibleMembers: Array.from(
+          new Map(league.picks.map(pick => [
+            pick.userId,
+            { id: pick.userId, username: pick.user.username }
+          ])).values()
+        )
+      })),
+      fantasyTeamBlockers: fantasyTeams
+        .filter(team => team.league.status !== 'PREDRAFT')
+        .map(team => ({
+          leagueId: team.leagueId,
+          leagueName: team.league.name,
+          status: team.league.status
+        }))
+    });
+  } catch (error) {
+    logger.error(
+      { error: safeErrorMetadata(error) },
+      'Account deletion preview failed'
+    );
+    return res.status(500).json({
+      message: 'Unable to load account deletion details.'
+    });
+  }
+});
 
-      return res.status(500).json({
-        error:
-          'Unable to delete account.'
+// @route   DELETE /api/users/me
+// @desc    Re-authenticate, transfer owned leagues, remove authored content, and delete the account.
+router.delete('/me', async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { password, confirmation, fantasyTransfers, bracketTransfers } = req.body || {};
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, username: true, password_hash: true }
+    });
+
+    if (!user) {
+      return res.status(404).json({ message: 'Account not found.' });
+    }
+
+    if (confirmation !== user.username) {
+      return res.status(400).json({
+        message: 'Type your exact username to confirm account deletion.',
+        code: 'USERNAME_CONFIRMATION_REQUIRED'
       });
     }
+
+    if (typeof password !== 'string' || !password) {
+      return res.status(400).json({
+        message: 'Enter your current password to delete your account.',
+        code: 'PASSWORD_REQUIRED'
+      });
+    }
+
+    const passwordMatches = await bcrypt.compare(password, user.password_hash);
+    if (!passwordMatches) {
+      return res.status(401).json({
+        message: 'The current password is incorrect.',
+        code: 'INVALID_PASSWORD'
+      });
+    }
+
+    const { validateOwnershipTransfers } = require('../lib/accountDeletionPolicy');
+
+    await prisma.$transaction(async tx => {
+      // Re-read ownership and membership inside the transaction so a stale
+      // preview cannot authorize transfer to someone who has since left.
+      const [ownedFantasyLeagues, ownedBracketLeagues, fantasyTeams] =
+        await Promise.all([
+          tx.fantasyLeague.findMany({
+            where: { ownerId: userId },
+            select: {
+              id: true,
+              name: true,
+              teams: {
+                where: { userId: { not: userId } },
+                select: { userId: true }
+              }
+            }
+          }),
+          tx.bracketLeague.findMany({
+            where: { ownerId: userId },
+            select: {
+              id: true,
+              name: true,
+              picks: {
+                where: { userId: { not: userId } },
+                select: { userId: true }
+              }
+            }
+          }),
+          tx.fantasyTeam.findMany({
+            where: { userId },
+            select: {
+              id: true,
+              leagueId: true,
+              league: { select: { name: true, status: true } }
+            }
+          })
+        ]);
+
+      const fantasyAssignments = validateOwnershipTransfers({
+        leagues: ownedFantasyLeagues,
+        transfers: fantasyTransfers || [],
+        currentUserId: userId,
+        leagueType: 'fantasy'
+      });
+      const bracketAssignments = validateOwnershipTransfers({
+        leagues: ownedBracketLeagues,
+        transfers: bracketTransfers || [],
+        currentUserId: userId,
+        leagueType: 'bracket'
+      });
+
+      const nonPredraftTeams = fantasyTeams.filter(
+        team => team.league.status !== 'PREDRAFT'
+      );
+      if (nonPredraftTeams.length) {
+        const error = new Error(
+          'You still have a fantasy team in a league that has started. Leave or resolve those team memberships before deleting your account.'
+        );
+        error.status = 409;
+        error.code = 'ACTIVE_FANTASY_MEMBERSHIP';
+        throw error;
+      }
+
+      const teamIds = fantasyTeams.map(team => team.id);
+      if (teamIds.length) {
+        const [
+          draftPicks,
+          matchups,
+          transactions,
+          waiverClaims,
+          trades
+        ] = await Promise.all([
+          tx.fantasyDraftPick.count({ where: { teamId: { in: teamIds } } }),
+          tx.fantasyMatchup.count({
+            where: {
+              OR: [
+                { homeTeamId: { in: teamIds } },
+                { awayTeamId: { in: teamIds } }
+              ]
+            }
+          }),
+          tx.fantasyTransaction.count({ where: { teamId: { in: teamIds } } }),
+          tx.fantasyWaiverClaim.count({ where: { teamId: { in: teamIds } } }),
+          tx.fantasyTrade.count({
+            where: {
+              OR: [
+                { proposerTeamId: { in: teamIds } },
+                { recipientTeamId: { in: teamIds } }
+              ]
+            }
+          })
+        ]);
+
+        if (draftPicks || matchups || transactions || waiverClaims || trades) {
+          const error = new Error(
+            'Your fantasy team has draft or season activity that must be resolved before account deletion. Shared leagues have not been changed.'
+          );
+          error.status = 409;
+          error.code = 'FANTASY_TEAM_ACTIVITY';
+          throw error;
+        }
+      }
+
+      for (const assignment of fantasyAssignments) {
+        const membership = await tx.fantasyTeam.findFirst({
+          where: {
+            leagueId: assignment.leagueId,
+            userId: assignment.newOwnerId
+          },
+          select: { id: true }
+        });
+        if (!membership) {
+          const error = new Error('A selected fantasy league owner is no longer a member. Refresh the deletion page and choose another member.');
+          error.status = 409;
+          error.code = 'NEW_OWNER_NOT_MEMBER';
+          throw error;
+        }
+
+        const updated = await tx.fantasyLeague.updateMany({
+          where: { id: assignment.leagueId, ownerId: userId },
+          data: { ownerId: assignment.newOwnerId }
+        });
+        if (updated.count !== 1) {
+          const error = new Error('A fantasy league changed ownership while deletion was being processed. Refresh and try again.');
+          error.status = 409;
+          error.code = 'LEAGUE_OWNERSHIP_CHANGED';
+          throw error;
+        }
+      }
+
+      for (const assignment of bracketAssignments) {
+        const membership = await tx.bracketPick.findFirst({
+          where: {
+            leagueId: assignment.leagueId,
+            userId: assignment.newOwnerId
+          },
+          select: { id: true }
+        });
+        if (!membership) {
+          const error = new Error('A selected bracket league owner is no longer a participant. Refresh the deletion page and choose another participant.');
+          error.status = 409;
+          error.code = 'NEW_OWNER_NOT_MEMBER';
+          throw error;
+        }
+
+        const updated = await tx.bracketLeague.updateMany({
+          where: { id: assignment.leagueId, ownerId: userId },
+          data: { ownerId: assignment.newOwnerId }
+        });
+        if (updated.count !== 1) {
+          const error = new Error('A bracket league changed ownership while deletion was being processed. Refresh and try again.');
+          error.status = 409;
+          error.code = 'LEAGUE_OWNERSHIP_CHANGED';
+          throw error;
+        }
+      }
+
+      const authoredPosts = await tx.post.findMany({
+        where: { user_id: userId },
+        select: { id: true }
+      });
+      const postIds = authoredPosts.map(post => post.id);
+      const commentWhere = postIds.length
+        ? { OR: [{ user_id: userId }, { post_id: { in: postIds } }] }
+        : { user_id: userId };
+      const likeWhere = postIds.length
+        ? { OR: [{ user_id: userId }, { post_id: { in: postIds } }] }
+        : { user_id: userId };
+
+      // Remove authored posts/comments/messages and their dependent reactions.
+      await tx.comment.deleteMany({ where: commentWhere });
+      await tx.like.deleteMany({ where: likeWhere });
+      await tx.post.deleteMany({ where: { user_id: userId } });
+      await tx.gameMessage.deleteMany({ where: { userId } });
+
+      // PREDRAFT teams without picks, matchups, trades, waivers, or
+      // transactions can be removed without damaging league history.
+      if (teamIds.length) {
+        await tx.fantasyTeam.deleteMany({ where: { id: { in: teamIds } } });
+      }
+      await tx.bracketPick.deleteMany({ where: { userId } });
+
+      await tx.friendship.deleteMany({
+        where: { OR: [{ user_id: userId }, { friend_id: userId }] }
+      });
+      await tx.userTeam.deleteMany({ where: { user_id: userId } });
+      await tx.userBadge.deleteMany({ where: { user_id: userId } });
+      await tx.notification.deleteMany({ where: { user_id: userId } });
+      await tx.report.deleteMany({ where: { reporterId: userId } });
+      await tx.report.updateMany({
+        where: { resolvedBy: userId },
+        data: { resolvedBy: null }
+      });
+      await tx.invitation.updateMany({
+        where: { createdById: userId },
+        data: { createdById: null }
+      });
+
+      await tx.user.delete({ where: { id: userId } });
+    });
+
+    res.clearCookie('smack_auth', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
+    });
+
+    return res.json({ message: 'Account deleted successfully.' });
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({
+        message: error.message,
+        code: error.code || 'ACCOUNT_DELETION_BLOCKED'
+      });
+    }
+
+    logger.error(
+      { error: safeErrorMetadata(error) },
+      'Account deletion failed'
+    );
+    return res.status(500).json({
+      message: 'Unable to delete account.'
+    });
   }
-);
+});
 
 // @route   GET /api/users/me/badges
 // @desc    Get current user's badges
