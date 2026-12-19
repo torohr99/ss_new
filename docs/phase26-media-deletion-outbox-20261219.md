@@ -34,3 +34,12 @@ No production migration, deletion, or media operation is authorized by this reco
 
 ## Post-migration status
 The migration and deployment gate above is complete. The only remaining operator acceptance step for this feature is a controlled test with disposable profile and post images, followed by verification that both owned objects disappear after the asynchronous Worker queue runs. The test must use a disposable account with no shared league/data obligations, or an account whose exact state and ownership-transfer requirements have been checked first.
+
+
+## Operator test result — 2026-12-19
+
+The operator deleted an approved disposable staging account after uploading a post image. The account could no longer authenticate and the profile returned the expected missing-user response to a friend after refresh. However, the post image remained in the staging R2 bucket.
+
+Railway Worker logs show the outbox job was claimed but not deleted: `examined: 1, claimed: 1, deleted: 0, retried: 1`. PR #170 was merged as `27accd48b6924c8adc9d443f902396e51246a3ab` to emit safe failure metadata on subsequent retries. The Worker deployment reached SUCCESS. The next step is to inspect the safe error category, correct the specific failure, and repeat a controlled staging media-deletion test. Do not manually delete the object or touch unrelated R2 keys.
+
+This test did not include a profile-picture object; only a post image was tested.
