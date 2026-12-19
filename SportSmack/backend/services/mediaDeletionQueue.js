@@ -63,14 +63,10 @@ async function deleteObject(job) {
     });
 
     if (response.ok || response.status === 404) {
-      await prisma.mediaDeletionJob.updateMany({
-        where: { id: job.id, status: 'PROCESSING' },
-        data: {
-          status: 'DELETED',
-          deletedAt: new Date(),
-          leaseUntil: null,
-          lastErrorCode: null
-        }
+      // Remove the completed task so account identifiers and object keys
+      // are not retained after the R2 object has been deleted.
+      await prisma.mediaDeletionJob.deleteMany({
+        where: { id: job.id, status: 'PROCESSING' }
       });
       return true;
     }
