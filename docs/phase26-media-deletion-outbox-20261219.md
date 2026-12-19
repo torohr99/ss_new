@@ -43,3 +43,23 @@ The operator deleted an approved disposable staging account after uploading a po
 Railway Worker logs show the outbox job was claimed but not deleted: `examined: 1, claimed: 1, deleted: 0, retried: 1`. PR #170 was merged as `27accd48b6924c8adc9d443f902396e51246a3ab` to emit safe failure metadata on subsequent retries. The Worker deployment reached SUCCESS. The next step is to inspect the safe error category, correct the specific failure, and repeat a controlled staging media-deletion test. Do not manually delete the object or touch unrelated R2 keys.
 
 This test did not include a profile-picture object; only a post image was tested.
+
+
+## Operator acceptance update — 2026-12-19 (post-image R2 deletion confirmed)
+
+The operator confirmed that the original post image is now correctly deleted from the Cloudflare staging R2 bucket after account deletion.
+
+After the staging Worker configuration was corrected to use the same media signing configuration as the staging API and the required Worker URL, Railway logged a successful batch:
+
+```
+examined: 2
+claimed: 2
+deleted: 2
+retried: 0
+```
+
+The operator independently verified that the original post image disappeared from R2. This closes the post-image acceptance test for the tested staging account and confirms the asynchronous outbox-to-Worker-to-R2 path works for that object.
+
+**Not yet tested:** a profile-picture object. A separate profile-image acceptance test remains necessary before declaring all account-owned media paths accepted. Also retain the existing requirements for retry/idempotency validation, backup-retention/expiry evidence, broader deletion integration coverage, and qualified legal review.
+
+Do not manually delete R2 objects. No production account, object, migration, or service was involved.

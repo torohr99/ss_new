@@ -255,3 +255,41 @@ The deletion semantics for user-authored posts/messages and shared fantasy owner
 - PR #174 adds safe diagnostics logging only the Redis lock's remaining TTL on failed acquisition; it never logs the lock token/value. This will show whether the lock is expiring naturally or being renewed by another process. The Worker code uses a 90-second lock TTL and renews it every 30 seconds once acquired.
 - Next: merge PR #174 after checks pass, deploy the Worker on staging, inspect TTL diagnostics, identify the process holding the lock, then allow the queued media jobs to retry. Do not manually delete R2 objects or create/delete accounts for this diagnosis.
 - Phase 26 is not complete until the original image is verified absent from R2 and the completed outbox job is removed. Profile-picture cleanup still needs a separate acceptance test.
+
+
+## Current status snapshot — 2026-12-19 (latest operator confirmation)
+
+This section supersedes earlier statements in this historical evidence log that described the media deletion as failing or the Worker configuration/lock as unresolved.
+
+### Phase 25 — capacity qualification
+
+- The strongest clean Phase 25 baseline remains workflow run [50181212374](https://github.com/torohr99/ss_new/actions/runs/50181212374): 250 HTTP VUs, 91,421 requests, zero HTTP failures, p95 104.81 ms; 250 authenticated passive sockets held for 600 seconds with zero unexpected disconnects and connect p95 482 ms.
+- Run [50519709045](https://github.com/torohr99/ss_new/actions/runs/50519709045) is not a clean socket stability pass: all 250 sockets disconnected during a staging redeploy and later recovered. PR #172 corrected the workflow assertion so any unexpected disconnect fails the test.
+- PR #174 was merged as `67a17f64b9997dcde3c42842e3e97a7aa2eeada8`. It adds safe TTL-only diagnostics for failed Worker lock acquisition; it does not alter lock semantics.
+- Remaining exit criteria: run the corrected 250-socket hold with no deployments during the hold; qualify active Game Hub sends/fanout on the current staging revision; perform matched instrumentation-off/on comparison; run a longer soak; capture synchronized per-replica API, Postgres, Redis, Worker and generator metrics; set evidence-based operating/stop thresholds; publish a conservative capacity report. Do not claim a million-user or untested concurrent-user capacity.
+- **Current estimate: 65%.**
+
+### Phase 26 — account deletion and media lifecycle
+
+- The operator confirmed the original post image is now absent from the Cloudflare staging R2 bucket after account deletion.
+- After the staging Worker configuration was corrected (matching the staging API's media signing configuration and supplying the Worker URL), Railway logs recorded a successful outbox batch: `examined: 2, claimed: 2, deleted: 2, retried: 0`. The operator independently confirmed the original post image disappeared from R2. This is acceptance evidence for the post-image cleanup path.
+- The staging Worker, API (2/2 replicas), PostgreSQL and Redis were online with no active warnings or pending Railway work at the time of verification. The Worker source branch is staging. PR #174 is merged; its staging Worker build from commit `67a17f64b9997dcde3c42842e3e97a7aa2eeada8` was started and is being verified separately.
+- Account deletion and shared fantasy-league ownership transfer were previously operator-tested. The policy remains: shared leagues are preserved, and an owner must transfer ownership to an existing member before account deletion.
+- Still required: a separate profile-picture deletion acceptance test; verify remaining outbox/retry behavior and idempotency under a controlled failure; broader populated-account deletion integration coverage; document backup-retention/expiry schedule; privacy/terms legal review.
+- Do not manually delete R2 objects, and do not create/delete an account for testing without explicit operator approval.
+- **Current estimate: 85%.**
+
+### Phase 27 — moderation and product readiness
+
+- Operator acceptance remains recorded for cross-user Game Hub room visibility, duplicate report prevention and visible report IDs, moderator removal, yellow/red card behavior and read-only enforcement, resolved-report history filters, and server-side ADMIN-only access denial for a normal USER role.
+- PR #173 added regression coverage for report previews, resolved-history filters, empty history and cursor continuation; it is merged to staging with passing CI/smoke checks.
+- PR #174 is merged and the staging smoke test for merge commit `67a17f64b9997dcde3c42842e3e97a7aa2eeada8` passed.
+- Remaining: decide whether moderation remains ADMIN-only for the pilot or gains a separate least-privilege MODERATOR role; complete provider/dashboard/CDN/Vercel/Cloudflare analytics, cookie and retention inventory (repository source audit alone cannot verify provider dashboards); obtain qualified legal review of privacy/terms; complete the full staging acceptance matrix and operator runbook/rollback exercise; record final GO/NO-GO.
+- **Current estimate: 85%.**
+
+### Current gate
+
+- Phase 25: **65%**
+- Phase 26: **85%**
+- Phase 27: **85%**
+- Production remains **NO-GO**. These estimates measure completion of the defined staging work, not production certification or a capacity guarantee. No production deployment, migration, configuration change, load test, account deletion or cleanup is authorized by this roadmap.
