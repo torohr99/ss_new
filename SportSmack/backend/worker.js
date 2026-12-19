@@ -28,6 +28,10 @@ const {
   processPendingChatReports
 } = require('./services/chatModeration');
 
+const {
+  processPendingMediaDeletions
+} = require('./services/mediaDeletionQueue');
+
 const prisma =
   require('./lib/prisma');
 
@@ -53,6 +57,8 @@ let isShuttingDown = false;
 let lockRenewalInterval = null;
 let chatModerationInterval = null;
 let chatModerationPromise = null;
+let mediaDeletionInterval = null;
+let mediaDeletionPromise = null;
 
 async function startWorker() {
   /*
@@ -167,6 +173,38 @@ async function startWorker() {
     30 * 1000
   );
 
+  const runMediaDeletion = async () => {
+    if (isShuttingDown || mediaDeletionPromise) {
+      return mediaDeletionPromise;
+    }
+
+    mediaDeletionPromise = processPendingMediaDeletions(20)
+      .then(result => {
+        if (result.claimed > 0) {
+          console.log('Media deletion queue batch completed.', {
+            examined: result.examined,
+            claimed: result.claimed,
+            deleted: result.deleted,
+            retried: result.retried
+          });
+        }
+      })
+      .catch(error => {
+        console.error(
+          'Media deletion queue worker error:',
+          safeErrorMetadata(error)
+        );
+      })
+      .finally(() => {
+        mediaDeletionPromise = null;
+      });
+
+    return mediaDeletionPromise;
+  };
+
+  runMediaDeletion();
+  mediaDeletionInterval = setInterval(runMediaDeletion, 60 * 1000);
+
   console.log(
     `SportSmack worker ${workerId} started successfully.`
   );
@@ -190,6 +228,11 @@ async function shutdown(signal, options = {}) {
     chatModerationInterval = null;
   }
 
+  if (mediaDeletionInterval) {
+    clearInterval(mediaDeletionInterval);
+    mediaDeletionInterval = null;
+  }
+
   console.log(
     `Worker ${workerId} received ${signal}.`
   );
@@ -206,7 +249,8 @@ async function shutdown(signal, options = {}) {
     const drainResults = await Promise.allSettled([
       liveGameEngine.stop(),
       stopFantasyScheduler(),
-      chatModerationPromise || Promise.resolve()
+      chatModerationPromise || Promise.resolve(),
+      mediaDeletionPromise || Promise.resolve()
     ]);
 
     for (const result of drainResults) {

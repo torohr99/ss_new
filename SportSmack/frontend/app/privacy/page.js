@@ -86,14 +86,36 @@ export default function PrivacyPage() {
         the advertising vendors and describe their data practices at that time.
       </p>
 
-      <h2 className="section-title">Retention and account requests</h2>
+      <h2 className="section-title">Retention and account deletion</h2>
       <p>
-        Information is retained for as long as needed to operate the service,
-        maintain security, resolve disputes, meet legal obligations, and enforce
-        our policies. A detailed retention schedule and a verified account/data
-        deletion request process must be published before broad public launch. An authenticated account-deletion API endpoint exists in the current backend, but there is no user-facing deletion control in Account Settings and its behavior across related records, media objects, and backups has not yet been validated. Until that workflow is verified and documented, contact the privacy address below for account/data requests.
-        Some records may need to be retained for security, fraud prevention, or
-        legal reasons.
+        Signed-in users can request account deletion from Account Settings. The
+        process requires the current password and exact username as confirmation.
+        Posts, comments, Game Hub messages, and related reactions authored by the
+        account are removed as part of the account-deletion transaction.
+      </p>
+      <p>
+        Shared fantasy and bracket leagues are not deleted when an account leaves.
+        An account that owns a league must transfer ownership to an existing member
+        or participant before deletion can proceed. Deletion may also be blocked
+        when an account has active fantasy participation or league history that
+        cannot safely be detached. These safeguards are intended to protect other
+        participants' shared records.
+      </p>
+      <p>
+        Profile and post images stored in SportSmack's media service are queued
+        for deletion after the database transaction commits. Failed media deletions
+        are retried automatically. Images hosted by third parties are not deleted
+        by SportSmack's media cleanup process. Encrypted database backups may
+        retain copies of database records until the applicable backup copies expire
+        or are replaced; deletion from active application storage does not mean
+        immediate removal from every backup.
+      </p>
+      <p>
+        Some moderation, security, fraud-prevention, or legal records may be
+        retained where necessary. The provider-specific retention schedule and
+        backup expiry periods are still being verified and must be documented
+        before broad public launch. For privacy questions or requests, contact
+        the address below.
       </p>
 
       <h2 className="section-title">Children</h2>

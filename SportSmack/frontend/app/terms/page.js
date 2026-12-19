@@ -75,6 +75,25 @@ export default function TermsPage() {
         SportSmack as the sole source for time-sensitive decisions.
       </p>
 
+      <h2 className="section-title">Account deletion and shared leagues</h2>
+      <p>
+        You may request account deletion through Account Settings after completing
+        the required password and username confirmation. Posts, comments, Game Hub
+        messages, and related reactions authored by the account are removed as part
+        of the deletion process. Profile and post media stored by SportSmack are
+        queued for deletion, with automatic retries if the media provider is
+        temporarily unavailable. Copies retained in backups may remain until those
+        backups expire or are replaced.
+      </p>
+      <p>
+        Shared fantasy and bracket leagues are preserved when an account is deleted.
+        If you own a shared league, you must transfer ownership to an existing
+        member or participant before deletion can proceed. Account deletion may be
+        blocked if there is no eligible successor or if active fantasy participation
+        or historical league activity cannot safely be detached. SportSmack will not
+        delete a shared league solely because its owner closes an account.
+      </p>
+
       <h2 className="section-title">Availability and changes</h2>
       <p>
         SportSmack may change, suspend, or discontinue features. We work to keep

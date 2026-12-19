@@ -9,6 +9,7 @@ const logger = require('../lib/logger');
 const cache = require('../services/cache');
 const { validateMediaUrlForUser } = require('../services/mediaUrls');
 const safeErrorMetadata = require('../lib/safeErrorMetadata');
+const { extractOwnedMediaObjectKey } = require('../lib/mediaDeletionPolicy');
 
 async function mapWithConcurrency(
   items,
@@ -830,7 +831,7 @@ router.delete('/me', async (req, res) => {
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, username: true, password_hash: true }
+      select: { id: true, username: true, password_hash: true, profile_pic: true }
     });
 
     if (!user) {
@@ -1019,8 +1020,39 @@ router.delete('/me', async (req, res) => {
 
       const authoredPosts = await tx.post.findMany({
         where: { user_id: userId },
-        select: { id: true }
+        select: { id: true, image_url: true }
       });
+
+      // Capture only R2 objects whose origin and owner-scoped key match this
+      // account. The outbox has no User FK, so it survives account deletion.
+      const workerUrl = process.env.MEDIA_WORKER_URL || '';
+      const mediaObjects = new Map();
+      const profileObjectKey = extractOwnedMediaObjectKey(
+        user.profile_pic,
+        userId,
+        workerUrl
+      );
+      if (profileObjectKey) mediaObjects.set(profileObjectKey, 'profile');
+
+      for (const post of authoredPosts) {
+        const objectKey = extractOwnedMediaObjectKey(
+          post.image_url,
+          userId,
+          workerUrl
+        );
+        if (objectKey) mediaObjects.set(objectKey, 'post');
+      }
+
+      if (mediaObjects.size) {
+        await tx.mediaDeletionJob.createMany({
+          data: Array.from(mediaObjects, ([objectKey, purpose]) => ({
+            objectKey,
+            userId,
+            purpose
+          })),
+          skipDuplicates: true
+        });
+      }
       const postIds = authoredPosts.map(post => post.id);
       const commentWhere = postIds.length
         ? { OR: [{ user_id: userId }, { post_id: { in: postIds } }] }
