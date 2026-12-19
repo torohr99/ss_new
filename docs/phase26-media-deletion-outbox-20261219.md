@@ -70,3 +70,10 @@ Do not manually delete R2 objects. No production account, object, migration, or 
 The Worker build containing PR #174's safe TTL diagnostic deployed successfully on staging as `7335acd6-9c63-4cd8-98a7-dea41f119c88`. The diagnostic showed the previous deployment's Redis lock TTL counting down (82 seconds to 2 seconds) after the old container stopped. The new Worker then acquired the lock and logged that it started successfully at 18:28:11 UTC. This is consistent with a stale lock lease expiring normally, not a second active Worker continuously renewing the lock.
 
 The operator's post-image R2 deletion acceptance remains passed. No manual lock deletion, Redis key mutation, or R2 cleanup was performed. The separate profile-picture test and the other retention/legal gates remain outstanding.
+
+
+## Final operator media acceptance — 2026-12-19
+
+The operator confirms that the account-deletion acceptance test included **both** a profile picture and a post image, and both objects were successfully deleted from the Cloudflare staging R2 bucket. This closes the previously outstanding profile-picture acceptance test. No repeat test is requested.
+
+The remaining Phase 26 gates are controlled retry/idempotency verification, broader automated populated-account deletion coverage, documented and operationally verified backup retention/expiry, and qualified legal review.
