@@ -492,3 +492,23 @@ model Invitation {
   @@index([usedAt, revokedAt, expiresAt])
   @@index([createdById, createdAt])
 }
+
+
+// Durable, retryable R2 deletion tasks intentionally have no User foreign key:
+// they must survive the account row being deleted.
+model MediaDeletionJob {
+  id            Int       @id @default(autoincrement())
+  objectKey     String    @unique
+  userId        Int
+  purpose       String
+  status        String    @default("PENDING")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  leaseUntil    DateTime?
+  lastErrorCode String?
+  createdAt     DateTime  @default(now())
+  deletedAt     DateTime?
+
+  @@index([status, nextAttemptAt, createdAt])
+  @@index([status, leaseUntil])
+}
