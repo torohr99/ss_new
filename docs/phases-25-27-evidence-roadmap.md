@@ -398,3 +398,54 @@ Workflow [50524109879](https://github.com/torohr99/ss_new/actions/runs/505241098
 - Phase 26: **92%**
 - Phase 27: **90%**
 - Production remains **NO-GO**. These estimates represent staging work completion, not production certification or a capacity guarantee.
+
+
+### Required staging cleanup for run 50524109879
+
+The active Game Hub job intentionally did not delete test messages. Before another active-chat run, inspect the exact ten records in **staging PostgreSQL only**:
+
+```sql
+SELECT "id", "userId", "content", "createdAt"
+FROM "GameMessage"
+WHERE "gameId" = '401910158'
+  AND LOWER("league") = 'nba'
+  AND "content" IN (
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_001',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_002',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_003',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_004',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_005',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_006',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_007',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_008',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_009',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_010'
+  )
+ORDER BY "content";
+```
+
+Expected result: exactly 10 rows, all from the single approved `loadtest01` account. If the result is not exactly 10 rows from one user, stop and investigate; do not broaden the filter.
+
+After reviewing that result, delete only those ten exact marker rows, additionally constraining by the numeric `userId` shown in the preflight:
+
+```sql
+DELETE FROM "GameMessage"
+WHERE "gameId" = '401910158'
+  AND LOWER("league") = 'nba'
+  AND "userId" = REPLACE_WITH_PREFLIGHT_USER_ID
+  AND "content" IN (
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_001',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_002',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_003',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_004',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_005',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_006',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_007',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_008',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_009',
+    'PHASE25_GAMEHUB_64f2296c82c34e7aaf1d8c33b04404cc_010'
+  )
+RETURNING "id", "content";
+```
+
+Expected result: exactly 10 returned rows. Run only against staging. Do not run if the preflight differs, and never delete messages using a broad prefix-only filter.
