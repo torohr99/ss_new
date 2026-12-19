@@ -22,6 +22,14 @@ async function acquireWorkerLock() {
     );
 
   if (result !== 'OK') {
+    // Report only the remaining TTL, never the lock token or value. This
+    // distinguishes a stale deployment lock from a live lock being renewed
+    // by another worker without exposing any credential or identity.
+    const remainingTtlSeconds = await redis.ttl(LOCK_KEY);
+    console.warn(
+      'Background worker lock is held by another process. ' +
+      JSON.stringify({ remainingTtlSeconds })
+    );
     return false;
   }
 
