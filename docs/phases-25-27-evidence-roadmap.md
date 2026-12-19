@@ -293,3 +293,38 @@ This section supersedes earlier statements in this historical evidence log that 
 - Phase 26: **85%**
 - Phase 27: **85%**
 - Production remains **NO-GO**. These estimates measure completion of the defined staging work, not production certification or a capacity guarantee. No production deployment, migration, configuration change, load test, account deletion or cleanup is authorized by this roadmap.
+
+
+## Follow-up — 2026-12-19 (active Game Hub harness merged; Worker lock expiry confirmed)
+
+### Phase 25 — active Game Hub qualification is now implemented
+
+- PR #176 merged to staging as `df72e6e7a7a06674ce80dc129ff7c94cbd15fb58`.
+- The existing manual Phase 25 workflow now includes a third, staging-only active Game Hub job. It uses the existing `loadtest01` account (no account creation), opens 10 authenticated room sockets, sends one uniquely marked message every 60 seconds during a 10-minute hold, requires zero unexpected disconnects, verifies exactly-once fanout to every room socket, checks the messages persisted in history, and records the replica distribution.
+- The workflow asks for a current supported league and numeric ESPN event ID at dispatch time; the game must be upcoming/live and `loadtest01` must follow one of its teams. The active job runs alongside the bounded 250-VU HTTP and 250 passive-socket jobs under the existing capacity-test concurrency lock.
+- The PR CI and PR staging smoke checks passed. The post-merge staging smoke run [50523745242](https://github.com/torohr99/ss_new/actions/runs/50523745242) was queued at the time of this note.
+- Still required: run the corrected workflow after the post-merge staging checks finish and all deployments are settled; review all three artifacts and synchronized service/generator metrics; remove only the unique test messages using the exact marker emitted in the artifact; run the matched instrumentation comparison and a longer soak; define thresholds and publish the capacity envelope.
+- **Current estimate: 70%.** The active workload implementation is complete; its live staging execution and the other capacity exit criteria are not.
+
+### Phase 26 — Worker lock handoff
+
+- PR #174's staging Worker deployment `7335acd6-9c63-4cd8-98a7-dea41f119c88` on commit `67a17f64b9997dcde3c42842e3e97a7aa2eeada8` reached SUCCESS.
+- The safe TTL diagnostic showed the old Worker deployment's Redis lock lease counting down from 82 seconds to 2 seconds after its container stopped. The new Worker acquired the lock after that stale lease expired and logged `SportSmack worker ... started successfully` at 18:28:11 UTC. This supports a stale deployment lease explanation rather than a continuously renewed lock by a second live Worker.
+- API 2/2, Worker 1/1, PostgreSQL and Redis remained online with no active Railway warnings or pending work.
+- The operator independently confirmed the original post image is absent from staging R2; the successful outbox batch was `examined: 2, claimed: 2, deleted: 2, retried: 0`.
+- Still required: profile-picture deletion acceptance, controlled retry/idempotency evidence, backup-retention/expiry schedule, broader deletion integration coverage and qualified legal review.
+- **Current estimate: 85%.**
+
+### Phase 27 — moderation and launch readiness
+
+- No change to the accepted moderation behavior. PR #173 regression coverage and server-side ADMIN-only denial remain in place.
+- PR #175 records the current evidence and estimates. PR #176 is a Phase 25 harness addition; neither changes moderation authorization or privacy behavior.
+- Still required: role-model decision, external provider/dashboard/CDN/Vercel/Cloudflare analytics and cookie inventory, qualified legal review, complete staging acceptance matrix, operator runbook/rollback exercise and final GO/NO-GO.
+- **Current estimate: 85%.**
+
+### Current estimates (superseding earlier snapshots)
+
+- Phase 25: **70%**
+- Phase 26: **85%**
+- Phase 27: **85%**
+- Production remains **NO-GO**. Passing staging checks and bounded load tests are not production certification or a million-user capacity guarantee.
