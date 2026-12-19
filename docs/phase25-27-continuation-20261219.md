@@ -105,3 +105,12 @@ The operator completed the matched 250-VU staging feed workload with sampling se
 - Phase 25 matched A/B comparison is complete. Remaining: 60-minute soak, controlled restart/recovery, publish capacity envelope and alert/stop thresholds, and validate the updated sanitized workflow once merged.
 
 **Artifact hygiene follow-up:** the original workflow's summary export included k6 setup_data, which contained load-test authentication material. The raw per-request metrics and console log did not contain those values. The workflow is being updated to strip setup_data before artifact upload and retain only sanitized summary data. The existing run artifact 17327740896 should be deleted from the GitHub Actions run after the sanitized workflow change is merged; rotate the GitHub Environment secret SPORTSMACK_LOAD_TEST_SECRET after deleting it. Do not post or copy any artifact contents into issues or comments.
+
+
+## Status correction after PR #182
+
+PR #182 merged to staging as commit 46e0c91eff5cfdda0a11095c9ddffe6d2ac9d48d. The Phase 25 diagnostics workflow now strips k6 setup_data before artifact upload, records console threshold results separately, and requests p99 in the summary. The matched 10-minute A/B comparison is complete (runs 50528041276 and 50530501612).
+
+A guarded 60-minute soak profile is being added to the same workflow. Select `hold_duration=60m`, `condition=diagnostics-disabled`, and `confirmation=true` after the operator confirms the staging API is healthy and the sampling variable is unset/disabled. The workflow has a 90-minute job timeout and retains the staging-only URLs, 250-VU cap, 25 existing load-test accounts, concurrency lock, and sanitized artifact handling.
+
+Remaining Phase 25 gates: 60-minute soak, supervised restart/recovery, and publish the conservative capacity envelope and stop thresholds. The A/B result supports enabling 1-in-500 sampling only if operationally useful, but does not establish capacity beyond the tested 250-VU feed workload.
