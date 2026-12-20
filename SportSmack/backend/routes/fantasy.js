@@ -588,7 +588,8 @@ router.get('/leagues', authenticateToken, async (req, res) => {
           status: true,
           currentPickIndex: true,
           createdAt: true,
-          season: true
+          season: true,
+          _count: { select: { teams: true } }
         }
       });
 
