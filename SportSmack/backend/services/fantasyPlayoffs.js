@@ -59,7 +59,13 @@ async function createPlayoffSeedsIfReady(leagueId, season) {
   // retroactively changing an in-progress season when the feature is deployed.
   const week16Lock = await getFantasyWeekLockTime(season, PLAYOFF_FIRST_WEEK);
   if (!week16Lock || Date.now() >= week16Lock) return false;
-  if (!(await fantasyStats.isWeekComplete(season, REGULAR_SEASON_LAST_WEEK))) return false;
+  const regularSeasonComplete = await cache.getOrSetJson(
+    `fantasy:nfl:week-complete:${season}:${REGULAR_SEASON_LAST_WEEK}`,
+    60,
+    () => fantasyStats.isWeekComplete(season, REGULAR_SEASON_LAST_WEEK),
+    { lockTtlSeconds: 30, waitMs: 100, maxWaitMs: 3000 }
+  );
+  if (!regularSeasonComplete) return false;
 
   const leagueTeamCount = await prisma.fantasyTeam.count({ where: { leagueId } });
   const expectedWeeklyMatchups = Math.floor(leagueTeamCount / 2);
