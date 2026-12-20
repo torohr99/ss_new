@@ -76,14 +76,20 @@ export default function PrivacyPage() {
         sign-in or other features from working.
       </p>
 
-      <h2 className="section-title">Advertising</h2>
+      <h2 className="section-title">Advertising, analytics, and tracking</h2>
       <p>
-        SportSmack is preparing for a possible United States-first advertising
-        program. Third-party advertising, Google AdSense, advertising cookies, and
-        personalized advertising are not represented as active by this policy.
-        If advertising is introduced, this policy and any required consent or
-        preference controls will be updated before ads are enabled. We will identify
-        the advertising vendors and describe their data practices at that time.
+        During the initial pilot, SportSmack will not use third-party advertising,
+        third-party analytics, or third-party tracking services. This includes
+        services such as Google Analytics, Meta Pixel, Google AdSense, and similar
+        advertising or behavioral-tracking tools. SportSmack may use essential
+        first-party cookies or browser storage for authentication, security, and
+        core service functionality. Infrastructure providers may also process
+        operational telemetry and error information needed to deliver, secure,
+        monitor, and troubleshoot the service; this is not visitor profiling or
+        advertising tracking. If third-party advertising,
+        analytics, or tracking is considered in the future, the privacy policy and
+        any required notices or preference controls will be reviewed and updated
+        before those services are enabled.
       </p>
 
       <h2 className="section-title">Retention and account deletion</h2>
