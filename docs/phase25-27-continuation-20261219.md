@@ -137,3 +137,42 @@ The soak artifact contained a 2.55-GB uncompressed per-request k6 JSON stream, w
 1. Supervised controlled restart/recovery exercise, including API health, socket reconnect/rejoin, and persisted Game Hub history.
 2. Publish conservative tested workload envelope and explicit alert/stop thresholds.
 3. Retain explicit limitations: 250-VU feed-only test is not an all-feature capacity or million-concurrent-user claim.
+
+
+## Evidence update — controlled API restart and closeout status (2026-12-20)
+
+### Phase 25
+
+The operator confirmed the controlled restart of the staging API service completed successfully:
+- The staging API health endpoint remained healthy throughout the restart.
+- Both existing Game Hub clients reconnected.
+- Both clients rejoined the Utah Jazz room.
+- The original pre-restart message remained visible after rejoining.
+- A new message could be sent and delivered to both clients.
+
+This closes the controlled service-restart/recovery gate. It is a service-wide restart, not a single-replica restart or proof of isolated replica failover. The conservative workload envelope and proposed warning/stop thresholds are documented in `docs/phase25-capacity-envelope-20261220.md`. Remaining closeout: incorporate those thresholds into the operator monitoring/incident runbook, confirm alert delivery/escalation, and obtain final operator sign-off.
+
+### Phase 26
+
+The operator authorized the existing disposable staging account `test#4` as the permanent deletion target after it is populated with test data. Do not delete any other account. The assistant added route-level regression tests covering:
+- deletion of a populated account's authored posts, comments, likes/reactions, Game Hub messages, friendships, notifications, badges, and related records;
+- profile and authored-post media being queued in the same transaction;
+- transfer of fantasy and bracket league ownership to existing members before account deletion;
+- refusal to delete when the selected fantasy successor is no longer a member;
+- exact-username confirmation and password reauthentication.
+
+These tests complement the existing policy unit tests; they are not a substitute for the authorized live staging deletion using `test#4`. The remaining live test requires the operator to create/confirm the disposable fixture data and complete any login/password step without sharing credentials in chat. Do not read or change Railway secrets. After deletion, verify the account cannot authenticate, the successor owns each shared league, authored content and relationships are removed, and the profile/post images are removed by the outbox Worker.
+
+Still outstanding: controlled Worker retry evidence using a reversible fault-injection method; backup retention/expiry evidence; qualified legal review. Do not deliberately break the live Worker or manually delete R2 objects.
+
+### Phase 27
+
+The operator reconfirmed that:
+- duplicate post, comment, and Game Hub reports are blocked;
+- admin report views and filters behave as expected;
+- non-admin accounts cannot access admin moderation;
+- removed Game Hub messages are hidden from other room members.
+
+Together with the previously accepted report IDs, moderation history, strike ledger, and all-room-member chat visibility, this closes the live staging moderation acceptance matrix for the currently implemented ADMIN-only pilot role. A separate MODERATOR role remains deferred.
+
+Still outstanding: provider-dashboard analytics/cookie/retention inventory; qualified legal review; operator incident-response/moderation escalation/backup-restore/rollback runbooks and a supervised rollback/recovery exercise; final pilot GO/NO-GO. Production remains NO-GO until those gates and explicit operator approval are complete.
