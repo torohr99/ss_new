@@ -218,8 +218,11 @@ async function scoreActiveLeagues() {
             item.weekNumber
           );
 
+          // Avoid playoff database/ESPN work during the first 14 weeks.
           // Create the first postseason round before Week 16 scoring begins.
-          await advanceFantasyPlayoffs(item.leagueId, item.season);
+          if (item.weekNumber >= 15) {
+            await advanceFantasyPlayoffs(item.leagueId, item.season);
+          }
 
           await fantasyStats.scoreLeagueWeek(
             item.leagueId,
@@ -228,7 +231,9 @@ async function scoreActiveLeagues() {
           );
 
           // Once the previous round is final, create the next round.
-          await advanceFantasyPlayoffs(item.leagueId, item.season);
+          if (item.weekNumber >= 15) {
+            await advanceFantasyPlayoffs(item.leagueId, item.season);
+          }
         } catch (error) {
           console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
         }
