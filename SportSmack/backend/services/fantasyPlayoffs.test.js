@@ -1,8 +1,11 @@
 const assert = require('node:assert/strict');
 const {
-  getPlayoffQualifierCount, nextPowerOfTwo, buildOpeningRound, buildNextRound, winnerOf
+  isLeagueAtCapacity, getPlayoffQualifierCount, nextPowerOfTwo, buildOpeningRound, buildNextRound, winnerOf
 } = require('./fantasyPlayoffBracket');
 
+assert.equal(isLeagueAtCapacity(9), false);
+assert.equal(isLeagueAtCapacity(10), true);
+assert.equal(isLeagueAtCapacity(11), true);
 assert.equal(getPlayoffQualifierCount(10), 6);
 assert.equal(getPlayoffQualifierCount(9), 5);
 assert.equal(getPlayoffQualifierCount(8), 5);
