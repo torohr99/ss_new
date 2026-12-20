@@ -168,6 +168,7 @@ jobs:
       - name: Check fantasy league capacity and playoff rules
         run: |
           node --check services/fantasyPlayoffs.js
+          node --check services/fantasyScheduler.js
           node --check services/fantasyPlayoffBracket.js
           node --check routes/fantasy.js
           npm run test:fantasy
