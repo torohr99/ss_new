@@ -190,15 +190,15 @@ test('does not delete the account when the fantasy ownership transfer target is 
   assert.equal(calls.some(call => call.name === 'user.delete'), false);
 });
 
-test('requires exact username confirmation and a valid password before mutation', async () => {
+test('rejects an incorrect password before mutation', async () => {
   const { prisma, calls } = createTransactionFixture();
   const handler = loadDeletionHandler({ prisma, comparePassword: async () => false });
   const res = responseRecorder();
   await handler({
     user: { id: 42 },
-    body: { password: 'wrong-password', confirmation: 'not-test#4' }
+    body: { password: 'wrong-password', confirmation: 'test#4' }
   }, res);
-  assert.equal(res.statusCode, 400);
-  assert.equal(res.body.code, 'USERNAME_CONFIRMATION_REQUIRED');
+  assert.equal(res.statusCode, 401);
+  assert.equal(res.body.code, 'INVALID_PASSWORD');
   assert.equal(calls.length, 0);
 });
