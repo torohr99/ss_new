@@ -1,11 +1,7 @@
 const assert = require('node:assert/strict');
 const {
-  getPlayoffQualifierCount,
-  nextPowerOfTwo,
-  buildOpeningRound,
-  buildNextRound,
-  winnerOf
-} = require('./fantasyPlayoffs');
+  getPlayoffQualifierCount, nextPowerOfTwo, buildOpeningRound, buildNextRound, winnerOf
+} = require('./fantasyPlayoffBracket');
 
 assert.equal(getPlayoffQualifierCount(10), 6);
 assert.equal(getPlayoffQualifierCount(9), 5);
@@ -42,4 +38,4 @@ assert.deepEqual(winnerOf({
   homeSeed: 2, awaySeed: 3
 }), { teamId: 20, seed: 2 });
 
-console.log('fantasyPlayoffs tests passed.');
+console.log('fantasyPlayoffBracket tests passed.');
