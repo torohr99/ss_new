@@ -30,7 +30,7 @@
     "test:metrics": "node --test tests/metrics.js",
     "test:invitations": "node --test tests/invitationRoutes.js",
     "test:moderation-reports": "node --test tests/moderationReportRoutes.js",
-    "test:account-deletion": "node --test tests/accountDeletionPolicy.js",
+    "test:account-deletion": "node --test tests/accountDeletionPolicy.js tests/accountDeletionRoute.test.js",
     "test:media-deletion": "node --test tests/mediaDeletionPolicy.js tests/mediaDeletionQueue.js",
     "test:fantasy": "node --test services/fantasyPlayoffs.test.js"
   },
