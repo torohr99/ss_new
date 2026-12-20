@@ -83,8 +83,10 @@ export default function PrivacyPage() {
         services such as Google Analytics, Meta Pixel, Google AdSense, and similar
         advertising or behavioral-tracking tools. SportSmack may use essential
         first-party cookies or browser storage for authentication, security, and
-        core service functionality, and its infrastructure providers may process
-        technical information as described above. If third-party advertising,
+        core service functionality. Infrastructure providers may also process
+        operational telemetry and error information needed to deliver, secure,
+        monitor, and troubleshoot the service; this is not visitor profiling or
+        advertising tracking. If third-party advertising,
         analytics, or tracking is considered in the future, the privacy policy and
         any required notices or preference controls will be reviewed and updated
         before those services are enabled.
