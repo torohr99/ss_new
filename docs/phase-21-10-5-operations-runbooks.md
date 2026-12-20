@@ -165,3 +165,24 @@ Stop new onboarding and load generation first. Preserve timestamps, deployment I
 6. For credible threats, suspected exploitation, privacy exposure, or an incident affecting multiple users, preserve only the minimum necessary evidence, escalate to the designated operator, and consider pausing the affected feature while the issue is assessed.
 7. Do not copy private user content, personal data, credentials, or signed media URLs into public issue trackers or general incident notes.
 8. Record the incident timestamp, report ID, action, operator, and verification result without reproducing unnecessary user content.
+
+
+## 12. Staging deployment rollback and recovery rehearsal
+
+A staging rollback/redeploy rehearsal was previously completed and recorded in \`docs/phase-24-production-launch-readiness.md\`:
+- Staging API was rolled back to a previously successful deployment on commit \`2fcc623b359afdabec81a1936dd01980a15bab74\`.
+- The API was then redeployed from the latest staging commit.
+- Post-recovery dependency status returned \`status=OK\`, \`database=OK\`, and \`redis=OK\`.
+- This verified application deployment rollback/recovery and dependency health. It did not exercise database restore, PITR, or recovery from data corruption.
+
+For a future **staging-only** rehearsal:
+1. Record the current staging API and Worker deployment IDs, commit SHAs, health responses, and active migration status.
+2. Identify a previously successful staging deployment and verify that its application code is compatible with the current database schema. Never roll back code across a destructive/incompatible migration.
+3. Confirm no active load test, account deletion, media deletion batch, or other operator test is in progress.
+4. Obtain explicit operator approval before initiating the rollback.
+5. Roll back only the intended staging application service; do not roll back PostgreSQL or Redis as part of an application rollback.
+6. Verify API \`/health\`, \`/api/status\`, login, feed, Game Hub room join/reconnect/history, and the specific feature involved in the rehearsal.
+7. Redeploy the current approved staging commit and repeat the same smoke checks.
+8. Record both deployment IDs/SHAs, timestamps, health results, and any user-visible impact.
+
+Do not perform this rehearsal against production. A database restore is a separate, destructive recovery procedure and requires its own approved isolated target, verified backup, restore validation, and explicit operator authorization.
