@@ -213,16 +213,17 @@ async function scoreActiveLeagues() {
            * Generate matchups only when the league
            * does not already have them.
            */
-          await generateMissingMatchups(
-            item.leagueId,
-            item.weekNumber
-          );
-
-          // Avoid playoff database/ESPN work during the first 14 weeks.
-          // Create the first postseason round before Week 16 scoring begins.
+          // Create a qualifying bracket before any Week 16 fixture can
+          // be generated. Existing/in-progress seasons remain regular-season.
           if (item.weekNumber >= 15) {
             await advanceFantasyPlayoffs(item.leagueId, item.season);
           }
+
+          await generateMissingMatchups(
+            item.leagueId,
+            item.weekNumber,
+            item.season
+          );
 
           await fantasyStats.scoreLeagueWeek(
             item.leagueId,
@@ -317,10 +318,22 @@ const {
 
 async function generateMissingMatchups(
   leagueId,
-  weekNumber
+  weekNumber,
+  season
 ) {
-  // Weeks 16-18 are reserved for the fantasy postseason.
-  if (weekNumber >= 16) return;
+  if (weekNumber >= 16) {
+    const [seedCount, teamCount] = await Promise.all([
+      prisma.fantasyPlayoffSeed.count({ where: { leagueId } }),
+      prisma.fantasyTeam.count({ where: { leagueId } })
+    ]);
+    if (seedCount > 0) return;
+
+    // Before Week 16 kickoff, wait for Week 15 standings to finalize and
+    // let the playoff service create seeds. If Week 16 has already started,
+    // preserve the legacy regular-season schedule instead of dropping games.
+    const week16Lock = await require('./fantasySchedule').getFantasyWeekLockTime(season, 16);
+    if (teamCount >= 6 && week16Lock && Date.now() < week16Lock) return;
+  }
   await generateWeeklyMatchups(leagueId, weekNumber);
 }
 
