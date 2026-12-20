@@ -1,6 +1,10 @@
 const MAX_LEAGUE_TEAMS = 10;
 const PLAYOFF_PERCENT = 0.6;
 
+function isLeagueAtCapacity(teamCount) {
+  return Number(teamCount) >= MAX_LEAGUE_TEAMS;
+}
+
 function getPlayoffQualifierCount(teamCount) {
   const count = Number(teamCount);
   if (!Number.isInteger(count) || count < 6 || count > MAX_LEAGUE_TEAMS) return 0;
@@ -51,6 +55,6 @@ function winnerOf(matchup) {
 }
 
 module.exports = {
-  MAX_LEAGUE_TEAMS, PLAYOFF_PERCENT, getPlayoffQualifierCount,
+  MAX_LEAGUE_TEAMS, PLAYOFF_PERCENT, isLeagueAtCapacity, getPlayoffQualifierCount,
   nextPowerOfTwo, buildOpeningRound, buildNextRound, winnerOf
 };
