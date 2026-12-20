@@ -233,7 +233,7 @@ async function scoreActiveLeagues() {
           );
 
           // Once the previous round is final, create the next round.
-          if (item.weekNumber >= 15) {
+          if (item.weekNumber >= 15 && weekComplete) {
             await advanceFantasyPlayoffs(item.leagueId, item.season);
           }
         } catch (error) {
