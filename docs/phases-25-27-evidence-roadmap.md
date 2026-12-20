@@ -484,3 +484,38 @@ This section supersedes prior estimates and open acceptance items where they con
 - Phase 27: **94%**
 
 **Production remains NO-GO.** No production deployment, migration, data mutation, load test, or rollout is authorized by these staging results. The initial 25-person pilot cap remains the only approved audience envelope; the tested 250-VU feed and 250 passive-socket points must not be represented as a maximum concurrent-user capacity or as evidence of millions of users.
+
+
+## Superseding operator update — 2026-12-20 (populated test#4 preview)
+
+This update supersedes earlier completion percentages and open live-acceptance descriptions where they conflict.
+
+### Phase 25 — 95%
+
+- Completed: matched diagnostics A/B, 250-VU feed-only 60-minute soak, mixed feed/passive-socket/active-Game-Hub workload, sanitized artifacts and threshold evidence, staging API restart/reconnect/history acceptance, and documented conservative capacity/stop thresholds.
+- The staging Railway observability dashboard was inspected. It contains CPU/memory panels, per-replica API CPU/memory, PostgreSQL/Redis/Worker panels, API HTTP p95 and response-class panels.
+- **No Railway observability monitors are currently configured in this staging environment, and no Railway project webhooks are configured.** Thus the documented warning/stop thresholds are not confirmed as active notifications. An existing uptime check of `/health` is not a substitute for latency, error-rate, resource, database, socket, or media-backlog alerts.
+- Remaining: operator must configure and test alert delivery/escalation using a supported alerting path, record the responder/backup responder, and sign off. Isolated single-replica failover remains untested and is not claimed.
+
+### Phase 26 — 93%
+
+- Completed: transactional account-deletion route and policy tests; shared fantasy/bracket league ownership-transfer safeguards; retryable media outbox; Worker retry/backoff, idempotent delete, and expired-lease reclaim automated tests; staging profile/post image deletion confirmed; populated-account route-level regression tests.
+- The operator has now populated the authorized staging deletion target `test#4` with a profile picture, an authored post with a picture, a comment, a Game Hub message in the Utah Jazz room, and post interaction by `test#3`. The accounts are friends. A fantasy league named `test league` is owned by `test#4`, with `test#3` as an existing member.
+- The deletion preview reports **2 posts, 2 comments, and 2 Game Hub messages**; it offers `test#3` as the existing fantasy member to receive ownership of `test league`. It reports **no bracket leagues owned by test#4**; therefore this live fixture does not exercise bracket transfer.
+- **No deletion has yet been performed.** The operator must review the preview and complete the irreversible deletion through the site using password reauthentication and exact username confirmation. Never request or handle the password in chat.
+- Remaining: secure website deletion and post-delete verification (login denial, cleanup, preserved/transferred league, media outbox completion); controlled reversible Worker retry evidence; Cloudflare R2 backup retention/expiry evidence; qualified legal review.
+- The March Madness bracket page's indefinite loading state is deferred by operator request until after real-world deployment. Track separately; do not treat it as validated or silently mark it fixed.
+
+### Phase 27 — 94%
+
+- Completed: live staging acceptance for duplicate report blocking across posts/comments/Game Hub, admin report views and filters, non-admin moderation denial, removed chat hidden from other room members, room visibility, report IDs/history, and strike-ledger behavior. ADMIN-only moderation remains the approved initial-pilot model.
+- Remaining: provider analytics/cookie/retention inventory, qualified legal review, alert/incident and backup-restore/rollback readiness, final pilot GO/NO-GO. Provider inventory and legal review are shared dependencies with Phases 25–26.
+- PR #165 (evidence inventory) and PR #166 (fantasy friend invitations) are merged. The separate invitation-notification interaction has not been explicitly live-accepted; the user's successful league member addition validates the join/member path, not necessarily the notification invitation path.
+
+### Current estimates
+
+- Phase 25: **95%**
+- Phase 26: **93%**
+- Phase 27: **94%**
+
+Production remains **NO-GO**. No production deployment, migration, data mutation, load test, or rollout is authorized. The initial pilot audience remains capped at 25; staging load results do not establish millions of concurrent users.
