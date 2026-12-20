@@ -57,6 +57,14 @@ const STARTER_LIMITS = {
 
 const FLEX_LIMIT = 1;
 const MAX_ROSTER_SIZE = 15;
+const MAX_FANTASY_LEAGUE_TEAMS = 10;
+const FANTASY_PLAYOFF_PERCENT = 0.6;
+const FANTASY_REGULAR_SEASON_LAST_WEEK = 15;
+
+function getFantasyPlayoffQualifierCount(teamCount) {
+  if (!Number.isInteger(teamCount) || teamCount < 6) return 0;
+  return Math.min(teamCount, Math.round(teamCount * FANTASY_PLAYOFF_PERCENT));
+}
 
 const FANTASY_PLAYER_SELECT = {
   id: true,
@@ -390,6 +398,8 @@ router.post('/league/:id/invite-friends', authenticateToken, async (req, res) =>
     const league = await prisma.fantasyLeague.findUnique({ where: { id: leagueId } });
     if (!league || league.ownerId !== req.user.id) return res.status(403).json({ error: 'League owner required' });
     if (league.status !== 'PREDRAFT') return res.status(400).json({ error: 'League is no longer accepting teams' });
+    const teamCount = await prisma.fantasyTeam.count({ where: { leagueId } });
+    if (teamCount >= MAX_FANTASY_LEAGUE_TEAMS) return res.status(409).json({ error: 'This league is full (10 of 10 teams).' });
     const friendship = await prisma.friendship.findFirst({ where: { status: 'ACCEPTED', OR: [
       { user_id: req.user.id, friend_id: friendId }, { user_id: friendId, friend_id: req.user.id }
     ] } });
@@ -777,24 +787,44 @@ router.post(
         });
       }
 
-      const team =
-        await prisma.fantasyTeam.create({
+      const team = await prisma.$transaction(async tx => {
+        const memberCount = await tx.fantasyTeam.count({ where: { leagueId } });
+        if (memberCount >= MAX_FANTASY_LEAGUE_TEAMS) {
+          const error = new Error('This league is full (10 of 10 teams).');
+          error.code = 'FANTASY_LEAGUE_FULL';
+          throw error;
+        }
+        const alreadyJoined = await tx.fantasyTeam.findFirst({
+          where: { leagueId, userId: req.user.id },
+          select: { id: true }
+        });
+        if (alreadyJoined) {
+          const error = new Error('Already in this league');
+          error.code = 'FANTASY_ALREADY_JOINED';
+          throw error;
+        }
+        return tx.fantasyTeam.create({
           data: {
             leagueId,
             userId: req.user.id,
-            name:
-              teamName ||
-              `${req.user.username}'s Team`
+            name: teamName || `${req.user.username}'s Team`
           }
         });
+      }, { isolationLevel: 'Serializable' });
 
       res.json(team);
     } catch (err) {
+      if (err?.code === 'FANTASY_LEAGUE_FULL') {
+        return res.status(409).json({ error: err.message });
+      }
+      if (err?.code === 'FANTASY_ALREADY_JOINED') {
+        return res.status(409).json({ error: err.message });
+      }
+      if (err?.code === 'P2034') {
+        return res.status(409).json({ error: 'League membership changed at the same time. Please try joining again.' });
+      }
       console.error(safeErrorMetadata(err));
-
-      res.status(500).json({
-        error: 'Failed to join league'
-      });
+      res.status(500).json({ error: 'Failed to join league' });
     }
   }
 );
@@ -878,7 +908,9 @@ router.get(
                     awayTeamId: true,
                     homeScore: true,
                     awayScore: true,
-                    status: true
+                    status: true,
+                    isPlayoff: true,
+                    playoffRound: true
                   }
                 },
           
@@ -894,7 +926,9 @@ router.get(
                     awayTeamId: true,
                     homeScore: true,
                     awayScore: true,
-                    status: true
+                    status: true,
+                    isPlayoff: true,
+                    playoffRound: true
                   }
                 }
               }
@@ -917,8 +951,14 @@ router.get(
                 awayTeamId: true,
                 homeScore: true,
                 awayScore: true,
-                status: true
+                status: true,
+                isPlayoff: true,
+                playoffRound: true
               }
+            },
+            playoffSeeds: {
+              orderBy: { seed: 'asc' },
+              select: { seed: true, teamId: true }
             }
           }
         });
@@ -1016,7 +1056,10 @@ router.get(
       res.json({
         ...league,
         teams: teamsWithPlayerScores,
-        currentFantasyWeek: currentWeek
+        currentFantasyWeek: currentWeek,
+        maxTeams: MAX_FANTASY_LEAGUE_TEAMS,
+        playoffQualifierPercent: FANTASY_PLAYOFF_PERCENT,
+        playoffStartsWeek: 16
       });
     } catch (err) {
       console.error('League details error:', safeErrorMetadata(err));
@@ -2458,7 +2501,8 @@ router.get(
 
               prisma.fantasyMatchup.findMany({
                 where: {
-                  leagueId
+                  leagueId,
+                  isPlayoff: false
                 },
                 select: {
                   homeTeamId: true,
@@ -2473,7 +2517,8 @@ router.get(
                 where: {
                   team: {
                     leagueId
-                  }
+                  },
+                  weekNumber: { lte: FANTASY_REGULAR_SEASON_LAST_WEEK }
                 },
                 select: {
                   teamId: true,
@@ -2596,13 +2641,18 @@ router.get(
                 );
               }
 
-              return (
-                b.totalPoints -
-                a.totalPoints
-              );
+              if (b.totalPoints !== a.totalPoints) {
+                return b.totalPoints - a.totalPoints;
+              }
+              return a.teamId - b.teamId;
             });
 
-            return result;
+            const playoffQualifierCount = getFantasyPlayoffQualifierCount(result.length);
+            return result.map((team, index) => ({
+              ...team,
+              playoffSeed: index < playoffQualifierCount ? index + 1 : null,
+              playoffQualified: index < playoffQualifierCount
+            }));
           },
           {
             lockTtlSeconds: 15,
