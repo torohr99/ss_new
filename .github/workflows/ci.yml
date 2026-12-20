@@ -165,6 +165,13 @@ jobs:
           node --check scripts/phase22SocketLoad.js
           npm run test:socket
 
+      - name: Check fantasy league capacity and playoff rules
+        run: |
+          node --check services/fantasyPlayoffs.js
+          node --check services/fantasyPlayoffBracket.js
+          node --check routes/fantasy.js
+          npm run test:fantasy
+
       - name: Apply all migrations to disposable PostgreSQL
         run: npx prisma migrate deploy --schema prisma/schema.postgres.prisma
 
