@@ -275,7 +275,9 @@ model FantasyTeam {
   weeklyScores       FantasyWeeklyScore[]
 
   
-  playoffSeeds FantasyPlayoffSeed[]@@index([leagueId])
+  playoffSeeds FantasyPlayoffSeed[]
+
+  @@index([leagueId])
   @@index([userId])
 }
 
