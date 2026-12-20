@@ -265,7 +265,8 @@ model FantasyLeague {
   owner        User                 @relation("LeagueOwner", fields: [ownerId], references: [id])
   teams        FantasyTeam[]
   
-  playoffSeeds FantasyPlayoffSeed[]draftPicks   FantasyDraftPick[]
+  playoffSeeds FantasyPlayoffSeed[]
+  draftPicks   FantasyDraftPick[]
   matchups     FantasyMatchup[]
   transactions FantasyTransaction[]
   waiverClaims FantasyWaiverClaim[]
@@ -289,7 +290,8 @@ model FantasyTeam {
   players            FantasyTeamPlayer[]
   weeklyScores       FantasyWeeklyScore[]
   
-  playoffSeeds FantasyPlayoffSeed[]homeMatchups       FantasyMatchup[]     @relation("HomeMatchups")
+  playoffSeeds FantasyPlayoffSeed[]
+  homeMatchups       FantasyMatchup[]     @relation("HomeMatchups")
   awayMatchups       FantasyMatchup[]     @relation("AwayMatchups")
   transactions       FantasyTransaction[]
   waiverClaims       FantasyWaiverClaim[]
