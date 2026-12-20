@@ -1,6 +1,8 @@
 ALTER TABLE "FantasyMatchup"
   ADD COLUMN "isPlayoff" BOOLEAN NOT NULL DEFAULT false,
-  ADD COLUMN "playoffRound" INTEGER;
+  ADD COLUMN "playoffRound" INTEGER,
+  ADD COLUMN "homeSeed" INTEGER,
+  ADD COLUMN "awaySeed" INTEGER;
 
 CREATE TABLE "FantasyPlayoffSeed" (
   "id" SERIAL NOT NULL,
