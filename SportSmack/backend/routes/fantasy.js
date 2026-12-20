@@ -2503,7 +2503,8 @@ router.get(
               prisma.fantasyMatchup.findMany({
                 where: {
                   leagueId,
-                  isPlayoff: false
+                  isPlayoff: false,
+                  weekNumber: { lte: FANTASY_REGULAR_SEASON_LAST_WEEK }
                 },
                 select: {
                   homeTeamId: true,
@@ -2831,11 +2832,11 @@ router.post(
         !Number.isInteger(leagueId) ||
         !Number.isInteger(weekNumber) ||
         weekNumber < 1 ||
-        weekNumber > 18
+        weekNumber > 15
       ) {
         return res.status(400).json({
           error:
-            'Invalid league or week number.'
+            'Regular-season matchup generation is limited to Weeks 1–15; playoff weeks are generated automatically.'
         });
       }
       
