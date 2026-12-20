@@ -24,13 +24,7 @@ function loadDeletionHandler({ prisma, comparePassword = async () => true }) {
     ['../services/cache', {}],
     ['../services/mediaUrls', { validateMediaUrlForUser: () => true }],
     ['../lib/safeErrorMetadata', error => ({ name: error?.name || 'Error' })],
-    ['../services/mediaDeletionPolicy', {
-      extractOwnedMediaObjectKey(url, userId) {
-        if (url === 'https://media.test/42/profile.jpg') return String(userId) + '/profile.jpg';
-        if (url === 'https://media.test/42/post.jpg') return String(userId) + '/post.jpg';
-        return null;
-      }
-    }]
+    ['../lib/mediaDeletionPolicy', require('../lib/mediaDeletionPolicy')]
   ]);
   const originalLoad = Module._load;
   Module._load = function(request, parent, isMain) {
@@ -106,7 +100,7 @@ function createTransactionFixture({ fantasyLeagues = [], bracketLeagues = [], fa
   const prisma = {
     user: {
       async findUnique() {
-        return { id: 42, username: 'test#4', password_hash: 'hash', profile_pic: 'https://media.test/42/profile.jpg' };
+        return { id: 42, username: 'test#4', password_hash: 'hash', profile_pic: 'https://media.test/42/123e4567-e89b-12d3-a456-426614174000.jpg' };
       }
     },
     async $transaction(callback) { return callback(tx); }
@@ -118,7 +112,7 @@ test('deletes a populated disposable account transactionally while transferring 
   const { prisma, calls } = createTransactionFixture({
     fantasyLeagues: [{ id: 7, name: 'Shared fantasy', teams: [{ userId: 43 }] }],
     bracketLeagues: [{ id: 'bracket-7', name: 'Shared bracket', picks: [{ userId: 44 }] }],
-    authoredPosts: [{ id: 101, image_url: 'https://media.test/42/post.jpg' }]
+    authoredPosts: [{ id: 101, image_url: 'https://media.test/42/123e4567-e89b-12d3-a456-426614174001.webp' }]
   });
   const handler = loadDeletionHandler({ prisma });
   const req = {
@@ -131,7 +125,14 @@ test('deletes a populated disposable account transactionally while transferring 
     }
   };
   const res = responseRecorder();
-  await handler(req, res);
+  const originalWorkerUrl = process.env.MEDIA_WORKER_URL;
+  process.env.MEDIA_WORKER_URL = 'https://media.test';
+  try {
+    await handler(req, res);
+  } finally {
+    if (originalWorkerUrl === undefined) delete process.env.MEDIA_WORKER_URL;
+    else process.env.MEDIA_WORKER_URL = originalWorkerUrl;
+  }
 
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.body, { message: 'Account deleted successfully.' });
@@ -143,8 +144,8 @@ test('deletes a populated disposable account transactionally while transferring 
 
   const media = calls.find(call => call.name === 'mediaDeletionJob.createMany');
   assert.deepEqual(media.args.data, [
-    { objectKey: '42/profile.jpg', userId: 42, purpose: 'profile' },
-    { objectKey: '42/post.jpg', userId: 42, purpose: 'post' }
+    { objectKey: '42/123e4567-e89b-12d3-a456-426614174000.jpg', userId: 42, purpose: 'profile' },
+    { objectKey: '42/123e4567-e89b-12d3-a456-426614174001.webp', userId: 42, purpose: 'post' }
   ]);
   const comments = calls.find(call => call.name === 'comment.deleteMany');
   assert.deepEqual(comments.args.where, { OR: [{ user_id: 42 }, { post_id: { in: [101] } }] });
