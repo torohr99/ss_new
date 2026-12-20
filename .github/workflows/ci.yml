@@ -118,6 +118,7 @@ jobs:
           node --check services/mediaDeletionQueue.js
           node --check lib/mediaDeletionPolicy.js
           npm run test:media-deletion
+          node --check scripts/phase26WorkerRetryAcceptance.js
 
       - name: Check background worker
         run: node --check worker.js
