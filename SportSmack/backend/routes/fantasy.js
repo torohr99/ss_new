@@ -1521,6 +1521,10 @@ router.get(
             homeScore: true,
             awayScore: true,
             status: true,
+            isPlayoff: true,
+            playoffRound: true,
+            homeSeed: true,
+            awaySeed: true,
       
             homeTeam: {
               select: {
