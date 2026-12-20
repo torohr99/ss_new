@@ -1128,6 +1128,11 @@ export default function LeaguePage({ params }) {
                 key={matchup.id}
                 className="fantasy-matchup-card"
               >
+                {matchup.isPlayoff && (
+                  <div style={{ marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
+                    Fantasy playoff · Round {matchup.playoffRound}
+                  </div>
+                )}
                 <div className="fantasy-matchup-teams">
                   <div className="fantasy-matchup-team">
                     <div className="fantasy-matchup-team-name">
