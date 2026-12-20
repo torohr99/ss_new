@@ -207,3 +207,14 @@ Before pilot sign-off, the operator must:
 5. Record the configured rules, notification destinations (without secrets), test time, and acknowledgment result in the launch evidence.
 
 Do not add a paid plan or provider without operator approval. Until the above is completed, Phase 25 alert delivery is **not verified**, and pilot expansion must remain paused at the approved 25-person cap.
+
+
+## Operator closeout update — 2026-12-20
+
+The operator confirms that UptimeRobot sends notifications for the staging API `/health` check. This closes health-endpoint notification delivery only; it does not establish alerting for API latency/5xx rates, CPU/memory saturation, database pressure, socket health, or media deletion backlog.
+
+Vercel project inspection found Web Analytics disabled (`webAnalytics.enabledAt` is empty). The staging frontend package manifest does not include `@vercel/analytics` or `@vercel/speed-insights`. The connected Vercel project API does not expose a Speed Insights enabled-state field, so that setting remains unverified. Static repository searches did not find Google Analytics/gtag, Meta Pixel, or cookie-consent implementation references; this is not a substitute for a browser/runtime cookie audit.
+
+The operator also confirms successful staging API service restart recovery: API health remained healthy, both Game Hub clients reconnected, both rejoined the Utah Jazz room, and the original persisted message remained visible. This validates service-level restart recovery, not isolated single-replica failover.
+
+Remaining Phase 25 alert gate: choose and configure alert coverage beyond `/health`, confirm delivery to the primary and backup responders, and record a safe test notification. Do not enable paid features or add a provider without operator approval.
