@@ -519,3 +519,41 @@ This update supersedes earlier completion percentages and open live-acceptance d
 - Phase 27: **94%**
 
 Production remains **NO-GO**. No production deployment, migration, data mutation, load test, or rollout is authorized. The initial pilot audience remains capped at 25; staging load results do not establish millions of concurrent users.
+
+
+## Superseding operator closeout update — 2026-12-20 (post-deletion and provider inspection)
+
+This update supersedes the earlier `test#4` preview-only status and updates provider inventory based on operator confirmation and read-only Vercel inspection.
+
+### Phase 25 — 95%
+
+- Completed: 250-VU 60-minute staging feed soak; mixed workload and socket/Game Hub evidence; sanitized artifacts; documented capacity/stop thresholds; staging API service restart with health continuously healthy, both clients reconnecting/rejoining, and persisted Game Hub history confirmed.
+- UptimeRobot sends notifications for the staging API `/health` check.
+- Railway dashboard visibility exists, but the staging Railway environment has zero configured monitors and the Railway project has zero configured webhooks. The existing `/health` notification does not cover latency, 5xx rate, resource saturation, DB pressure, socket health, or media deletion backlog.
+- Remaining: configure and test alerting beyond `/health`, confirm primary and backup responder delivery/escalation, and sign off. Isolated single-replica failover remains untested and is not claimed.
+
+### Phase 26 — 96%
+
+- Completed: transactional deletion route and automated policy tests; shared fantasy/bracket league ownership-transfer safeguards; media deletion outbox and Worker retry/idempotency/lease-reclaim automated tests; prior staging post/profile image deletion acceptance; populated-account deletion acceptance.
+- The operator confirms `test#4` was permanently deleted through the staging website; the account can no longer log in. `test league` remains and ownership was successfully transferred to existing member `test#3`. Both the profile image and authored post image disappeared from the Cloudflare R2 media bucket.
+- The deletion preview showed 2 posts, 2 comments, and 2 Game Hub messages; the owned fantasy league and eligible successor were correctly shown. No bracket league was owned by this fixture, so live bracket transfer was not exercised; automated coverage remains.
+- Cloudflare `database-backups/` lifecycle rule to delete objects after 30 days is enabled; incomplete multipart uploads are aborted after 7 days. The generic bucket-wide uploaded-object expiry setting is not enabled. The configured prefix-scoped lifecycle rule is the relevant backup retention policy; actual 30-day expiry execution has not yet been observed.
+- Cloudflare Worker analytics and error monitoring are enabled for the media Worker and the Worker was redeployed successfully.
+- Remaining: live controlled Worker retry/reclaim acceptance, qualified legal/privacy review, and final operator sign-off. Do not repeat deletion or manually delete R2 objects.
+- The March Madness bracket page loading issue is explicitly deferred until after deployment for real-world users, per operator direction.
+
+### Phase 27 — 95%
+
+- Completed: live staging acceptance for duplicate report blocking across posts/comments/Game Hub, admin report views/filters, non-admin moderation denial, removed chat hidden from other room members, report IDs/history, room visibility, and strike-ledger behavior. ADMIN-only moderation remains the approved initial-pilot model.
+- Vercel project inspection: Web Analytics is disabled (`webAnalytics.enabledAt` is empty). The staging frontend dependency manifest does not include `@vercel/analytics` or `@vercel/speed-insights`. The available Vercel project API does not expose Speed Insights enabled state, so it remains unverified.
+- Static repository searches did not find Google Analytics/gtag, Meta Pixel, or cookie-consent implementation references. This is not a complete browser/runtime audit of cookies, third-party embeds, scripts, or data retention.
+- Remaining: browser/runtime cookie and third-party script audit; confirm Speed Insights status in the Vercel dashboard; qualified legal/privacy review; complete operational alerting and incident/backup-restore/rollback sign-off; final pilot GO/NO-GO.
+- PR #165 and PR #166 are merged. The March Madness loading issue remains deferred by operator request.
+
+### Current estimates
+
+- Phase 25: **95%**
+- Phase 26: **96%**
+- Phase 27: **95%**
+
+Production remains **NO-GO**. No production deployment, migration, data mutation, load test, or rollout is authorized. The approved initial pilot audience remains capped at 25. The 250-VU staging feed and 250 passive-socket results are not a maximum concurrency guarantee and do not establish readiness for millions of concurrent users.
