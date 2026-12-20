@@ -88,6 +88,7 @@ export default function PrivacyPage() {
         analytics, or tracking is considered in the future, the privacy policy and
         any required notices or preference controls will be reviewed and updated
         before those services are enabled.
+      </p>
 
       <h2 className="section-title">Retention and account deletion</h2>
       <p>
