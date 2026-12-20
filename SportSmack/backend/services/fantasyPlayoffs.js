@@ -105,7 +105,7 @@ async function createPlayoffSeedsIfReady(leagueId, season) {
 }
 
 async function advanceFantasyPlayoffs(leagueId, season) {
-  const lock = await cache.acquireLock(`fantasy:playoffs:${leagueId}`, 30);
+  const lock = await cache.acquireLock(`fantasy:playoffs:${leagueId}`, 120);
   if (!lock) return;
   try {
     const league = await prisma.fantasyLeague.findUnique({
