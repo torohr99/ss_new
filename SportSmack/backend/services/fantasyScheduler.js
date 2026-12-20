@@ -14,7 +14,8 @@ const {
 } = require('./fantasySeasonSync');
 
 const {
-  getCurrentFantasyWeek
+  getCurrentFantasyWeek,
+  getFantasyWeekLockTime
 } = require('./fantasySchedule');
 const { advanceFantasyPlayoffs } = require('./fantasyPlayoffs');
 
@@ -331,7 +332,7 @@ async function generateMissingMatchups(
     // Before Week 16 kickoff, wait for Week 15 standings to finalize and
     // let the playoff service create seeds. If Week 16 has already started,
     // preserve the legacy regular-season schedule instead of dropping games.
-    const week16Lock = await require('./fantasySchedule').getFantasyWeekLockTime(season, 16);
+    const week16Lock = await getFantasyWeekLockTime(season, 16);
     if (teamCount >= 6 && week16Lock && Date.now() < week16Lock) return;
   }
   await generateWeeklyMatchups(leagueId, weekNumber);
