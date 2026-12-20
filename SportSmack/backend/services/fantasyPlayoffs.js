@@ -61,11 +61,27 @@ async function createPlayoffSeedsIfReady(leagueId, season) {
   if (!week16Lock || Date.now() >= week16Lock) return false;
   if (!(await fantasyStats.isWeekComplete(season, REGULAR_SEASON_LAST_WEEK))) return false;
 
-  const week15 = await prisma.fantasyMatchup.findMany({
-    where: { leagueId, isPlayoff: false, weekNumber: REGULAR_SEASON_LAST_WEEK },
-    select: { status: true }
+  const leagueTeamCount = await prisma.fantasyTeam.count({ where: { leagueId } });
+  const expectedWeeklyMatchups = Math.floor(leagueTeamCount / 2);
+  const regularSeasonMatchups = await prisma.fantasyMatchup.findMany({
+    where: {
+      leagueId,
+      isPlayoff: false,
+      weekNumber: { gte: 1, lte: REGULAR_SEASON_LAST_WEEK }
+    },
+    select: { weekNumber: true, status: true }
   });
-  if (!week15.length || week15.some(matchup => matchup.status !== 'FINAL')) return false;
+  const matchupsByWeek = new Map();
+  for (const matchup of regularSeasonMatchups) {
+    if (!matchupsByWeek.has(matchup.weekNumber)) matchupsByWeek.set(matchup.weekNumber, []);
+    matchupsByWeek.get(matchup.weekNumber).push(matchup);
+  }
+  // Require a complete, final schedule for every regular-season week so
+  // late-created or partially played leagues cannot qualify on incomplete records.
+  for (let week = 1; week <= REGULAR_SEASON_LAST_WEEK; week++) {
+    const weekly = matchupsByWeek.get(week) || [];
+    if (weekly.length !== expectedWeeklyMatchups || weekly.some(matchup => matchup.status !== 'FINAL')) return false;
+  }
 
   // Existing Week 16 regular-season fixtures belong to a legacy/in-progress
   // season and must not be overwritten.
