@@ -242,6 +242,8 @@ model FantasyLeague {
   owner            User                 @relation("LeagueOwner", fields: [ownerId], references: [id])
   matchups         FantasyMatchup[]
   teams            FantasyTeam[]
+  
+  playoffSeeds FantasyPlayoffSeed[]
   trades           FantasyTrade[]
   transactions     FantasyTransaction[]
   waiverClaims     FantasyWaiverClaim[]
@@ -271,6 +273,9 @@ model FantasyTeam {
   transactions       FantasyTransaction[]
   waiverClaims       FantasyWaiverClaim[]
   weeklyScores       FantasyWeeklyScore[]
+
+  
+  playoffSeeds FantasyPlayoffSeed[]
 
   @@index([leagueId])
   @@index([userId])
@@ -397,11 +402,31 @@ model FantasyMatchup {
   homeScore  Float         @default(0)
   awayScore  Float         @default(0)
   status     String        @default("UPCOMING")
+  isPlayoff Boolean @default(false)
+  playoffRound Int?
+  homeSeed Int?
+  awaySeed Int?
   awayTeam   FantasyTeam   @relation("AwayMatchups", fields: [awayTeamId], references: [id])
   homeTeam   FantasyTeam   @relation("HomeMatchups", fields: [homeTeamId], references: [id])
   league     FantasyLeague @relation(fields: [leagueId], references: [id])
 
   @@index([leagueId, weekNumber])
+  @@index([leagueId, isPlayoff, playoffRound])
+}
+
+
+model FantasyPlayoffSeed {
+  id       Int @id @default(autoincrement())
+  leagueId Int
+  teamId   Int
+  seed     Int
+
+  league FantasyLeague @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  team   FantasyTeam   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([leagueId, seed])
+  @@unique([leagueId, teamId])
+  @@index([teamId])
 }
 
 model FantasyTransaction {

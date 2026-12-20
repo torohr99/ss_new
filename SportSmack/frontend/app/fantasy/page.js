@@ -258,7 +258,7 @@ export default function FantasyDashboard() {
                     <h3>{l.name}</h3>
 
                       <div className="fantasy-league-card-meta">
-                        {l.status}
+                        {l.status} · {l._count?.teams ?? 1}/10 teams
                       </div>
                       
                       <div className="fantasy-league-card-actions">

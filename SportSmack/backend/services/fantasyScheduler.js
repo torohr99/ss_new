@@ -14,8 +14,10 @@ const {
 } = require('./fantasySeasonSync');
 
 const {
-  getCurrentFantasyWeek
+  getCurrentFantasyWeek,
+  getFantasyWeekLockTime
 } = require('./fantasySchedule');
+const { advanceFantasyPlayoffs } = require('./fantasyPlayoffs');
 
 let intervalId = null;
 let cyclePromise = null;
@@ -212,9 +214,16 @@ async function scoreActiveLeagues() {
            * Generate matchups only when the league
            * does not already have them.
            */
+          // Create a qualifying bracket before any Week 16 fixture can
+          // be generated. Existing/in-progress seasons remain regular-season.
+          if (item.weekNumber >= 15) {
+            await advanceFantasyPlayoffs(item.leagueId, item.season);
+          }
+
           await generateMissingMatchups(
             item.leagueId,
-            item.weekNumber
+            item.weekNumber,
+            item.season
           );
 
           await fantasyStats.scoreLeagueWeek(
@@ -222,6 +231,11 @@ async function scoreActiveLeagues() {
             item.weekNumber,
             !weekComplete
           );
+
+          // Once the previous round is final, create the next round.
+          if (item.weekNumber >= 15 && weekComplete) {
+            await advanceFantasyPlayoffs(item.leagueId, item.season);
+          }
         } catch (error) {
           console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
         }
@@ -305,12 +319,23 @@ const {
 
 async function generateMissingMatchups(
   leagueId,
-  weekNumber
+  weekNumber,
+  season
 ) {
-  await generateWeeklyMatchups(
-    leagueId,
-    weekNumber
-  );
+  if (weekNumber >= 16) {
+    const [seedCount, teamCount] = await Promise.all([
+      prisma.fantasyPlayoffSeed.count({ where: { leagueId } }),
+      prisma.fantasyTeam.count({ where: { leagueId } })
+    ]);
+    if (seedCount > 0) return;
+
+    // Before Week 16 kickoff, wait for Week 15 standings to finalize and
+    // let the playoff service create seeds. If Week 16 has already started,
+    // preserve the legacy regular-season schedule instead of dropping games.
+    const week16Lock = await getFantasyWeekLockTime(season, 16);
+    if (teamCount >= 6 && week16Lock && Date.now() < week16Lock) return;
+  }
+  await generateWeeklyMatchups(leagueId, weekNumber);
 }
 
 async function processDueWaivers() {
