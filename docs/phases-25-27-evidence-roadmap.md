@@ -449,3 +449,38 @@ RETURNING "id", "content";
 ```
 
 Expected result: exactly 10 returned rows. Run only against staging. Do not run if the preflight differs, and never delete messages using a broad prefix-only filter.
+
+
+## Superseding status — 2026-12-20
+
+This section supersedes prior estimates and open acceptance items where they conflict. Percentages are planning estimates for completion of staging and pilot-readiness work; they are not production certification.
+
+### Phase 25 — 96%
+
+**Completed:** matched diagnostics A/B comparison; 250-VU feed-only 60-minute soak; mixed feed/passive-socket/active-Game-Hub qualification; test fixture cleanup; sanitized artifacts and corrected threshold evidence; controlled staging API service restart with health continuously healthy, both clients reconnecting/rejoining, and persisted chat history confirmed.
+
+**Published:** `docs/phase25-capacity-envelope-20261220.md` documents the tested workload envelope, limits on extrapolation, and proposed warning/stop thresholds.
+
+**Remaining:** incorporate thresholds into the live operator monitoring/incident runbook, confirm alert delivery and escalation, and record final operator sign-off. The restart was service-wide; isolated single-replica failover remains untested and is not claimed.
+
+### Phase 26 — 91%
+
+**Completed:** account-deletion ownership-transfer policy; transactional cleanup path; media-deletion outbox and retry behavior; Worker lock recovery; successful staging deletion of both profile and authored-post images from Cloudflare R2; unit tests for media deletion policy/queue; new route-level regression tests for populated-account cleanup, media queueing, existing-member fantasy/bracket ownership transfer, stale membership rejection, and reauthentication.
+
+**Authorized but not yet executed:** permanently delete only the existing disposable staging account `test#4` after the populated-account fixture is created and verified. This live acceptance is still required; route-level mocks are not a substitute.
+
+**Remaining:** complete the live `test#4` deletion and verify authentication denial, relationship/content cleanup, preserved/transferred shared leagues, and media removal; controlled reversible Worker retry evidence; provider backup retention/expiry evidence; qualified legal review.
+
+### Phase 27 — 94%
+
+**Completed:** operator acceptance of duplicate-report blocking for posts/comments/Game Hub; admin report views and filters; non-admin moderation denial; removed chat hidden from room members; existing report history, report identifiers, strike-ledger and all-room-member chat visibility checks. ADMIN-only moderation remains the approved pilot role; no separate MODERATOR role is planned for initial pilot.
+
+**Remaining:** provider-dashboard analytics/cookie/retention inventory; qualified legal review; incident response, moderation escalation, backup-restore and rollback runbooks; supervised rollback/recovery exercise; final pilot GO/NO-GO review.
+
+### Current estimates
+
+- Phase 25: **96%**
+- Phase 26: **91%**
+- Phase 27: **94%**
+
+**Production remains NO-GO.** No production deployment, migration, data mutation, load test, or rollout is authorized by these staging results. The initial 25-person pilot cap remains the only approved audience envelope; the tested 250-VU feed and 250 passive-socket points must not be represented as a maximum concurrent-user capacity or as evidence of millions of users.
