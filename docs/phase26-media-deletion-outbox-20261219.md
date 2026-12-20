@@ -112,3 +112,10 @@ The operator also reports the Cloudflare `database-backups/` bucket lifecycle ru
 The operator enabled Cloudflare Worker analytics and error monitoring for the media Worker and successfully redeployed it.
 
 Remaining Phase 26 gates: a controlled, reversible Worker retry/reclaim acceptance in staging (automated tests exist but live retry delivery has not been demonstrated), qualified legal/privacy review, and final operator sign-off. Do not repeat account deletion or manually delete R2 objects.
+
+
+## Controlled retry/recovery test design — 2026-12-20
+
+The local acceptance harness `SportSmack/backend/scripts/phase26WorkerRetryAcceptance.js` exercises the deployed HTTPS media Worker without inserting a real database row or touching an R2 object. It uses a synthetic owner namespace and a fresh random UUID key. A preflight image GET must return 404 or the test aborts before sending DELETE. The first queue attempt uses an intentionally incorrect signing secret and must receive HTTP 401; this rejection occurs before the Worker accesses R2. The in-memory queue retains the job and records a safe retry code. The second attempt uses the operator-supplied staging signing secret and sends an authorized DELETE for the same key; because the key was confirmed absent, this is an idempotent no-op. A final GET must still return 404.
+
+Run only from the backend directory, using the Worker URL and signing secret copied directly from the staging Railway environment into the local PowerShell session. Never paste the values into chat or commit them. The harness explicitly reports that no staging database was touched and no R2 object was created or deleted. If the preflight does not return 404, stop and do not proceed. This is a synthetic queue/real Worker acceptance test, not a live database-outbox retry test.
