@@ -77,3 +77,25 @@ The operator's post-image R2 deletion acceptance remains passed. No manual lock 
 The operator confirms that the account-deletion acceptance test included **both** a profile picture and a post image, and both objects were successfully deleted from the Cloudflare staging R2 bucket. This closes the previously outstanding profile-picture acceptance test. No repeat test is requested.
 
 The remaining Phase 26 gates are controlled retry/idempotency verification, broader automated populated-account deletion coverage, documented and operationally verified backup retention/expiry, and qualified legal review.
+
+
+## Populated test#4 preview — 2026-12-20
+
+The operator populated the specifically authorized staging deletion target `test#4` with:
+- a profile picture;
+- an authored post containing a picture and a comment;
+- a Game Hub message in the Utah Jazz room;
+- post interaction from `test#3`;
+- an accepted friendship between `test#4` and `test#3`;
+- a fantasy league named `test league`, owned by `test#4`, with `test#3` already a member.
+
+The Settings → Delete Account preview currently reports:
+- **2 posts, 2 comments, 2 Game Hub messages** to be deleted;
+- fantasy league ownership: `test league`, with `test#3` offered as an existing league member;
+- no bracket leagues owned by `test#4`.
+
+This validates that the populated preview detects the shared fantasy league and offers an eligible existing successor. It does not yet validate the destructive transaction or post-delete cleanup. The preview counts should be reviewed by the operator against the intended disposable fixture before final confirmation. No password should be shared in chat.
+
+**Next operator action:** after confirming the preview is accurate, complete the account deletion directly in the staging website using the current password and exact `test#4` confirmation. Then verify the account cannot log in, `test league` remains and is owned by `test#3`, the target account's authored content and relationships are cleaned up, and the Worker removes the target profile/post images from Cloudflare R2. Do not delete any other account or manually delete R2 objects.
+
+There is no bracket league owned by this fixture, so the live bracket ownership-transfer branch remains covered by automated tests only. The March Madness page loading issue is explicitly deferred until after deployment for real-world users and is not part of this account-deletion acceptance.
