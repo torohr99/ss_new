@@ -1000,7 +1000,7 @@ export default function LeaguePage({ params }) {
       
                 <span className="fantasy-team-cell">
                   {team.name}
-                  {league.teams.length >= 6 && index < Math.round(league.teams.length * 0.6) && <small style={{ marginLeft: '0.4rem', color: 'var(--brand-green, #22c55e)' }}>Playoff spot</small>}
+                  {league.teams.length >= 6 && index < Math.round(Math.min(league.teams.length, 10) * 0.6) && <small style={{ marginLeft: '0.4rem', color: 'var(--brand-green, #22c55e)' }}>Playoff spot</small>}
                 </span>
       
                 <span className="fantasy-record">
@@ -1028,7 +1028,7 @@ export default function LeaguePage({ params }) {
           <div className="fantasy-section-title">
             <div>
               <h2>Fantasy Playoffs</h2>
-              <span>Top 60% of the league qualify (rounded to the nearest whole team; 6–10 team leagues).</span>
+              <span>Top 60% qualify, rounded to the nearest whole team. Leagues need at least six teams; in a full 10-team league, seeds 1 and 2 receive first-round byes.</span>
             </div>
           </div>
           {!league.playoffSeeds?.length ? (
@@ -1044,6 +1044,7 @@ export default function LeaguePage({ params }) {
                     <span className="fantasy-rank">{seed.seed}</span>
                     <span className="fantasy-team-cell">
                       {league.teams.find(team => team.id === seed.teamId)?.name || `Team ${seed.teamId}`}
+                      {seed.seed <= (2 ** Math.ceil(Math.log2(league.playoffSeeds.length)) - league.playoffSeeds.length) && <small style={{ marginLeft: '0.4rem' }}>First-round bye</small>}
                     </span>
                   </div>
                 ))}
@@ -1055,7 +1056,7 @@ export default function LeaguePage({ params }) {
                 league.matchups.filter(matchup => matchup.isPlayoff).sort((a, b) => a.playoffRound - b.playoffRound || a.id - b.id).map(matchup => (
                   <div key={matchup.id} className="fantasy-matchup-card">
                     <div style={{ marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>
-                      Week {matchup.weekNumber} · {['', 'Opening round', 'Semifinals', 'Championship'][matchup.playoffRound] || `Round ${matchup.playoffRound}`}
+                      Week {matchup.weekNumber} · {matchup.playoffRound === Math.ceil(Math.log2(league.playoffSeeds.length)) ? 'Championship' : matchup.playoffRound === Math.ceil(Math.log2(league.playoffSeeds.length)) - 1 ? 'Semifinals' : 'Opening round'}
                     </div>
                     <div className="fantasy-matchup-teams">
                       <div className="fantasy-matchup-team">
