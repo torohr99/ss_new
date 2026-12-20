@@ -186,3 +186,35 @@ For a future **staging-only** rehearsal:
 8. Record both deployment IDs/SHAs, timestamps, health results, and any user-visible impact.
 
 Do not perform this rehearsal against production. A database restore is a separate, destructive recovery procedure and requires its own approved isolated target, verified backup, restore validation, and explicit operator authorization.
+
+
+## 13. Phase 25 alert configuration — current staging inventory
+
+The staging Railway Observability dashboard was inspected on 2026-12-20. It contains:
+- CPU and memory service panels;
+- per-replica staging API CPU and memory panels;
+- PostgreSQL and Redis CPU/memory panels;
+- Worker CPU/memory panels;
+- API HTTP p95 latency and response-class panels.
+
+The staging environment currently has **zero Railway monitors** and the Railway project has **zero configured webhooks**. The dashboard is therefore visibility, not alerting. The warning/stop thresholds in Section 10 and in `docs/phase25-capacity-envelope-20261220.md` must not be described as active alerts. The existing uptime check for `/health` does not cover latency, 5xx rate, resource saturation, DB connection pressure, socket reconnect failures, or media deletion backlog.
+
+Before pilot sign-off, the operator must:
+1. Choose a supported alerting mechanism available on the current plan; if Railway monitors are not available, use an external monitoring/alerting service or a documented manual coverage procedure rather than assuming the dashboard sends alerts.
+2. Configure warning and stop notifications for API latency/error rate and resource/DB saturation, plus a separate operational check for socket health and media deletion backlog.
+3. Route alerts to the primary operator and a backup responder, with escalation instructions.
+4. Trigger a safe test alert (or provider test notification) and confirm delivery to both responders.
+5. Record the configured rules, notification destinations (without secrets), test time, and acknowledgment result in the launch evidence.
+
+Do not add a paid plan or provider without operator approval. Until the above is completed, Phase 25 alert delivery is **not verified**, and pilot expansion must remain paused at the approved 25-person cap.
+
+
+## Operator closeout update — 2026-12-20
+
+The operator confirms that UptimeRobot sends notifications for the staging API `/health` check. This closes health-endpoint notification delivery only; it does not establish alerting for API latency/5xx rates, CPU/memory saturation, database pressure, socket health, or media deletion backlog.
+
+Vercel project inspection found Web Analytics disabled (`webAnalytics.enabledAt` is empty). The staging frontend package manifest does not include `@vercel/analytics` or `@vercel/speed-insights`. The connected Vercel project API does not expose a Speed Insights enabled-state field, so that setting remains unverified. Static repository searches did not find Google Analytics/gtag, Meta Pixel, or cookie-consent implementation references; this is not a substitute for a browser/runtime cookie audit.
+
+The operator also confirms successful staging API service restart recovery: API health remained healthy, both Game Hub clients reconnected, both rejoined the Utah Jazz room, and the original persisted message remained visible. This validates service-level restart recovery, not isolated single-replica failover.
+
+Remaining Phase 25 alert gate: choose and configure alert coverage beyond `/health`, confirm delivery to the primary and backup responders, and record a safe test notification. Do not enable paid features or add a provider without operator approval.

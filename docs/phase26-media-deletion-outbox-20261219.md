@@ -77,3 +77,38 @@ The operator's post-image R2 deletion acceptance remains passed. No manual lock 
 The operator confirms that the account-deletion acceptance test included **both** a profile picture and a post image, and both objects were successfully deleted from the Cloudflare staging R2 bucket. This closes the previously outstanding profile-picture acceptance test. No repeat test is requested.
 
 The remaining Phase 26 gates are controlled retry/idempotency verification, broader automated populated-account deletion coverage, documented and operationally verified backup retention/expiry, and qualified legal review.
+
+
+## Populated test#4 preview — 2026-12-20
+
+The operator populated the specifically authorized staging deletion target `test#4` with:
+- a profile picture;
+- an authored post containing a picture and a comment;
+- a Game Hub message in the Utah Jazz room;
+- post interaction from `test#3`;
+- an accepted friendship between `test#4` and `test#3`;
+- a fantasy league named `test league`, owned by `test#4`, with `test#3` already a member.
+
+The Settings → Delete Account preview currently reports:
+- **2 posts, 2 comments, 2 Game Hub messages** to be deleted;
+- fantasy league ownership: `test league`, with `test#3` offered as an existing league member;
+- no bracket leagues owned by `test#4`.
+
+This validates that the populated preview detects the shared fantasy league and offers an eligible existing successor. It does not yet validate the destructive transaction or post-delete cleanup. The preview counts should be reviewed by the operator against the intended disposable fixture before final confirmation. No password should be shared in chat.
+
+**Next operator action:** after confirming the preview is accurate, complete the account deletion directly in the staging website using the current password and exact `test#4` confirmation. Then verify the account cannot log in, `test league` remains and is owned by `test#3`, the target account's authored content and relationships are cleaned up, and the Worker removes the target profile/post images from Cloudflare R2. Do not delete any other account or manually delete R2 objects.
+
+There is no bracket league owned by this fixture, so the live bracket ownership-transfer branch remains covered by automated tests only. The March Madness page loading issue is explicitly deferred until after deployment for real-world users and is not part of this account-deletion acceptance.
+
+
+## Final populated-account deletion acceptance — 2026-12-20
+
+The operator confirms that the authorized staging disposable account `test#4` was permanently deleted through the website after the populated preview was reviewed. The account can no longer log in. The shared fantasy league `test league` remains available and ownership was successfully transferred to existing member `test#3`. The account's profile image and authored post image were both confirmed absent from the Cloudflare R2 media bucket after Worker processing.
+
+The preview had reported **2 posts, 2 comments, and 2 Game Hub messages**; it offered `test#3` as the existing fantasy league member eligible to receive ownership. It reported no bracket leagues owned by `test#4`, so the live fixture validated fantasy ownership transfer but not live bracket ownership transfer. Bracket transfer remains covered by automated tests. The March Madness page's indefinite loading issue is deferred by operator request until after deployment for real-world users.
+
+The operator also reports the Cloudflare `database-backups/` bucket lifecycle rule **Delete expired objects after 30 days** is enabled. The separate generic “Delete uploaded objects after” setting is not enabled; it is not necessary to infer that the enabled prefix-scoped 30-day lifecycle rule is inactive. The incomplete multipart upload abort rule is enabled at 7 days. Retention behavior is configured, though an actual 30-day expiry event has not been observed.
+
+The operator enabled Cloudflare Worker analytics and error monitoring for the media Worker and successfully redeployed it.
+
+Remaining Phase 26 gates: a controlled, reversible Worker retry/reclaim acceptance in staging (automated tests exist but live retry delivery has not been demonstrated), qualified legal/privacy review, and final operator sign-off. Do not repeat account deletion or manually delete R2 objects.
