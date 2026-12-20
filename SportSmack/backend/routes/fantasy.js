@@ -57,14 +57,12 @@ const STARTER_LIMITS = {
 
 const FLEX_LIMIT = 1;
 const MAX_ROSTER_SIZE = 15;
-const MAX_FANTASY_LEAGUE_TEAMS = 10;
-const FANTASY_PLAYOFF_PERCENT = 0.6;
+const {
+  MAX_LEAGUE_TEAMS: MAX_FANTASY_LEAGUE_TEAMS,
+  isLeagueAtCapacity,
+  getPlayoffQualifierCount: getFantasyPlayoffQualifierCount
+} = require('../services/fantasyPlayoffBracket');
 const FANTASY_REGULAR_SEASON_LAST_WEEK = 15;
-
-function getFantasyPlayoffQualifierCount(teamCount) {
-  if (!Number.isInteger(teamCount) || teamCount < 6) return 0;
-  return Math.min(teamCount, Math.round(teamCount * FANTASY_PLAYOFF_PERCENT));
-}
 
 const FANTASY_PLAYER_SELECT = {
   id: true,
@@ -399,7 +397,7 @@ router.post('/league/:id/invite-friends', authenticateToken, async (req, res) =>
     if (!league || league.ownerId !== req.user.id) return res.status(403).json({ error: 'League owner required' });
     if (league.status !== 'PREDRAFT') return res.status(400).json({ error: 'League is no longer accepting teams' });
     const teamCount = await prisma.fantasyTeam.count({ where: { leagueId } });
-    if (teamCount >= MAX_FANTASY_LEAGUE_TEAMS) return res.status(409).json({ error: 'This league is full (10 of 10 teams).' });
+    if (isLeagueAtCapacity(teamCount)) return res.status(409).json({ error: 'This league is full (10 of 10 teams).' });
     const friendship = await prisma.friendship.findFirst({ where: { status: 'ACCEPTED', OR: [
       { user_id: req.user.id, friend_id: friendId }, { user_id: friendId, friend_id: req.user.id }
     ] } });
@@ -790,7 +788,7 @@ router.post(
 
       const team = await prisma.$transaction(async tx => {
         const memberCount = await tx.fantasyTeam.count({ where: { leagueId } });
-        if (memberCount >= MAX_FANTASY_LEAGUE_TEAMS) {
+        if (isLeagueAtCapacity(memberCount)) {
           const error = new Error('This league is full (10 of 10 teams).');
           error.code = 'FANTASY_LEAGUE_FULL';
           throw error;
@@ -1059,7 +1057,7 @@ router.get(
         teams: teamsWithPlayerScores,
         currentFantasyWeek: currentWeek,
         maxTeams: MAX_FANTASY_LEAGUE_TEAMS,
-        playoffQualifierPercent: FANTASY_PLAYOFF_PERCENT,
+        playoffQualifierPercent: 0.6,
         playoffStartsWeek: 16
       });
     } catch (err) {
