@@ -16,6 +16,7 @@ const {
 const {
   getCurrentFantasyWeek
 } = require('./fantasySchedule');
+const { advanceFantasyPlayoffs } = require('./fantasyPlayoffs');
 
 let intervalId = null;
 let cyclePromise = null;
@@ -217,11 +218,17 @@ async function scoreActiveLeagues() {
             item.weekNumber
           );
 
+          // Create the first postseason round before Week 16 scoring begins.
+          await advanceFantasyPlayoffs(item.leagueId, item.season);
+
           await fantasyStats.scoreLeagueWeek(
             item.leagueId,
             item.weekNumber,
             !weekComplete
           );
+
+          // Once the previous round is final, create the next round.
+          await advanceFantasyPlayoffs(item.leagueId, item.season);
         } catch (error) {
           console.error('Backend operation failed; details redacted:', safeErrorMetadata(error));
         }
@@ -307,10 +314,9 @@ async function generateMissingMatchups(
   leagueId,
   weekNumber
 ) {
-  await generateWeeklyMatchups(
-    leagueId,
-    weekNumber
-  );
+  // Weeks 16-18 are reserved for the fantasy postseason.
+  if (weekNumber >= 16) return;
+  await generateWeeklyMatchups(leagueId, weekNumber);
 }
 
 async function processDueWaivers() {
