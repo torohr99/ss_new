@@ -243,7 +243,8 @@ model FantasyLeague {
   matchups         FantasyMatchup[]
   teams            FantasyTeam[]
   
-  playoffSeeds FantasyPlayoffSeed[]trades           FantasyTrade[]
+  playoffSeeds FantasyPlayoffSeed[]
+  trades           FantasyTrade[]
   transactions     FantasyTransaction[]
   waiverClaims     FantasyWaiverClaim[]
 
