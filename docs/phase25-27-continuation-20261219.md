@@ -175,7 +175,9 @@ The operator reconfirmed that:
 
 Together with the previously accepted report IDs, moderation history, strike ledger, and all-room-member chat visibility, this closes the live staging moderation acceptance matrix for the currently implemented ADMIN-only pilot role. A separate MODERATOR role remains deferred.
 
-Still outstanding: provider-dashboard analytics/cookie/retention inventory; qualified legal review; operator incident-response/moderation escalation/backup-restore/rollback runbooks and a supervised rollback/recovery exercise; final pilot GO/NO-GO. Production remains NO-GO until those gates and explicit operator approval are complete.
+Still outstanding: browser/runtime verification of cookies and third-party scripts; qualified legal/privacy review; operator incident-response and moderation escalation sign-off; confirmation of the backup/restore and rollback runbooks (the earlier encrypted backup restore validation is already complete); any additional supervised rollback exercise the operator decides is necessary; final pilot GO/NO-GO. Production remains NO-GO until those gates and explicit operator approval are complete.
+
+A static staging-source review found no analytics/tracking SDKs in the frontend dependency manifest, no third-party script injection in the root layout, and no matches for common Google Analytics, Meta Pixel, Google Tag Manager, Hotjar, Clarity, Mixpanel, PostHog, Segment, or Vercel Analytics/Speed Insights references in the repository code search. This is static evidence only; it does not inspect browser network requests, runtime cookies, or scripts loaded by remote providers.
 
 
 ## Operator decisions and closeout update — 2026-12-20
