@@ -192,3 +192,18 @@ The existing automated tests cover HTTP 503 retry scheduling, bounded backoff, e
 
 ### Phase 27 — initial-pilot tracking decision
 The operator confirmed that the initial pilot will not use third-party advertising, analytics, or tracking services; those are deferred until the product is popular and monetarily successful. The Privacy Policy now states this commitment and distinguishes essential first-party storage and infrastructure processing. The initial moderation role remains ADMIN-only. Browser/runtime verification that no third-party tracking scripts or cookies are loaded, qualified legal/privacy review, and operator incident/escalation sign-off remain required; a policy statement alone is not proof of runtime behavior.
+
+
+## Operator verification update — 2026-12-21
+
+### Phase 25
+The operator confirmed the staging API `/api/status` UptimeRobot monitor is Up, an alert contact is assigned, and notifications arrive as expected. UptimeRobot Free does not include slow-response alerts. Automatic Railway CPU/memory/database/Redis/Worker/backlog alerting remains unavailable; the manual dashboard check is the documented compensating control. Technical monitor and notification acceptance is complete, subject to operator staffing and escalation sign-off.
+
+### Phase 26
+The operator ran `SportSmack/backend/scripts/phase26WorkerRetryAcceptance.js` against `sportsmack-media-staging.sportsmack.workers.dev`. The intentional invalid-signature attempt returned HTTP 401, retained the synthetic in-memory job, and scheduled retry (30-second delay); the authorized retry then succeeded against the preflight-confirmed absent random object key. Final output was `result: PASS`, with `r2ObjectCreated: false`, `r2ObjectDeleted: false`, and `stagingDatabaseTouched: false`. This closes the controlled synthetic retry/recovery acceptance. It does not prove a live PostgreSQL outbox row's retry lifecycle; automated tests cover database retry/reclaim behavior. The prior real account deletion already demonstrated normal media deletion on staging.
+
+### Phase 27
+The operator inspected JavaScript network requests on the staging preview. The listed files were same-origin Next.js application chunks and a `feedback.js` script; no third-party advertising/analytics/tracking vendor was identified from the supplied names. The inspected cookies were `_vercel_jwt` on the staging preview domain and `vercel-feature-flags` / `_vcid` on `vercel.live`, associated with Vercel preview/login infrastructure. No cookie values were shared. This is evidence from the staging preview only; it does not certify production runtime behavior or all network requests. No third-party advertising, analytics, or tracking is planned for the initial pilot. Qualified legal/privacy review and final operator sign-off remain outstanding.
+
+### Fantasy league visibility investigation — pending operator evidence
+The current backend `GET /api/fantasy/leagues` query returns every league where the authenticated user is owner or has a FantasyTeam membership. It does not filter by season or status. Therefore, a season rollover or a league status such as FINISHED should not by itself hide the leagues. The test-bot endpoint creates one fixed-name league (`Test League with Bots`) per current season and returns the existing one if found; this source does not explain two missing league records. No code path or recent Phase 25–27 change identified so far provides evidence that these two leagues were deleted. Do not recreate or restore league rows until the environment and database/API response are verified; a duplicate recreation could destroy the original diagnostic evidence.
