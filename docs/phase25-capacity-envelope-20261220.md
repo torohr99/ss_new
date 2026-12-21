@@ -58,3 +58,8 @@ The operator confirmed that UptimeRobot's free plan does not include slow-respon
 There is no automatic alert coverage for Railway API CPU/memory, PostgreSQL saturation/connections, Redis, Worker utilization, or media-deletion backlog. Railway's current plan does not expose native monitors, and no metrics-export pipeline is configured. For the initial 25-person pilot, use the existing Railway dashboard panels as a manual operator check: review API replica CPU/memory, API p95/error rate, PostgreSQL CPU/connections, Redis, Worker, and media-deletion retry/backlog signals before opening the pilot and at least every 15 minutes during an actively staffed pilot window. Review immediately after any UptimeRobot alert or user-reported degradation. This is a manual compensating control, not real-time alerting; record any missed check or unavailable metric as an incident.
 
 Warn/stop thresholds above remain operational guardrails. Do not increase the 25-person cap based on this manual monitoring arrangement alone. Confirm UptimeRobot notification delivery and the primary operator's response/escalation path before pilot GO.
+
+
+## Operator confirmation — 2026-12-21
+
+The operator confirms the separate staging `/api/status` UptimeRobot monitor is currently Up, an alert contact is assigned, and notifications arrive as expected. UptimeRobot Free does not provide slow-response alerts; no slow-response alert is configured. The operator has therefore accepted endpoint availability notifications plus the documented 15-minute manual Railway dashboard review as the free-tier monitoring arrangement. The operator must still own and staff the review/escalation procedure during pilot hours; this is not equivalent to automatic infrastructure saturation alerting.
