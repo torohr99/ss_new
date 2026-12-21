@@ -89,8 +89,10 @@ jobs:
           node --check lib/accountDeletionPolicy.js
           npm run test:account-deletion
 
-      - name: Check posts routes
-        run: node --check routes/posts.js
+      - name: Check posts and search routes
+        run: |
+          node --check routes/posts.js
+          node --check routes/search.js
 
       - name: Check moderation routes and report workflows
         run: |
