@@ -207,3 +207,46 @@ The operator inspected JavaScript network requests on the staging preview. The l
 
 ### Fantasy league visibility investigation — pending operator evidence
 The current backend `GET /api/fantasy/leagues` query returns every league where the authenticated user is owner or has a FantasyTeam membership. It does not filter by season or status. Therefore, a season rollover or a league status such as FINISHED should not by itself hide the leagues. The test-bot endpoint creates one fixed-name league (`Test League with Bots`) per current season and returns the existing one if found; this source does not explain two missing league records. No code path or recent Phase 25–27 change identified so far provides evidence that these two leagues were deleted. Do not recreate or restore league rows until the environment and database/API response are verified; a duplicate recreation could destroy the original diagnostic evidence.
+
+
+## Final closeout correction — 2026-12-21
+
+This section supersedes earlier "Remaining" lists above where they describe work subsequently completed. The historical evidence is retained; do not treat the older checklists as current.
+
+### Phase 25 — technical staging evidence complete; operator coverage remains
+
+Completed after the earlier checklist was written:
+- Matched diagnostics-disabled and sampled-500 250-VU runs completed; the staging sampling setting was restored to disabled/unset and the API redeployed healthy.
+- The sanitized 250-VU, 60-minute feed-only soak completed successfully (run 50533633622); threshold verification is recorded separately from the k6 summary.
+- The controlled staging API service restart/recovery test passed: health remained available, both Game Hub clients reconnected/rejoined, and persisted history remained visible. This was not a single-replica failover test.
+- The conservative tested workload envelope and warn/stop thresholds are documented in `docs/phase25-capacity-envelope-20261220.md` and the operations runbook.
+- UptimeRobot staging `/api/status` is Up; the operator confirmed the alert contact is assigned and notifications arrive.
+
+Remaining Phase 25 gate: the operator must explicitly name the primary and backup responders, confirm that the 15-minute manual Railway dashboard review can be staffed throughout every pilot window, and confirm the escalation/stop authority. UptimeRobot Free does not provide slow-response alerts, and no automated Railway resource/database/Redis/Worker/backlog alerting is configured. Do not describe the manual review as automated monitoring. Do not expand beyond the approved 25-person cap on this evidence alone.
+
+### Phase 26 — staging acceptance complete; legal review remains
+
+Completed after the earlier checklist was written:
+- Populated staging account deletion was exercised with `test#4`; login was no longer possible afterward, shared fantasy league ownership transferred to existing member `test#3`, and the profile and authored-post media were confirmed removed from staging R2.
+- The 30-day lifecycle rule scoped to `database-backups/` and 7-day incomplete multipart-upload abort rule were confirmed enabled. Actual 30-day expiry has not yet been observed.
+- Automated coverage includes populated account cleanup, ownership-transfer guards, idempotent media DELETE, retry/backoff, and expired-lease reclaim.
+- The controlled synthetic Worker retry/recovery harness passed on the staging Worker. It used an in-memory queue and a preflight-confirmed absent key; it did not touch PostgreSQL or create/delete an R2 object. This is not a live PostgreSQL outbox retry demonstration.
+
+Remaining Phase 26 gate: qualified legal/privacy review of deletion, media, backup-retention and account/league-preservation disclosures, followed by operator sign-off. No additional live deletion or R2 mutation test is needed for the accepted scope.
+
+### Phase 27 — staging moderation acceptance complete; production runtime/legal review remain
+
+Completed after the earlier checklist was written:
+- The live staging ADMIN/USER moderation acceptance matrix passed, including duplicate-report prevention, report history/filters, access denial for non-admin users, and removal visibility in Game Hub.
+- Static source and staging-preview browser checks found no identified third-party advertising/analytics/tracking vendor in the supplied request list. Preview cookies observed were associated with Vercel preview/login infrastructure. This is limited staging-preview evidence, not production runtime certification.
+- The initial pilot remains ADMIN-only for moderation, with no third-party advertising, analytics or tracking planned.
+
+Remaining Phase 27 gates: qualified legal/privacy review; a production-domain read-only browser/runtime audit before any pilot opens (only after production deployment is separately authorized); and operator incident/moderation escalation sign-off. Do not infer that production is free of third-party scripts/cookies from staging-only inspection.
+
+### Fantasy league diagnostic correction
+
+The earlier pending diagnostic for two allegedly missing leagues is closed as a false alarm: the operator confirmed those leagues are present in production and were only absent from staging. No league rows were recreated, restored, changed, or deleted. No further investigation or data mutation is required.
+
+### Current release boundary
+
+Phases 25–27 have completed their currently approved staging technical tests. They are not a production GO decision. Production deployment, production migration, production load testing, production data mutation, and opening the pilot remain unauthorized until the operator completes the named staffing/escalation and legal/privacy gates and separately gives explicit production approval. The March Madness loading issue remains deferred by operator request.
