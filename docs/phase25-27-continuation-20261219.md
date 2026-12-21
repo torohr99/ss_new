@@ -250,3 +250,30 @@ The earlier pending diagnostic for two allegedly missing leagues is closed as a 
 ### Current release boundary
 
 Phases 25–27 have completed their currently approved staging technical tests. They are not a production GO decision. Production deployment, production migration, production load testing, production data mutation, and opening the pilot remain unauthorized until the operator completes the named staffing/escalation and legal/privacy gates and separately gives explicit production approval. The March Madness loading issue remains deferred by operator request.
+
+
+## 2026-12-21 follow-up — responder and production runtime evidence
+
+### Operator coverage
+- Primary responder: the project owner confirmed availability during staffed pilot hours.
+- Backup responder: not yet confirmed. A potential backup has been identified but has not yet accepted the role or confirmed dashboard/runbook access.
+- Therefore the Phase 25 operator-coverage gate remains OPEN. Do not open pilot onboarding until backup coverage and escalation/stop authority are confirmed, or the launch policy is explicitly revised and documented.
+
+### Production browser audit — partial, not certified
+- The operator supplied a production Network request list containing hashed Next.js chunks and `feedback.js`, but did not include the Request URL/hostname column. Filenames alone cannot establish whether each script is first-party or third-party.
+- The only reported cookie was `smack_auth` on `ssnew-production.up.railway.app`, with Secure and HttpOnly flags shown. Its value was redacted. This is consistent with the first-party SportSmack API authentication cookie.
+- This evidence does not establish the absence of all third-party scripts or cookies. The audit remains OPEN until request hostnames and cookie names/domains are recorded for production Home, Fantasy Football, and Game Hub pages. Do not collect cookie values.
+
+### Team sidebar/search incident and staging remediation
+- Operator reported missing followed teams in the right sidebar and missing team color/game context in global team search.
+- Root cause in the existing code: the followed-team details route dropped a saved team from its response whenever external ESPN team lookup/enrichment failed; generic college teams were resolved as men's college basketball only; global search did not enrich team results with team colors or game context.
+- PR #191 merged to staging at `588cfdce574c546c50010b860edb32f4c5fb371f`. CI run 50850019632 passed all backend, frontend, and media-worker jobs; staging smoke run 50850019856 passed.
+- Railway staging API deployment `9ded99a0-69d6-46c3-bb2d-09432109e2c0` reached SUCCESS. Vercel staging deployment for the same commit reached READY and is aliased to `ss-new-backendfromr-git-staging-sport-smack.vercel.app`.
+- Runtime acceptance is still pending operator browser testing. The change is staging-only; production has not been deployed or modified.
+- Expected fallback: a saved team remains visible if ESPN cannot enrich it, but no fabricated color, schedule, league key, game ID, or Game Hub link is returned.
+
+### Remaining gates
+1. Phase 25: obtain backup responder acceptance, access confirmation, and explicit escalation/stop authority.
+2. Phase 26/27: complete qualified legal/privacy review.
+3. Phase 27: finish production request-hostname/cookie-domain audit using read-only browser inspection.
+4. Staging team sidebar/search fix: complete authenticated user acceptance tests before considering production deployment.
