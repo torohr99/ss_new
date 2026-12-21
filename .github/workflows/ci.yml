@@ -84,6 +84,8 @@ jobs:
       - name: Check users routes and account deletion policy
         run: |
           node --check routes/users.js
+          node --check services/teamLeagueResolver.js
+          npm run test:team-league-resolver
           node --check lib/accountDeletionPolicy.js
           npm run test:account-deletion
 
