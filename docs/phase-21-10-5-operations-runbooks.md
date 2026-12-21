@@ -218,3 +218,19 @@ Vercel project inspection found Web Analytics disabled (`webAnalytics.enabledAt`
 The operator also confirms successful staging API service restart recovery: API health remained healthy, both Game Hub clients reconnected, both rejoined the Utah Jazz room, and the original persisted message remained visible. This validates service-level restart recovery, not isolated single-replica failover.
 
 Remaining Phase 25 alert gate: choose and configure alert coverage beyond `/health`, confirm delivery to the primary and backup responders, and record a safe test notification. Do not enable paid features or add a provider without operator approval.
+
+
+## 14. Phase 25–27 final pilot operator handoff — 2026-12-21
+
+The staging `/api/status` UptimeRobot monitor is confirmed Up, with an alert contact assigned and notification delivery tested by the operator. UptimeRobot Free does not provide slow-response alerts. Railway CPU/memory, PostgreSQL, Redis, Worker and media-deletion backlog thresholds remain manual review guardrails, not configured automated alerts.
+
+Before any pilot window opens, the primary operator must:
+1. Name the primary responder and a backup responder, and ensure both can access the relevant service dashboards and incident runbooks.
+2. Confirm who has authority to pause onboarding, stop load generation, disable an affected feature, and request an approved rollback.
+3. Schedule and staff the documented dashboard review before opening the pilot and at least every 15 minutes during the staffed pilot window. The review covers both API replicas, API p95/error rate, PostgreSQL CPU/connections, Redis, Worker, and media-deletion retry/backlog.
+4. Confirm the UptimeRobot notification route is still active and that the primary responder acknowledges a test notification. The backup responder must know how to take over if the primary is unavailable.
+5. Record the pilot window, responders, escalation channel, and acknowledgment result in the launch record. Do not publish personal contact details or secrets in the repository.
+
+If no responder is available or a scheduled review is missed, pause new onboarding and keep the pilot closed until coverage is restored. A green UptimeRobot check does not establish resource saturation, latency, socket, or queue health.
+
+Phase 26 staging deletion/media acceptance and Phase 27 staging moderation acceptance are complete for the tested scope. Qualified legal/privacy review remains a separate prerequisite. Production runtime browser/cookie/script inspection must be performed against the production domain only after production deployment has been separately authorized; staging-preview evidence is not a substitute. Production deployment, migration, load test, or pilot opening remains prohibited without explicit operator approval.
