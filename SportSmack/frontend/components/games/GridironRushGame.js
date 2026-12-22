@@ -111,7 +111,7 @@ export default function GridironRushGame() {
       <div style={{ display: 'flex', gap: '.6rem', marginBottom: '.75rem' }}>
         <button type="button" className={playType === 'run' ? 'btn-primary' : 'btn-secondary'} aria-pressed={playType === 'run'} onClick={() => setPlayType('run')} style={{ flex: 1, minHeight: '48px' }}>Run play</button>
         <button type="button" className={playType === 'pass' ? 'btn-primary' : 'btn-secondary'} aria-pressed={playType === 'pass'} onClick={() => setPlayType('pass')} style={{ flex: 1, minHeight: '48px' }}>Pass play</button>
-        {game.down === 4 && <button type="button" className={playType === 'kick' ? 'btn-primary' : 'btn-secondary'} aria-pressed={playType === 'kick'} onClick={() => setPlayType('kick')} style={{ flex: 1, minHeight: '48px' }}>Field goal</button>}
+        {game.down === 4 && game.status !== 'touchdown' && <button type="button" className={playType === 'kick' ? 'btn-primary' : 'btn-secondary'} aria-pressed={playType === 'kick'} onClick={() => setPlayType('kick')} style={{ flex: 1, minHeight: '48px' }}>Field goal</button>}
       </div>
 
       {playType === 'kick' ? (
