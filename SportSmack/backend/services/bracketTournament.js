@@ -1,7 +1,9 @@
 const axios = require('axios');
 
 const ESPN_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard';
-const ROUND_POINTS = [10, 20, 40, 80, 160, 320];\nconst CACHE_TTL_MS = 60 * 1000;\nconst cache = new Map();
+const ROUND_POINTS = [10, 20, 40, 80, 160, 320];
+const CACHE_TTL_MS = 60 * 1000;
+const cache = new Map();
 
 function tournamentStart(year) {
   const marchFirst = new Date(Date.UTC(year, 2, 1));
@@ -11,6 +13,7 @@ function tournamentStart(year) {
 }
 
 function getRound(date, year) {
+  if (!date || !Number.isFinite(Date.parse(date))) return 0;
   const start = tournamentStart(year);
   const day = Math.floor((Date.parse(date) - start.getTime()) / 86400000);
   if (day < 0) return 0;
@@ -56,6 +59,8 @@ function normalizeEvent(event, year) {
 }
 
 async function fetchTournament(year) {
+  const cached = cache.get(year);
+  if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) return cached.value;
   const start = `${year}0315`;
   const end = `${year}0409`;
   const response = await axios.get(ESPN_SCOREBOARD, {
@@ -71,7 +76,7 @@ async function fetchTournament(year) {
   for (const game of games) for (const team of game.competitors) {
     if (team.id) teams.set(team.id, team);
   }
-  return {
+  const value = {
     season: year,
     provider: 'ESPN scoreboard feed',
     officialBracketReleased: games.some(game => game.competitors.length === 2 && game.competitors.every(team => team.seed)),
@@ -79,6 +84,8 @@ async function fetchTournament(year) {
     games,
     teams: [...teams.values()]
   };
+  cache.set(year, { cachedAt: Date.now(), value });
+  return value;
 }
 
 function scoreEntry(picks, games) {
