@@ -43,7 +43,7 @@ const INITIAL = {
   baseball: { pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, pitchZone: 'middle', finished: false, message: 'Read the pitch and pick a batting zone.' },
   soccer: { shots: 0, goals: 0, keeperDirection: 'middle', finished: false, message: 'Read the keeper, pick your corner, and finish.' },
   hockey: { shots: 0, goals: 0, keeperDirection: 'middle', finished: false, message: 'Read the goalie and pick your release.' },
-  trivia: { index: 0, score: 0, finished: false, message: 'Five questions. 100 points for each correct answer.' }
+  trivia: { index: 0, score: 0, finished: false, message: 'Ten questions. 100 points for each correct answer.' }
 };
 
 export default function SportsMiniGame({ game }) {
@@ -92,7 +92,7 @@ export default function SportsMiniGame({ game }) {
           <h2 style={{ margin: '.2rem 0' }}>{({ basketball: 'Court Kings', baseball: 'Diamond Duel', soccer: 'Matchday Mayhem', hockey: 'Breakaway Blitz', trivia: 'Sports IQ' })[game]}</h2>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/${TRIVIA.length}` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
+          <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/${questionSet.length}` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
           <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '.2rem' }}>SESSION BEST: {bestResult}{game === 'basketball' || game === 'trivia' ? ' PTS' : game === 'baseball' ? ' RUNS' : ' GOALS'}</div>
         </div>
       </div>
