@@ -40,7 +40,7 @@ const shuffleTrivia = () => {
 
 const INITIAL = {
   basketball: { shots: 0, score: 0, streak: 0, bestStreak: 0, made: false, finished: false, message: 'Choose your shot and find your rhythm.' },
-  baseball: { pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, pitchZone: 'middle', finished: false, message: 'Read the pitch and pick a batting zone.' },
+  baseball: { pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, bases: { first: false, second: false, third: false }, pitchZone: 'middle', finished: false, message: 'Read the pitch and pick a batting zone.' },
   soccer: { shots: 0, goals: 0, keeperDirection: 'middle', finished: false, message: 'Read the keeper, pick your corner, and finish.' },
   hockey: { shots: 0, goals: 0, keeperDirection: 'middle', finished: false, message: 'Read the goalie and pick your release.' },
   trivia: { index: 0, score: 0, finished: false, message: 'Ten questions. 100 points for each correct answer.' }
@@ -162,7 +162,10 @@ export default function SportsMiniGame({ game }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
             {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => swing(d.id)} style={{ minHeight: '72px' }}>Swing<br />{d.label}</button>)}
           </div>
-          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', marginTop: '.75rem' }}>Pitches: {state.pitches} · Hits: {state.hits} · Strikes: {state.strikes}</p>
+          <div aria-label={`Runners on base: first ${state.bases.first ? 'occupied' : 'empty'}, second ${state.bases.second ? 'occupied' : 'empty'}, third ${state.bases.third ? 'occupied' : 'empty'}`} style={{ display: 'flex', justifyContent: 'center', gap: '.6rem', marginTop: '1rem', flexWrap: 'wrap' }}>
+            {[['first', '1ST'], ['second', '2ND'], ['third', '3RD']].map(([base, label]) => <div key={base} style={{ minWidth: '76px', textAlign: 'center', padding: '.55rem', borderRadius: '9px', border: state.bases[base] ? '2px solid var(--accent-color)' : '1px solid rgba(127,127,127,.3)', background: state.bases[base] ? 'rgba(34,197,94,.14)' : 'rgba(127,127,127,.08)' }}><strong>{state.bases[base] ? '🏃' : '—'}</strong><div style={{ fontSize: '.7rem', marginTop: '.2rem' }}>{label}</div></div>)}
+          </div>
+          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', marginTop: '.75rem' }}>Pitches: {state.pitches}/12 · Hits: {state.hits} · Strikes: {state.strikes}</p>
         </div>
       )}
 
