@@ -67,6 +67,15 @@ test('trivia awards 100 points for a correct answer', () => {
   assert.equal(next.finished, true);
 });
 
+test('trivia safely ignores answers after the quiz is complete', () => {
+  const finished = { index: 1, score: 100, finished: true };
+  assert.equal(answerTrivia(finished, 0, [{ answers: ['A'], correct: 0 }]), finished);
+});
+
+test('trivia rejects an answer when the question index is invalid', () => {
+  assert.throws(() => answerTrivia({ index: 3, score: 0, finished: false }, 0, []), TypeError);
+});
+
 test('mini games reject invalid choices', () => {
   assert.throws(() => playBasketballShot({ shots: 0, score: 0, finished: false }, 'four', 'left'), TypeError);
   assert.throws(() => takePenalty({ shots: 0, goals: 0, finished: false }, 'up', 'left'), TypeError);
