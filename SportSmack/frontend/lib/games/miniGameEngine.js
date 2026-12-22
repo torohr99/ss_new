@@ -45,12 +45,12 @@ function playBaseballPitch(state, zone, pitchZone, contactRoll = Math.random()) 
   };
 }
 
-function takePenalty(state, direction, keeperDirection) {
-  if (!LANES.includes(direction) || !LANES.includes(keeperDirection)) {
+function takePenalty(state, direction, keeperDirection, roll = Math.random()) {
+  if (!LANES.includes(direction) || !LANES.includes(keeperDirection) || !Number.isFinite(roll) || roll < 0 || roll > 1) {
     throw new TypeError('Choose a valid shot direction.');
   }
   if (state.finished) return state;
-  const goal = direction !== keeperDirection;
+  const goal = roll < (direction === keeperDirection ? 0.12 : 0.82);
   const shots = state.shots + 1;
   const goals = state.goals + (goal ? 1 : 0);
   return {
@@ -66,7 +66,8 @@ function takeHockeyShot(state, direction, goalieDirection, power = 'wrist', roll
     throw new TypeError('Choose a valid shot.');
   }
   if (state.finished) return state;
-  const goal = direction !== goalieDirection || (power === 'slap' && roll < 0.25);
+  if (!Number.isFinite(roll) || roll < 0 || roll > 1) throw new TypeError('Choose a valid shot.');
+  const goal = roll < (direction === goalieDirection ? (power === 'slap' ? 0.28 : 0.1) : (power === 'slap' ? 0.72 : 0.84));
   const shots = state.shots + 1;
   const goals = state.goals + (goal ? 1 : 0);
   return {
