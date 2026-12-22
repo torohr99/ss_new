@@ -109,8 +109,8 @@ export default function BracketChallenge() {
         season, picks, submitted: submit,
         championshipScore: championshipScore === '' ? null : Number(championshipScore)
       }, { withCredentials: true });
-      setNotice(submit ? 'Bracket submitted and locked.' : 'Bracket saved.');
       await openLeague({ id: selectedLeague.id });
+      setNotice(submit ? 'Bracket submitted and locked.' : 'Bracket saved.');
     } catch (err) {
       setError(err.response?.data?.error || 'Unable to save bracket.');
     } finally {
@@ -129,6 +129,8 @@ export default function BracketChallenge() {
   }, [tournament]);
 
   const pickCount = Object.keys(picks).length;
+  const firstTip = (tournament?.games || []).map(game => Date.parse(game.date)).filter(Number.isFinite).sort((a, b) => a - b)[0];
+  const deadlinePassed = Boolean(firstTip && Date.now() >= firstTip);
   const isLocked = Boolean(selectedLeague?.myEntry && (() => {
     try { return JSON.parse(selectedLeague.myEntry).submitted; } catch { return false; }
   })());
@@ -236,7 +238,7 @@ export default function BracketChallenge() {
                       <article key={game.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, color: 'var(--text-secondary)' }}><span>{formatTip(game.date)}</span><span>{game.status}</span></div>
                         {game.competitors.map(team => (
-                          <button key={team.id} disabled={isLocked || game.completed} onClick={() => setPicks(prev => ({ ...prev, [game.id]: team.id }))} style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 8, textAlign: 'left', marginTop: 8, padding: 9, borderRadius: 8, border: picks[game.id] === team.id ? '2px solid var(--brand-red)' : '1px solid var(--border)', background: picks[game.id] === team.id ? 'rgba(220,0,0,.10)' : 'transparent', color: 'var(--text-primary)', opacity: game.completed ? .75 : 1 }}>
+                          <button key={team.id} disabled={isLocked || deadlinePassed || game.completed} onClick={() => setPicks(prev => ({ ...prev, [game.id]: team.id }))} style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 8, textAlign: 'left', marginTop: 8, padding: 9, borderRadius: 8, border: picks[game.id] === team.id ? '2px solid var(--brand-red)' : '1px solid var(--border)', background: picks[game.id] === team.id ? 'rgba(220,0,0,.10)' : 'transparent', color: 'var(--text-primary)', opacity: game.completed ? .75 : 1 }}>
                             {team.logo && <img src={team.logo} alt="" width="24" height="24" style={{ objectFit: 'contain' }} />}
                             <span style={{ flex: 1 }}><strong>{team.seed ? `(${team.seed}) ` : ''}{team.name}</strong>{team.record && <small style={{ display: 'block', color: 'var(--text-secondary)' }}>{team.record}</small>}</span>
                             <strong>{team.score ?? (picks[game.id] === team.id ? '✓' : '')}</strong>
