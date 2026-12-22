@@ -61,7 +61,7 @@ export const GAME_CATALOG = [
     title: 'Breakaway Blitz',
     category: 'Hockey',
     description: 'Take on the goalie in a five-shot hockey shootout.',
-    instructions: 'Choose a target and wrist or slap shot. Score as many goals as possible in five attempts.',
+    instructions: 'Read the goalie and choose a target. Wrist shots are more accurate into open lanes; slap shots are powerful enough to beat a goalie covering your lane, but are less precise.',
     thumbnail: null,
     href: '/games/breakaway-blitz',
     status: 'playable',
