@@ -32,7 +32,7 @@ function normalizeEvent(event, year) {
     id: String(team.team?.id || team.id || ''),
     name: team.team?.displayName || team.team?.name || 'TBD',
     abbreviation: team.team?.abbreviation || '',
-    seed: team.curatedRank?.current || team.seed || null,
+    seed: team.seed != null ? Number(team.seed) : null,
     score: team.score ?? null,
     winner: Boolean(team.winner),
     record: team.records?.find(record => record.type === 'total')?.summary || null,
