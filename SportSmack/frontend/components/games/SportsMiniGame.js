@@ -26,7 +26,7 @@ const TRIVIA = [
 const randomLane = () => DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)].id;
 
 const INITIAL = {
-  basketball: { shots: 0, score: 0, made: false, finished: false, message: 'Choose your shot and find your rhythm.' },
+  basketball: { shots: 0, score: 0, streak: 0, bestStreak: 0, made: false, finished: false, message: 'Choose your shot and find your rhythm.' },
   baseball: { pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, pitchZone: 'middle', finished: false, message: 'Read the pitch and pick a batting zone.' },
   soccer: { shots: 0, goals: 0, keeperDirection: 'middle', finished: false, message: 'Read the keeper, pick your corner, and finish.' },
   hockey: { shots: 0, goals: 0, keeperDirection: 'middle', finished: false, message: 'Read the goalie and pick your release.' },
@@ -71,7 +71,7 @@ export default function SportsMiniGame({ game }) {
           <p style={{ color: 'var(--text-secondary)', margin: 0 }}>SPORTSMACK ARCADE</p>
           <h2 style={{ margin: '.2rem 0' }}>{({ basketball: 'Court Kings', baseball: 'Diamond Duel', soccer: 'Matchday Mayhem', hockey: 'Breakaway Blitz', trivia: 'Sports IQ' })[game]}</h2>
         </div>
-        <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/5` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
+        <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/5` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
       </div>
 
       {game === 'basketball' && !state.finished && (
