@@ -248,6 +248,9 @@ jobs:
       - name: Test default-deny ad page eligibility
         run: npm run test:ad-eligibility
 
+      - name: Test game rules
+        run: npm run test:games
+
       - name: Lint frontend
         run: npm run lint
 
