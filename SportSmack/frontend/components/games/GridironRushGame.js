@@ -1,0 +1,102 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  createInitialGameState,
+  resolveRun
+} from '../../lib/games/gridironRushEngine';
+
+const LANES = [
+  { id: 'left', label: 'LEFT', key: '←' },
+  { id: 'middle', label: 'MIDDLE', key: '↑' },
+  { id: 'right', label: 'RIGHT', key: '→' }
+];
+
+export default function GridironRushGame() {
+  const [game, setGame] = useState(createInitialGameState);
+
+  const run = lane => {
+    setGame(current => resolveRun(current, lane));
+  };
+
+  const reset = () => setGame(createInitialGameState());
+
+  return (
+    <section className="post-card" style={{ padding: 'clamp(1rem, 3vw, 2rem)', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div>
+          <p style={{ color: 'var(--text-secondary)', margin: 0 }}>ARCADE DRIVE</p>
+          <h2 style={{ margin: '0.25rem 0' }}>Gridiron Rush</h2>
+        </div>
+        <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
+          <strong>Score: {game.score}</strong>
+          <strong>Plays: {game.plays}</strong>
+        </div>
+      </div>
+
+      <div
+        aria-label={`Football field. Ball at the ${game.yardLine} yard line.`}
+        style={{
+          margin: '1.5rem 0',
+          padding: '1.25rem',
+          borderRadius: '14px',
+          border: '2px solid rgba(255,255,255,.35)',
+          background: 'repeating-linear-gradient(90deg, #176b3b 0, #176b3b 9.5%, #1b7844 9.5%, #1b7844 19%)',
+          color: '#fff',
+          minHeight: '190px',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          boxShadow: 'inset 0 0 0 2px rgba(255,255,255,.12)'
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, letterSpacing: '.08em' }}>
+          <span>HOME</span><span>END ZONE</span>
+        </div>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ fontSize: '2.75rem', lineHeight: 1 }}>🏈</div>
+          <strong style={{ fontSize: '1.15rem' }}>BALL AT {game.yardLine}</strong>
+          <div style={{ fontSize: '.85rem', opacity: .9 }}>YARDS TO GOAL</div>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
+          <span>20</span><span>40</span><span>50</span><span>40</span><span>20</span><span>GOAL</span>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.75rem' }}>
+        {LANES.map(lane => (
+          <button
+            key={lane.id}
+            type="button"
+            onClick={() => run(lane.id)}
+            disabled={game.status === 'touchdown'}
+            className="btn-primary"
+            style={{ minHeight: '76px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '.2rem' }}
+          >
+            <span aria-hidden="true" style={{ fontSize: '1.35rem' }}>{lane.key}</span>
+            <span>{lane.label}</span>
+          </button>
+        ))}
+      </div>
+
+      <div aria-live="polite" style={{ marginTop: '1rem', padding: '1rem', borderRadius: '10px', background: 'var(--bg-secondary, rgba(127,127,127,.12))' }}>
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontWeight: 700 }}>
+          <span>{game.down}{game.down === 1 ? 'st' : game.down === 2 ? 'nd' : game.down === 3 ? 'rd' : 'th'} DOWN</span>
+          <span>{game.yardsToGo} TO GO</span>
+          <span>POSSESSION {game.possession}</span>
+        </div>
+        <p style={{ margin: '.5rem 0 0' }}>{game.message}</p>
+      </div>
+
+      {game.status === 'touchdown' ? (
+        <button type="button" className="btn-primary" onClick={reset} style={{ width: '100%', marginTop: '1rem' }}>
+          Start a new drive
+        </button>
+      ) : (
+        <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '1rem 0 0', fontSize: '.9rem' }}>
+          Choose a lane each snap. Reach the goal line to score a touchdown.
+        </p>
+      )}
+    </section>
+  );
+}
