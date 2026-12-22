@@ -28,13 +28,13 @@ const randomLane = () => DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length
 const INITIAL = {
   basketball: { shots: 0, score: 0, made: false, finished: false, message: 'Choose your shot and find your rhythm.' },
   baseball: { pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, pitchZone: 'middle', finished: false, message: 'Read the pitch and pick a batting zone.' },
-  soccer: { shots: 0, goals: 0, finished: false, message: 'Pick a corner. Can you beat the keeper?' },
-  hockey: { shots: 0, goals: 0, finished: false, message: 'Pick your target and choose your shot.' },
+  soccer: { shots: 0, goals: 0, keeperDirection: 'middle', finished: false, message: 'Read the keeper, pick your corner, and finish.' },
+  hockey: { shots: 0, goals: 0, keeperDirection: 'middle', finished: false, message: 'Read the goalie and pick your release.' },
   trivia: { index: 0, score: 0, finished: false, message: 'Five questions. 100 points for each correct answer.' }
 };
 
 export default function SportsMiniGame({ game }) {
-  const [state, setState] = useState(() => ({ ...INITIAL[game], ...(game === 'baseball' ? { pitchZone: randomLane() } : {}) }));
+  const [state, setState] = useState(() => ({ ...INITIAL[game], ...(['baseball', 'soccer', 'hockey'].includes(game) ? { [game === 'baseball' ? 'pitchZone' : 'keeperDirection']: randomLane() } : {}) }));
   const [lastTrivia, setLastTrivia] = useState(null);
   const [meter, setMeter] = useState(0);
   useEffect(() => {
@@ -43,7 +43,7 @@ export default function SportsMiniGame({ game }) {
     return () => clearInterval(timer);
   }, [game, state.finished]);
   const reset = () => {
-    setState({ ...INITIAL[game], ...(game === 'baseball' ? { pitchZone: randomLane() } : {}) });
+    setState({ ...INITIAL[game], ...(['baseball', 'soccer', 'hockey'].includes(game) ? { [game === 'baseball' ? 'pitchZone' : 'keeperDirection']: randomLane() } : {}) });
     setMeter(0);
     setLastTrivia(null);
   };
@@ -55,8 +55,8 @@ export default function SportsMiniGame({ game }) {
     const next = playBaseballPitch(current, zone, current.pitchZone, Math.random());
     return next.finished ? next : { ...next, pitchZone: randomLane() };
   });
-  const penalty = direction => action(current => takePenalty(current, direction, keeper()));
-  const hockey = (direction, power) => action(current => takeHockeyShot(current, direction, keeper(), power));
+  const penalty = direction => action(current => ({ ...takePenalty(current, direction, current.keeperDirection), keeperDirection: randomLane() }));
+  const hockey = (direction, power) => action(current => ({ ...takeHockeyShot(current, direction, current.keeperDirection, power), keeperDirection: randomLane() }));
   const trivia = index => {
     const question = TRIVIA[state.index];
     const result = answerTrivia(state, index, TRIVIA);
@@ -107,9 +107,9 @@ export default function SportsMiniGame({ game }) {
         <div style={{ marginTop: '1.5rem' }}>
           <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">🥅</div>
           <h3 style={{ textAlign: 'center' }}>Penalty shootout</h3>
-          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Five kicks. Pick a corner and try to outsmart the keeper.</p>
+          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Five kicks. The keeper commits early—read the lean and shoot away from it.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
-            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => penalty(d.id)} style={{ minHeight: '72px' }}>{d.label}<br />SHOOT</button>)}
+            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => penalty(d.id)} aria-label={`Shoot ${d.label.toLowerCase()}`} style={{ minHeight: '72px' }}>{d.label}<br />SHOOT</button>)}
           </div>
         </div>
       )}
@@ -118,12 +118,12 @@ export default function SportsMiniGame({ game }) {
         <div style={{ marginTop: '1.5rem' }}>
           <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">🏒</div>
           <h3 style={{ textAlign: 'center' }}>Shootout showdown</h3>
-          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Five attempts. A slap shot can beat a goalie guarding the middle.</p>
+          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Five attempts. Read the goalie's position, then choose your target and release.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
-            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-secondary" onClick={() => hockey(d.id, 'wrist')} style={{ minHeight: '64px' }}>{d.label}<br />WRIST</button>)}
+            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-secondary" onClick={() => hockey(d.id, 'wrist')} aria-label={`Wrist shot ${d.label.toLowerCase()}`} style={{ minHeight: '64px' }}>{d.label}<br />WRIST</button>)}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem', marginTop: '.6rem' }}>
-            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => hockey(d.id, 'slap')} style={{ minHeight: '64px' }}>{d.label}<br />SLAP</button>)}
+            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => hockey(d.id, 'slap')} aria-label={`Slap shot ${d.label.toLowerCase()}`} style={{ minHeight: '64px' }}>{d.label}<br />SLAP</button>)}
           </div>
         </div>
       )}
