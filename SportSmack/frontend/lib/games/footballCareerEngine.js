@@ -58,26 +58,48 @@ function simulateScore(seed) {
 function createCareer({ teamId = 'team-1', seed = 20261222 } = {}) {
   const teams = TEAM_NAMES.map((name, index) => ({ id: `team-${index + 1}`, name }));
   if (!teams.some(team => team.id === teamId)) throw new TypeError('Choose a team in this league.');
-  const schedule = makeSchedule(teams.map(team => team.id), seed);
+  let rosterSeed = seed >>> 0;
+  const rosters = Object.fromEntries(teams.map(team => {
+    const players = ['QB', 'RB', 'WR', 'DEF'].map((position, index) => {
+      const roll = nextRandom(rosterSeed); rosterSeed = roll.seed;
+      return { id: `${team.id}-${position}`, name: [ 'Avery Cole', 'Jordan Brooks', 'Casey Morgan', 'Riley Hayes' ][index], position, rating: 68 + Math.floor(roll.value * 25), development: 0 };
+    });
+    return [team.id, players];
+  }));
+  const schedule = makeSchedule(teams.map(team => team.id), rosterSeed);
   return {
     schemaVersion: 1, rulesVersion: 1, careerId: `career-${seed >>> 0}`, seed: schedule.seed,
     season: 1, phase: 'regular-season', week: 1, userTeamId: teamId, teams,
-    schedule: schedule.games, playoffs: [], championId: null, careerHistory: []
+    schedule: schedule.games, playoffs: [], championId: null, careerHistory: [], rosters, trainingFocus: 'balanced', weeklyDecisions: []
   };
 }
 
-function advanceWeek(career) {
+function advanceWeek(career, focus = 'balanced') {
   if (!career || career.phase !== 'regular-season') throw new TypeError('The regular season is not active.');
   const weekGames = career.schedule.filter(game => game.week === career.week);
   if (!weekGames.length) throw new Error('No games found for this week.');
+  if (!['balanced', 'offense', 'defense', 'development'].includes(focus)) throw new TypeError('Choose a valid weekly focus.');
   let seed = career.seed;
+  const userRoster = career.rosters[career.userTeamId] || [];
+  const trained = userRoster.map(player => {
+    const applies = focus === 'development' || (focus === 'offense' && ['QB', 'RB', 'WR'].includes(player.position)) || (focus === 'defense' && player.position === 'DEF');
+    return applies ? { ...player, rating: Math.min(99, player.rating + 1), development: player.development + 1 } : player;
+  });
   const updated = career.schedule.map(game => {
     if (game.week !== career.week || game.played) return game;
     const result = simulateScore(seed); seed = result.seed;
     if (result.homeScore === result.awayScore) result.homeScore += 3;
+    const userGame = game.home === career.userTeamId || game.away === career.userTeamId;
+    if (userGame) {
+      const avg = trained.reduce((sum, player) => sum + player.rating, 0) / Math.max(1, trained.length);
+      const bonus = Math.round((avg - 80) / 8);
+      if (game.home === career.userTeamId) result.homeScore = Math.max(0, result.homeScore + bonus);
+      else result.awayScore = Math.max(0, result.awayScore + bonus);
+      if (result.homeScore === result.awayScore) result.homeScore += 3;
+    }
     return { ...game, ...result, played: true };
   });
-  const next = { ...career, seed, schedule: updated };
+  const next = { ...career, seed, schedule: updated, rosters: { ...career.rosters, [career.userTeamId]: trained }, trainingFocus: focus, weeklyDecisions: [...career.weeklyDecisions, { season: career.season, week: career.week, focus }] };
   const finalWeek = Math.max(...updated.map(game => game.week));
   if (career.week >= finalWeek) {
     const standings = standingsFor(next);
@@ -110,7 +132,8 @@ function playPlayoffRound(career) {
 function startNextSeason(career) {
   if (!career || career.phase !== 'offseason') throw new TypeError('Complete the championship before starting the offseason.');
   const schedule = makeSchedule(career.teams.map(team => team.id), career.seed);
-  return { ...career, season: career.season + 1, phase: 'regular-season', week: 1, seed: schedule.seed, schedule: schedule.games, playoffs: [], championId: null };
+  const rosters = Object.fromEntries(Object.entries(career.rosters).map(([teamId, players]) => [teamId, players.map(player => ({ ...player, rating: Math.min(99, player.rating + (player.development > 3 ? 2 : 1)), development: 0 }))]));
+  return { ...career, season: career.season + 1, phase: 'regular-season', week: 1, seed: schedule.seed, schedule: schedule.games, playoffs: [], championId: null, rosters, weeklyDecisions: [] };
 }
 
 module.exports = { createCareer, standingsFor, advanceWeek, playPlayoffRound, startNextSeason };

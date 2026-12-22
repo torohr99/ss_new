@@ -43,3 +43,20 @@ test('same seed produces identical multi-season results', () => {
   const b = finishSeason(createCareer({ seed: 123 }));
   assert.deepEqual(a, b);
 });
+
+test('franchise roster develops through weekly choices and offseason progression', () => {
+  let career = createCareer({ seed: 2026 });
+  const before = career.rosters[career.userTeamId];
+  career = advanceWeek(career, 'offense');
+  const after = career.rosters[career.userTeamId];
+  assert.equal(after.find(player => player.position === 'QB').rating, before.find(player => player.position === 'QB').rating + 1);
+  assert.equal(after.find(player => player.position === 'DEF').rating, before.find(player => player.position === 'DEF').rating);
+  assert.equal(career.weeklyDecisions[0].focus, 'offense');
+  assert.throws(() => advanceWeek(career, 'invalid'), /valid weekly focus/);
+  while (career.phase === 'regular-season') career = advanceWeek(career);
+  while (career.phase === 'playoffs') career = playPlayoffRound(career);
+  const rating = career.rosters[career.userTeamId][0].rating;
+  career = startNextSeason(career);
+  assert.ok(career.rosters[career.userTeamId][0].rating >= rating);
+  assert.equal(career.weeklyDecisions.length, 0);
+});
