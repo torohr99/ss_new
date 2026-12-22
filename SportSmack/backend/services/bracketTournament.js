@@ -61,10 +61,8 @@ function normalizeEvent(event, year) {
 async function fetchTournament(year) {
   const cached = cache.get(year);
   if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) return cached.value;
-  const start = `${year}0315`;
-  const end = `${year}0409`;
   const response = await axios.get(ESPN_SCOREBOARD, {
-    params: { dates: `${start}-${end}`, groups: 100, limit: 500 },
+    params: { dates: String(year), seasontype: 3, groups: 100, limit: 500 },
     timeout: 12000,
     headers: { Accept: 'application/json' }
   });
