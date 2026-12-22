@@ -1,0 +1,138 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  answerTrivia,
+  playBaseballPitch,
+  playBasketballShot,
+  takeHockeyShot,
+  takePenalty
+} from '../../lib/games/miniGameEngine';
+
+const DIRECTIONS = [
+  { id: 'left', label: 'LEFT' },
+  { id: 'middle', label: 'CENTER' },
+  { id: 'right', label: 'RIGHT' }
+];
+
+const TRIVIA = [
+  { question: 'How many points is a free throw worth in basketball?', answers: ['1', '2', '3', '4'], correct: 0, explanation: 'A made free throw is worth one point.' },
+  { question: 'How many strikes make an out in baseball?', answers: ['2', '3', '4', '5'], correct: 1, explanation: 'Three strikes make a strikeout.' },
+  { question: 'How many players from one soccer team are on the field at kickoff?', answers: ['9', '10', '11', '12'], correct: 2, explanation: 'A team starts with eleven players on the field.' },
+  { question: 'How long is a regulation NHL game, excluding overtime?', answers: ['45 minutes', '60 minutes', '75 minutes', '90 minutes'], correct: 1, explanation: 'Three 20-minute periods make 60 minutes.' },
+  { question: 'What is the name of the championship game of the NFL season?', answers: ['World Series', 'Stanley Cup Final', 'Super Bowl', 'NBA Finals'], correct: 2, explanation: 'The NFL champion is decided in the Super Bowl.' }
+];
+
+const INITIAL = {
+  basketball: { shots: 0, score: 0, made: false, finished: false, message: 'Choose your shot and find your rhythm.' },
+  baseball: { pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, finished: false, message: 'Read the pitch and pick a batting zone.' },
+  soccer: { shots: 0, goals: 0, finished: false, message: 'Pick a corner. Can you beat the keeper?' },
+  hockey: { shots: 0, goals: 0, finished: false, message: 'Pick your target and choose your shot.' },
+  trivia: { index: 0, score: 0, finished: false, message: 'Five questions. 100 points for each correct answer.' }
+};
+
+export default function SportsMiniGame({ game }) {
+  const [state, setState] = useState(() => ({ ...INITIAL[game] }));
+  const [lastTrivia, setLastTrivia] = useState(null);
+  const reset = () => {
+    setState({ ...INITIAL[game] });
+    setLastTrivia(null);
+  };
+  const action = fn => setState(current => fn(current));
+  const keeper = () => DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)].id;
+
+  const shootBasketball = (distance, lane) => action(current => playBasketballShot(current, distance, lane));
+  const swing = zone => action(current => playBaseballPitch(current, zone, keeper(), Math.random()));
+  const penalty = direction => action(current => takePenalty(current, direction, keeper()));
+  const hockey = (direction, power) => action(current => takeHockeyShot(current, direction, keeper(), power));
+  const trivia = index => {
+    const question = TRIVIA[state.index];
+    const result = answerTrivia(state, index, TRIVIA);
+    setLastTrivia({ question: question.question, correct: index === question.correct, explanation: question.explanation });
+    setState(result);
+  };
+
+  return (
+    <section className="post-card" style={{ padding: 'clamp(1rem, 3vw, 2rem)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div>
+          <p style={{ color: 'var(--text-secondary)', margin: 0 }}>SPORTSMACK ARCADE</p>
+          <h2 style={{ margin: '.2rem 0' }}>{({ basketball: 'Court Kings', baseball: 'Diamond Duel', soccer: 'Matchday Mayhem', hockey: 'Breakaway Blitz', trivia: 'Sports IQ' })[game]}</h2>
+        </div>
+        <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/5` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
+      </div>
+
+      {game === 'basketball' && !state.finished && (
+        <div style={{ marginTop: '1.5rem' }}>
+          <div style={{ textAlign: 'center', fontSize: '4rem', marginBottom: '.5rem' }} aria-hidden="true">🏀</div>
+          <h3 style={{ textAlign: 'center' }}>Choose your shot</h3>
+          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Two-pointers are safer. Three-pointers are worth more.</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
+            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-secondary" onClick={() => shootBasketball('two', d.id)} style={{ minHeight: '64px' }}>{d.label}<br />2 PT</button>)}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem', marginTop: '.6rem' }}>
+            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => shootBasketball('three', d.id)} style={{ minHeight: '64px' }}>{d.label}<br />3 PT</button>)}
+          </div>
+        </div>
+      )}
+
+      {game === 'baseball' && !state.finished && (
+        <div style={{ marginTop: '1.5rem' }}>
+          <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">⚾</div>
+          <h3 style={{ textAlign: 'center' }}>Read the pitch</h3>
+          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Pick where you think the pitch is crossing the plate.</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
+            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => swing(d.id)} style={{ minHeight: '72px' }}>Swing<br />{d.label}</button>)}
+          </div>
+          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', marginTop: '.75rem' }}>Pitches: {state.pitches} · Hits: {state.hits} · Strikes: {state.strikes}</p>
+        </div>
+      )}
+
+      {game === 'soccer' && !state.finished && (
+        <div style={{ marginTop: '1.5rem' }}>
+          <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">🥅</div>
+          <h3 style={{ textAlign: 'center' }}>Penalty shootout</h3>
+          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Five kicks. Pick a corner and try to outsmart the keeper.</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
+            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => penalty(d.id)} style={{ minHeight: '72px' }}>{d.label}<br />SHOOT</button>)}
+          </div>
+        </div>
+      )}
+
+      {game === 'hockey' && !state.finished && (
+        <div style={{ marginTop: '1.5rem' }}>
+          <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">🏒</div>
+          <h3 style={{ textAlign: 'center' }}>Shootout showdown</h3>
+          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Five attempts. A slap shot can beat a goalie guarding the middle.</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
+            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-secondary" onClick={() => hockey(d.id, 'wrist')} style={{ minHeight: '64px' }}>{d.label}<br />WRIST</button>)}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem', marginTop: '.6rem' }}>
+            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => hockey(d.id, 'slap')} style={{ minHeight: '64px' }}>{d.label}<br />SLAP</button>)}
+          </div>
+        </div>
+      )}
+
+      {game === 'trivia' && !state.finished && (
+        <div style={{ marginTop: '1.5rem' }}>
+          <div style={{ textAlign: 'center', fontSize: '3rem' }} aria-hidden="true">🧠</div>
+          <p style={{ color: 'var(--text-secondary)', textAlign: 'center' }}>QUESTION {state.index + 1} OF {TRIVIA.length}</p>
+          <h3 style={{ textAlign: 'center', margin: '1rem 0' }}>{TRIVIA[state.index].question}</h3>
+          <div style={{ display: 'grid', gap: '.6rem' }}>
+            {TRIVIA[state.index].answers.map((answer, index) => <button key={answer} type="button" className="btn-secondary" onClick={() => trivia(index)} style={{ padding: '.85rem', textAlign: 'left' }}>{answer}</button>)}
+          </div>
+          {lastTrivia && <p aria-live="polite" style={{ marginTop: '1rem', color: lastTrivia.correct ? '#4ade80' : 'var(--text-secondary)' }}>{lastTrivia.correct ? 'Correct!' : lastTrivia.explanation}</p>}
+        </div>
+      )}
+
+      <p aria-live="polite" style={{ marginTop: '1.25rem', padding: '.9rem', borderRadius: '10px', background: 'rgba(127,127,127,.12)' }}>{state.message}</p>
+      {state.finished && (
+        <div style={{ textAlign: 'center', marginTop: '1rem' }}>
+          <h3>{game === 'trivia' ? `Final score: ${state.score}` : game === 'basketball' ? `Final score: ${state.score} points` : game === 'baseball' ? `Final score: ${state.runs} runs` : `Shootout result: ${state.goals}/5`}</h3>
+          <p style={{ color: 'var(--text-secondary)', margin: '.5rem 0 1rem' }}>Play again and beat your last result.</p>
+          <button type="button" className="btn-primary" onClick={reset}>Play again</button>
+        </div>
+      )}
+    </section>
+  );
+}
