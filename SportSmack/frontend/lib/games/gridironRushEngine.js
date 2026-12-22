@@ -169,6 +169,11 @@ function resolvePass(state, lane, randomValue = Math.random()) {
   };
 }
 
+function getFieldGoalSuccessChance(yardLine) {
+  const distance = 117 - yardLine;
+  return Math.max(0.05, Math.min(0.95, 0.95 - Math.max(0, distance - 25) * 0.025));
+}
+
 function resolveKick(state, randomValue = Math.random()) {
   if (!state || state.status === 'touchdown') return state;
   if (state.down !== 4) {
@@ -176,7 +181,7 @@ function resolveKick(state, randomValue = Math.random()) {
   }
   const roll = Math.max(0, Math.min(0.999999, Number(randomValue)));
   const distance = 117 - state.yardLine;
-  const successChance = Math.max(0.05, Math.min(0.95, 0.95 - Math.max(0, distance - 25) * 0.025));
+  const successChance = getFieldGoalSuccessChance(state.yardLine);
   const good = roll < successChance;
   return {
     ...state,
@@ -193,4 +198,4 @@ function resolveKick(state, randomValue = Math.random()) {
   };
 }
 
-module.exports = { createInitialGameState, resolveKick, resolvePass, resolveRun };
+module.exports = { createInitialGameState, getFieldGoalSuccessChance, resolveKick, resolvePass, resolveRun };
