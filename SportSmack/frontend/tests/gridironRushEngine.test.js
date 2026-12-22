@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   createInitialGameState,
+  getFieldGoalSuccessChance,
   resolveKick,
   resolvePass,
   resolveRun
@@ -51,6 +52,12 @@ test('interceptions change possession', () => {
   const next = resolvePass(createInitialGameState(), 'left', 0.01);
   assert.equal(next.possession, 2);
   assert.match(next.message, /INTERCEPTED/);
+});
+
+test('field goal odds improve with closer field position', () => {
+  assert.ok(getFieldGoalSuccessChance(90) > getFieldGoalSuccessChance(20));
+  assert.ok(getFieldGoalSuccessChance(20) >= 0.05);
+  assert.ok(getFieldGoalSuccessChance(100) <= 0.95);
 });
 
 test('makes a close fourth-down field goal for three points', () => {
