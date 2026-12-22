@@ -69,7 +69,6 @@ export default function SportsMiniGame({ game }) {
     if (game === 'trivia') setQuestionSet(shuffleTrivia());
   };
   const action = fn => setState(current => fn(current));
-  const keeper = randomLane;
 
   const shootBasketball = (distance, lane) => action(current => playBasketballShot(current, distance, lane, Math.random(), meter));
   const swing = zone => setState(current => {
@@ -166,7 +165,6 @@ export default function SportsMiniGame({ game }) {
           <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">🥅</div>
           <h3 style={{ textAlign: 'center' }}>Penalty shootout</h3>
           <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Five kicks. Read the keeper's early commitment and shoot for the opposite side.</p>
-          <p role="status" style={{ textAlign: 'center', fontWeight: 700 }}>KEEPER LEANING: {state.keeperDirection.toUpperCase()}</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
             {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => penalty(d.id)} aria-label={`Shoot ${d.label.toLowerCase()}`} style={{ minHeight: '72px' }}>{d.label}<br />SHOOT</button>)}
           </div>
@@ -178,7 +176,6 @@ export default function SportsMiniGame({ game }) {
           <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">🏒</div>
           <h3 style={{ textAlign: 'center' }}>Shootout showdown</h3>
           <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Five attempts. Read the goalie's stance and aim away from the pressure. Wrist shots are quick; slap shots are powerful.</p>
-          <p role="status" style={{ textAlign: 'center', fontWeight: 700 }}>GOALIE SET: {state.keeperDirection.toUpperCase()}</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
             {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-secondary" onClick={() => hockey(d.id, 'wrist')} aria-label={`Wrist shot ${d.label.toLowerCase()}`} style={{ minHeight: '64px' }}>{d.label}<br />WRIST</button>)}
           </div>
