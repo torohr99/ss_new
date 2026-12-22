@@ -22,6 +22,9 @@ export default function Sidebar({ collapsed, onToggle }) {
         <Link href="/hubs" className={`sidebar-link ${pathname === '/hubs' ? 'active' : ''}`}>
           🏆 Sports Hubs
         </Link>
+        <Link href="/games" className={`sidebar-link ${pathname === '/games' || pathname.startsWith('/games/') ? 'active' : ''}`}>
+          🎮 Games
+        </Link>
         <Link href="/notifications" className={`sidebar-link ${pathname === '/notifications' ? 'active' : ''}`}>
           Notifications
         </Link>
