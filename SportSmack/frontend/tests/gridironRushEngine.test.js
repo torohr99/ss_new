@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   createInitialGameState,
+  resolveKick,
   resolvePass,
   resolveRun
 } = require('../lib/games/gridironRushEngine');
@@ -50,6 +51,26 @@ test('interceptions change possession', () => {
   const next = resolvePass(createInitialGameState(), 'left', 0.01);
   assert.equal(next.possession, 2);
   assert.match(next.message, /INTERCEPTED/);
+});
+
+test('makes a close fourth-down field goal for three points', () => {
+  const state = { ...createInitialGameState(), yardLine: 90, down: 4, yardsToGo: 10 };
+  const next = resolveKick(state, 0.5);
+  assert.equal(next.score, 3);
+  assert.equal(next.possession, 2);
+  assert.match(next.message, /FIELD GOAL IS GOOD/);
+});
+
+test('misses a long field goal and turns over possession', () => {
+  const state = { ...createInitialGameState(), down: 4 };
+  const next = resolveKick(state, 0.5);
+  assert.equal(next.score, 0);
+  assert.equal(next.possession, 2);
+  assert.match(next.message, /NO GOOD/);
+});
+
+test('only allows field goal attempts on fourth down', () => {
+  assert.throws(() => resolveKick(createInitialGameState(), 0.1), TypeError);
 });
 
 test('turns the ball over after a failed fourth down', () => {
