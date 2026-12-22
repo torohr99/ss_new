@@ -41,8 +41,23 @@ test('soccer penalty is scored when the keeper chooses the wrong corner', () => 
 });
 
 test('hockey slap shot beats a goalie covering the middle', () => {
-  const next = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'middle', 'middle', 'slap');
+  const next = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'middle', 'middle', 'slap', 0.1);
   assert.equal(next.goals, 1);
+});
+
+test('a wrist shot is saved when the goalie covers its lane', () => {
+  const next = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'left', 'left', 'wrist', 0.9);
+  assert.equal(next.goals, 0);
+});
+
+test('basketball tracks current and best made-shot streaks', () => {
+  const state = { shots: 2, score: 4, streak: 2, bestStreak: 2, finished: false };
+  const made = playBasketballShot(state, 'two', 'middle', 0.1, 50);
+  assert.equal(made.streak, 3);
+  assert.equal(made.bestStreak, 3);
+  const missed = playBasketballShot(made, 'three', 'left', 0.99, 5);
+  assert.equal(missed.streak, 0);
+  assert.equal(missed.bestStreak, 3);
 });
 
 test('trivia awards 100 points for a correct answer', () => {
