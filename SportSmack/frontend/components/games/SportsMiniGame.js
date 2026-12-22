@@ -53,6 +53,7 @@ export default function SportsMiniGame({ game }) {
   const [meter, setMeter] = useState(0);
   const resultValue = game === 'basketball' || game === 'trivia' ? state.score : game === 'baseball' ? state.runs : state.goals;
   const [bestResult, setBestResult] = useState(0);
+  const progress = game === 'basketball' ? state.shots / 10 : game === 'baseball' ? state.pitches / 12 : game === 'trivia' ? state.index / questionSet.length : state.shots / 5;
   useEffect(() => {
     if (state.finished) setBestResult(best => Math.max(best, resultValue));
   }, [state.finished, resultValue]);
@@ -94,6 +95,17 @@ export default function SportsMiniGame({ game }) {
         <div style={{ textAlign: 'right' }}>
           <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/${questionSet.length}` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
           <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '.2rem' }}>SESSION BEST: {bestResult}{game === 'basketball' || game === 'trivia' ? ' PTS' : game === 'baseball' ? ' RUNS' : ' GOALS'}</div>
+          {game === 'basketball' && <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem' }}>BEST STREAK: {state.bestStreak || 0}</div>}
+        </div>
+      </div>
+
+      <div style={{ marginTop: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '.75rem', color: 'var(--text-secondary)', marginBottom: '.35rem' }}>
+          <span>ROUND PROGRESS</span>
+          <span>{Math.round(progress * 100)}%</span>
+        </div>
+        <div role="progressbar" aria-label="Round progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} style={{ height: '8px', borderRadius: '999px', background: 'rgba(127,127,127,.2)', overflow: 'hidden' }}>
+          <div style={{ height: '100%', width: `${Math.round(progress * 100)}%`, borderRadius: '999px', background: 'var(--accent-color)', transition: 'width .2s ease' }} />
         </div>
       </div>
 
