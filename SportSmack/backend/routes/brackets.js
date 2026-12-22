@@ -106,6 +106,8 @@ router.post('/leagues/join', authenticateToken, async (req, res) => {
     }
     const existing = await prisma.bracketPick.findFirst({ where: { leagueId, userId: req.user.id } });
     if (existing) return res.json({ success: true, alreadyMember: true });
+    const memberCount = await prisma.bracketPick.count({ where: { leagueId } });
+    if (memberCount >= 25) return res.status(409).json({ error: 'This bracket league has reached its 25-member limit.' });
     await prisma.bracketPick.create({
       data: {
         leagueId, userId: req.user.id,
@@ -138,9 +140,26 @@ router.get('/leagues/:id', authenticateToken, async (req, res) => {
         id: pick.id, userId: pick.userId, username: pick.user.username,
         score: pick.score, submitted: Boolean(data.submitted),
         pickCount: Object.keys(data.picks || {}).length,
+        championshipScore: Number.isInteger(data.championshipScore) ? data.championshipScore : null,
         isMine: pick.userId === req.user.id
       };
-    }).sort((a, b) => b.score - a.score);
+    });
+    const season = (() => { try { return Number(JSON.parse(myEntry.bracketData || '{}').season); } catch { return seasonForNow(); } })();
+    let actualChampionshipTotal = null;
+    try {
+      const tournament = await fetchTournament(season);
+      const finalGame = tournament.games.find(game => game.round === 6 && game.completed && game.competitors.length === 2);
+      if (finalGame) actualChampionshipTotal = finalGame.competitors.reduce((sum, team) => sum + (Number(team.score) || 0), 0);
+    } catch {}
+    entries.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (actualChampionshipTotal !== null) {
+        const deltaA = a.championshipScore === null ? Number.POSITIVE_INFINITY : Math.abs(a.championshipScore - actualChampionshipTotal);
+        const deltaB = b.championshipScore === null ? Number.POSITIVE_INFINITY : Math.abs(b.championshipScore - actualChampionshipTotal);
+        if (deltaA !== deltaB) return deltaA - deltaB;
+      }
+      return a.username.localeCompare(b.username);
+    });
     res.json({
       id: league.id, name: league.name, owner: league.owner,
       inviteCode: league.ownerId === req.user.id ? league.passcode : undefined,
@@ -191,7 +210,8 @@ router.put('/leagues/:id/entry', authenticateToken, async (req, res) => {
 });
 
 router.post('/admin/sync/:season', authenticateToken, async (req, res) => {
-  if (req.user.role !== 'ADMIN') return res.status(403).json({ error: 'Administrator access required.' });
+  const requester = await prisma.user.findUnique({ where: { id: req.user.id }, select: { role: true } });
+  if (requester?.role !== 'ADMIN') return res.status(403).json({ error: 'Administrator access required.' });
   const season = Number(req.params.season);
   try {
     const tournament = await fetchTournament(season);
