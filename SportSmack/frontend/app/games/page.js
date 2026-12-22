@@ -21,7 +21,7 @@ export default function GamesPage() {
         {GAME_CATALOG.map(game => (
           <article key={game.id} className="post-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', minHeight: '270px' }}>
             <div aria-hidden="true" style={{ fontSize: '2.5rem', marginBottom: '.75rem' }}>
-              {game.id === 'gridiron-rush' ? '🏈' : game.id === 'court-kings' ? '🏀' : game.id === 'diamond-duel' ? '⚾' : '⚽'}
+              {game.icon}
             </div>
             <p style={{ color: 'var(--text-secondary)', fontSize: '.8rem', margin: 0 }}>{game.category}</p>
             <h2 style={{ margin: '.25rem 0 .5rem' }}>{game.title}</h2>
