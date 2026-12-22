@@ -93,7 +93,7 @@ export default function SportsMiniGame({ game }) {
         </div>
         <div style={{ textAlign: 'right' }}>
           <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/${questionSet.length}` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
-          <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '.2rem' }}>SESSION BEST: {bestResult}{game === 'basketball' || game === 'trivia' ? ' PTS' : game === 'baseball' ? ' RUNS' : ' GOALS'}</div>
+          <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '.2rem' }}>BEST THIS VISIT: {bestResult}{game === 'basketball' || game === 'trivia' ? ' PTS' : game === 'baseball' ? ' RUNS' : ' GOALS'}</div>
           {game === 'basketball' && <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem' }}>ROUND BEST STREAK: {state.bestStreak || 0}</div>}
         </div>
       </div>
