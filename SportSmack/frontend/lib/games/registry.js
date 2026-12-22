@@ -82,7 +82,7 @@ export const GAME_CATALOG = [
     loginRequired: false,
     persistence: 'none',
     persistenceVersion: 1
-  }
+  },
   {
     id: 'football-franchise',
     icon: '🏆',
