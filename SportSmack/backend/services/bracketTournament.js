@@ -28,16 +28,20 @@ function getRound(date, year) {
 function normalizeEvent(event, year) {
   const competition = event.competitions?.[0];
   if (!competition) return null;
-  const competitors = (competition.competitors || []).map(team => ({
+  const competitors = (competition.competitors || []).map(team => {
+    const rawSeed = team.seed ?? team.rank?.current ?? team.rank ?? team.team?.seed;
+    const numericSeed = Number(rawSeed);
+    return {
     id: String(team.team?.id || team.id || ''),
     name: team.team?.displayName || team.team?.name || 'TBD',
     abbreviation: team.team?.abbreviation || '',
-    seed: team.seed != null ? Number(team.seed) : null,
+    seed: Number.isInteger(numericSeed) && numericSeed >= 1 && numericSeed <= 16 ? numericSeed : null,
     score: team.score ?? null,
     winner: Boolean(team.winner),
     record: team.records?.find(record => record.type === 'total')?.summary || null,
-    logo: team.team?.logo || null
-  }));
+    logo: team.team?.logo || team.team?.logos?.[0]?.href || null
+  };
+  });
   const status = competition.status?.type || {};
   const venue = competition.venue || {};
   return {
