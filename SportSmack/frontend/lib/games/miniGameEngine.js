@@ -16,6 +16,7 @@ function playBasketballShot(state, distance, lane, roll = Math.random(), timing 
     score,
     streak,
     bestStreak: Math.max(state.bestStreak || 0, streak),
+    history: [...(state.history || []), made],
     made,
     finished: shots >= 10,
     message: made ? `BUCKET! +${distance === 'three' ? 3 : 2} points.` : 'Off the rim. Reset and get the next one.'
@@ -81,6 +82,7 @@ function takePenalty(state, direction, keeperDirection, roll = Math.random()) {
   return {
     shots,
     goals,
+    history: [...(state.history || []), goal],
     finished: shots >= 5,
     message: goal ? 'GOAL! Pick your spot and bury it.' : 'SAVED! The keeper guessed correctly.'
   };
@@ -98,6 +100,7 @@ function takeHockeyShot(state, direction, goalieDirection, power = 'wrist', roll
   return {
     shots,
     goals,
+    history: [...(state.history || []), goal],
     finished: shots >= 5,
     message: goal ? 'LIGHT THE LAMP! What a finish.' : 'Glove save! The goalie shuts the door.'
   };
