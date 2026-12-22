@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { readArcadeBest, writeArcadeBest } from '../../lib/games/arcadeRecords';
 import {
   createInitialGameState,
   getFieldGoalSuccessChance,
@@ -18,6 +19,9 @@ const LANES = [
 export default function GridironRushGame() {
   const [game, setGame] = useState(createInitialGameState);
   const [playType, setPlayType] = useState('run');
+  const [bestScore, setBestScore] = useState(0);
+  useEffect(() => { setBestScore(readArcadeBest('gridiron-rush')); }, []);
+  useEffect(() => { if (game.status === 'touchdown') setBestScore(best => { const next = Math.max(best, game.score); writeArcadeBest('gridiron-rush', next); return next; }); }, [game.status, game.score]);
 
   const run = lane => {
     setGame(current => playType === 'pass' ? resolvePass(current, lane) : resolveRun(current, lane));
@@ -60,6 +64,7 @@ export default function GridironRushGame() {
         </div>
         <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
           <strong>Score: {game.score}</strong>
+          <strong>Best: {bestScore}</strong>
           <strong>Plays: {game.plays}</strong>
         </div>
       </div>
