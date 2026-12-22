@@ -13,7 +13,6 @@ export default function FootballCareerGame() {
     catch (err) { setError(err.message); }
   };
   const played = career.schedule.filter(game => game.played).length;
-  const userRank = standings.findIndex(team => team.id === career.userTeamId) + 1;
   return (
     <section className="post-card" style={{ padding: 'clamp(1rem, 3vw, 2rem)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
