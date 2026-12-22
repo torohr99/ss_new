@@ -80,4 +80,93 @@ function resolveRun(state, lane, randomValue = Math.random()) {
   };
 }
 
-module.exports = { createInitialGameState, resolveRun };
+function resolvePass(state, lane, randomValue = Math.random()) {
+  if (!VALID_LANES.has(lane)) {
+    throw new TypeError('Choose a valid passing lane.');
+  }
+  if (!state || state.status === 'touchdown') return state;
+
+  const roll = Math.max(0, Math.min(0.999999, Number(randomValue)));
+  const interception = roll < 0.08;
+  const completion = roll >= 0.22;
+  const yards = completion ? Math.max(4, Math.floor(roll * 29) + (lane === 'middle' ? 3 : 0)) : 0;
+  const plays = state.plays + 1;
+
+  if (interception) {
+    return {
+      ...state,
+      yardLine: 20,
+      down: 1,
+      yardsToGo: 10,
+      plays,
+      possession: state.possession + 1,
+      message: 'INTERCEPTED! The defense takes possession.'
+    };
+  }
+
+  if (!completion) {
+    if (state.down >= 4) {
+      return {
+        ...state,
+        yardLine: 20,
+        down: 1,
+        yardsToGo: 10,
+        plays,
+        possession: state.possession + 1,
+        message: 'Incomplete on fourth down. Turnover on downs.'
+      };
+    }
+    return {
+      ...state,
+      down: state.down + 1,
+      plays,
+      message: 'Pass falls incomplete. Next down.'
+    };
+  }
+
+  const nextYardLine = state.yardLine + yards;
+  if (nextYardLine >= 100) {
+    return {
+      ...state,
+      yardLine: 100,
+      score: state.score + 7,
+      plays,
+      status: 'touchdown',
+      message: 'TOUCHDOWN! A perfect strike for seven.'
+    };
+  }
+
+  if (yards >= state.yardsToGo) {
+    return {
+      ...state,
+      yardLine: nextYardLine,
+      down: 1,
+      yardsToGo: Math.min(10, 100 - nextYardLine),
+      plays,
+      message: `Complete! ${yards} yards and a fresh set of downs.`
+    };
+  }
+
+  if (state.down >= 4) {
+    return {
+      ...state,
+      yardLine: 20,
+      down: 1,
+      yardsToGo: 10,
+      plays,
+      possession: state.possession + 1,
+      message: `Complete for ${yards}, but short of the marker. Turnover on downs.`
+    };
+  }
+
+  return {
+    ...state,
+    yardLine: nextYardLine,
+    down: state.down + 1,
+    yardsToGo: state.yardsToGo - yards,
+    plays,
+    message: `Complete for ${yards} yards. Keep moving!`
+  };
+}
+
+module.exports = { createInitialGameState, resolvePass, resolveRun };
