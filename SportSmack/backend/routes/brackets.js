@@ -222,10 +222,13 @@ router.put('/leagues/:id/entry', authenticateToken, async (req, res) => {
 });
 
 router.post('/admin/sync/:season', authenticateToken, async (req, res) => {
-  const requester = await prisma.user.findUnique({ where: { id: req.user.id }, select: { role: true } });
-  if (requester?.role !== 'ADMIN') return res.status(403).json({ error: 'Administrator access required.' });
-  const season = Number(req.params.season);
   try {
+    const requester = await prisma.user.findUnique({ where: { id: req.user.id }, select: { role: true } });
+    if (requester?.role !== 'ADMIN') return res.status(403).json({ error: 'Administrator access required.' });
+    const season = Number(req.params.season);
+    if (!Number.isInteger(season) || season < 2024 || season > 2100) {
+      return res.status(400).json({ error: 'Invalid tournament season.' });
+    }
     const tournament = await fetchTournament(season);
     const completed = tournament.games.filter(game => game.completed && game.competitors.some(team => team.winner));
     let updatedEntries = 0;
