@@ -3,7 +3,7 @@ export const GAME_CATALOG = [
     id: 'gridiron-rush',
     title: 'Gridiron Rush',
     category: 'American football',
-    description: 'Call the lane, break tackles, and drive the ball downfield in a quick retro-inspired arcade challenge.',
+    description: 'Choose a running lane, manage your downs, and drive for a touchdown in a quick retro-inspired football challenge.',
     instructions: 'Choose a running lane on each snap. Gain 10 yards to earn a new set of downs and reach the end zone to score. Four unsuccessful downs turn the ball over.',
     thumbnail: null,
     href: '/games/gridiron-rush',
