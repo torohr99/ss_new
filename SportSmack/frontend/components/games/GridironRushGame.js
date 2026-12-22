@@ -40,7 +40,7 @@ export default function GridironRushGame() {
         ArrowRight: 'right'
       };
       const lane = laneByKey[event.key];
-      if (!lane) return;
+      if (!lane || playType === 'kick') return;
       event.preventDefault();
       setGame(current => playType === 'pass' ? resolvePass(current, lane) : resolveRun(current, lane));
     };
