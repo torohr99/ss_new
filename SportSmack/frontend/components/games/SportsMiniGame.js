@@ -29,6 +29,14 @@ const TRIVIA = [
 ];
 
 const randomLane = () => DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)].id;
+const shuffleTrivia = () => {
+  const questions = [...TRIVIA];
+  for (let index = questions.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [questions[index], questions[swapIndex]] = [questions[swapIndex], questions[index]];
+  }
+  return questions;
+};
 
 const INITIAL = {
   basketball: { shots: 0, score: 0, streak: 0, bestStreak: 0, made: false, finished: false, message: 'Choose your shot and find your rhythm.' },
@@ -41,6 +49,7 @@ const INITIAL = {
 export default function SportsMiniGame({ game }) {
   const [state, setState] = useState(() => ({ ...INITIAL[game], ...(['baseball', 'soccer', 'hockey'].includes(game) ? { [game === 'baseball' ? 'pitchZone' : 'keeperDirection']: randomLane() } : {}) }));
   const [lastTrivia, setLastTrivia] = useState(null);
+  const [questionSet, setQuestionSet] = useState(shuffleTrivia);
   const [meter, setMeter] = useState(0);
   const resultValue = game === 'basketball' || game === 'trivia' ? state.score : game === 'baseball' ? state.runs : state.goals;
   const [bestResult, setBestResult] = useState(0);
@@ -56,6 +65,7 @@ export default function SportsMiniGame({ game }) {
     setState({ ...INITIAL[game], ...(['baseball', 'soccer', 'hockey'].includes(game) ? { [game === 'baseball' ? 'pitchZone' : 'keeperDirection']: randomLane() } : {}) });
     setMeter(0);
     setLastTrivia(null);
+    if (game === 'trivia') setQuestionSet(shuffleTrivia());
   };
   const action = fn => setState(current => fn(current));
   const keeper = randomLane;
@@ -68,8 +78,8 @@ export default function SportsMiniGame({ game }) {
   const penalty = direction => action(current => ({ ...takePenalty(current, direction, current.keeperDirection), keeperDirection: randomLane() }));
   const hockey = (direction, power) => action(current => ({ ...takeHockeyShot(current, direction, current.keeperDirection, power), keeperDirection: randomLane() }));
   const trivia = index => {
-    const question = TRIVIA[state.index];
-    const result = answerTrivia(state, index, TRIVIA);
+    const question = questionSet[state.index];
+    const result = answerTrivia(state, index, questionSet);
     setLastTrivia({ question: question.question, correct: index === question.correct, explanation: question.explanation });
     setState(result);
   };
@@ -146,10 +156,10 @@ export default function SportsMiniGame({ game }) {
       {game === 'trivia' && !state.finished && (
         <div style={{ marginTop: '1.5rem' }}>
           <div style={{ textAlign: 'center', fontSize: '3rem' }} aria-hidden="true">🧠</div>
-          <p style={{ color: 'var(--text-secondary)', textAlign: 'center' }}>QUESTION {state.index + 1} OF {TRIVIA.length}</p>
-          <h3 style={{ textAlign: 'center', margin: '1rem 0' }}>{TRIVIA[state.index].question}</h3>
+          <p style={{ color: 'var(--text-secondary)', textAlign: 'center' }}>QUESTION {state.index + 1} OF {questionSet.length}</p>
+          <h3 style={{ textAlign: 'center', margin: '1rem 0' }}>{questionSet[state.index].question}</h3>
           <div style={{ display: 'grid', gap: '.6rem' }}>
-            {TRIVIA[state.index].answers.map((answer, index) => <button key={answer} type="button" className="btn-secondary" onClick={() => trivia(index)} style={{ padding: '.85rem', textAlign: 'left' }}>{answer}</button>)}
+            {questionSet[state.index].answers.map((answer, index) => <button key={answer} type="button" className="btn-secondary" onClick={() => trivia(index)} style={{ padding: '.85rem', textAlign: 'left' }}>{answer}</button>)}
           </div>
           {lastTrivia && <p aria-live="polite" style={{ marginTop: '1rem', color: lastTrivia.correct ? '#4ade80' : 'var(--text-secondary)' }}>{lastTrivia.correct ? 'Correct!' : lastTrivia.explanation}</p>}
         </div>
