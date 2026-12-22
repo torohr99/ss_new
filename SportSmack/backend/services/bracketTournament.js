@@ -13,13 +13,13 @@ function tournamentStart(year) {
 function getRound(date, year) {
   const start = tournamentStart(year);
   const day = Math.floor((Date.parse(date) - start.getTime()) / 86400000);
-  if (day <= 1) return 0;
-  if (day <= 4) return 1;
-  if (day <= 7) return 2;
-  if (day <= 10) return 3;
-  if (day <= 13) return 4;
+  if (day < 0) return 0;
+  if (day <= 1) return 1;
+  if (day <= 4) return 2;
+  if (day <= 8) return 3;
+  if (day <= 10) return 4;
   if (day <= 16) return 5;
-  return 0;
+  return 6;
 }
 
 function normalizeEvent(event, year) {
@@ -92,7 +92,7 @@ function scoreEntry(picks, games) {
     decided += 1;
     if (String(picks?.[game.id] || '') === winner.id) {
       correct += 1;
-      score += ROUND_POINTS[game.round] || 0;
+      score += ROUND_POINTS[Math.max(0, game.round - 1)] || 0;
     }
   }
   return { score, correct, decided };
