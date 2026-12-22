@@ -6,6 +6,7 @@ import { createCareer, standingsFor, advanceWeek, playPlayoffRound, startNextSea
 export default function FootballCareerGame() {
   const [career, setCareer] = useState(() => createCareer());
   const [error, setError] = useState('');
+  const [focus, setFocus] = useState('balanced');
   const standings = standingsFor(career);
   const teamName = id => career.teams.find(team => team.id === id)?.name || 'Unknown team';
   const act = action => {
@@ -39,13 +40,19 @@ export default function FootballCareerGame() {
         <strong>{career.phase === 'regular-season' ? 'Next week is ready' : career.phase === 'playoffs' ? 'Playoff round ready' : 'Offseason complete'}</strong>
         <p style={{ color: 'var(--text-secondary)', margin: '.35rem 0 0' }}>{career.phase === 'regular-season' ? 'Advance the league one week. All four matchups are simulated and standings update immediately.' : career.phase === 'playoffs' ? 'Advance the semifinal or championship round. Finish the title race to unlock the next season.' : 'Your champion is crowned. Start another season without reloading or leaving the game.'}</p>
       </div>
-      {career.phase === 'regular-season' && <button className="btn-primary" type="button" onClick={() => act(advanceWeek)}>Simulate week {career.week}</button>}
+      {career.phase === 'regular-season' && <div style={{ display: 'flex', gap: '.75rem', alignItems: 'end', flexWrap: 'wrap' }}>
+        <div><label htmlFor="weekly-focus" style={{ display: 'block', fontWeight: 700, marginBottom: '.35rem' }}>Weekly team focus</label><select id="weekly-focus" value={focus} onChange={event => setFocus(event.target.value)} style={{ padding: '.65rem', borderRadius: '8px' }}><option value="balanced">Balanced preparation</option><option value="offense">Offensive development</option><option value="defense">Defensive development</option><option value="development">Develop the whole roster</option></select></div>
+        <button className="btn-primary" type="button" onClick={() => act(current => advanceWeek(current, focus))}>Simulate week {career.week}</button>
+      </div>}
       {career.phase === 'playoffs' && <button className="btn-primary" type="button" onClick={() => act(playPlayoffRound)}>Simulate {career.playoffs[career.playoffs.length - 1].round}</button>}
       {career.phase === 'offseason' && <button className="btn-primary" type="button" onClick={() => act(startNextSeason)}>Start season {career.season + 1}</button>}
       {error && <p role="alert" style={{ color: 'var(--danger-color, #dc2626)' }}>{error}</p>}
 
       {latestResults.length > 0 && <><h3 style={{ marginTop: '1.5rem' }}>Week {latestCompletedWeek} results</h3><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.5rem' }}>{latestResults.map(game => <div key={game.id} style={{ padding: '.75rem', border: '1px solid var(--border-color, rgba(127,127,127,.2))', borderRadius: '8px' }}><strong>{teamName(game.home)} {game.homeScore} – {game.awayScore} {teamName(game.away)}</strong>{(game.home === career.userTeamId || game.away === career.userTeamId) && <p style={{ color: 'var(--text-secondary)', margin: '.25rem 0 0', fontSize: '.85rem' }}>Your franchise</p>}</div>)}</div></>}
 
+      <h3 style={{ marginTop: '1.5rem' }}>Your roster</h3>
+      <p style={{ color: 'var(--text-secondary)' }}>Weekly focus improves the selected unit by one rating point (up to 99). Development also boosts offseason progression.</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '.5rem' }}>{(career.rosters?.[career.userTeamId] || []).map(player => <div key={player.id} style={{ padding: '.75rem', border: '1px solid var(--border-color, rgba(127,127,127,.2))', borderRadius: '8px' }}><strong>{player.position} · {player.name}</strong><div style={{ fontSize: '1.35rem', fontWeight: 800 }}>{player.rating} OVR</div><small style={{ color: 'var(--text-secondary)' }}>{player.development} development sessions</small></div>)}</div>
       <h3 style={{ marginTop: '1.5rem' }}>League standings</h3>
       <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}><thead><tr><th style={{ padding: '.5rem' }}>#</th><th>Team</th><th>W</th><th>L</th><th>PF</th><th>PA</th></tr></thead><tbody>{standings.map((team, index) => <tr key={team.id} style={{ borderTop: '1px solid var(--border-color, rgba(127,127,127,.2))', fontWeight: team.id === career.userTeamId ? 800 : 400 }}><td style={{ padding: '.55rem' }}>{index + 1}</td><td>{team.name}{team.id === career.userTeamId ? ' ★' : ''}</td><td>{team.wins}</td><td>{team.losses}</td><td>{team.pointsFor}</td><td>{team.pointsAgainst}</td></tr>)}</tbody></table></div>
       {career.phase === 'playoffs' && <><h3>Playoff bracket</h3>{career.playoffs.map(round => <div key={round.round} style={{ marginBottom: '.75rem' }}><strong>{round.round.toUpperCase()}</strong>{round.games.map(game => <p key={game.id} style={{ color: 'var(--text-secondary)', margin: '.35rem 0' }}>{teamName(game.home)} {game.played ? game.homeScore : '—'} · {game.played ? game.awayScore : '—'} {teamName(game.away)} {game.winner ? ` · Winner: ${teamName(game.winner)}` : ''}</p>)}</div>)}</>}
