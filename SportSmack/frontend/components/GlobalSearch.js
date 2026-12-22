@@ -73,9 +73,23 @@ export default function GlobalSearch() {
             <div className="search-no-results">Searching...</div>
           ) : results.length > 0 ? (
             results.map((result, idx) => {
-              const href = result.type === 'user' ? `/profile/${result.id}` : `/team/${result.id}`;
+              const collegeKeys = ['ncaam', 'ncaaw', 'ncaaf', 'ncaab'];
+              const href = result.type === 'user'
+                ? `/profile/${result.id}`
+                : `/team/${result.id}${collegeKeys.includes(result.leagueKey) ? `?collegeSport=${result.leagueKey}` : ''}`;
+              const teamColor = result.color
+                ? `#${String(result.color).replace(/^#/, '')}`
+                : 'var(--border-color)';
+              const game = result.type === 'team' ? result.game : null;
+              const gameSummary = game
+                ? `${game.status || 'Scheduled'} · ${game.shortName || game.name || 'Upcoming game'}`
+                : null;
+              const gameScore = game && game.awayTeam && game.homeTeam &&
+                game.awayTeam.score !== undefined && game.homeTeam.score !== undefined
+                ? `${game.awayTeam.name} ${game.awayTeam.score} – ${game.homeTeam.name} ${game.homeTeam.score}`
+                : null;
               return (
-                <Link key={`${result.type}-${result.id}-${idx}`} href={href} className="search-result-item" onClick={handleResultClick}>
+                <Link key={`${result.type}-${result.id}-${idx}`} href={href} className="search-result-item" onClick={handleResultClick} style={result.type === 'team' ? { borderLeft: `3px solid ${teamColor}`, paddingLeft: '0.65rem' } : undefined}>
                   {result.type === 'team' ? (
                     <img src={result.avatar} alt="logo" className="search-result-avatar" />
                   ) : (
@@ -83,7 +97,9 @@ export default function GlobalSearch() {
                   )}
                   <div className="search-result-info">
                     <span className="search-result-name">{result.displayName}</span>
-                    <span className="search-result-type">{result.type}</span>
+                    <span className="search-result-type">{result.type === 'team' ? result.sport : result.type}</span>
+                    {gameSummary && <span className="search-result-type">{gameSummary}</span>}
+                    {gameScore && <span className="search-result-type">{gameScore}</span>}
                   </div>
                 </Link>
               );
