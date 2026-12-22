@@ -100,9 +100,18 @@ router.post('/leagues/join', authenticateToken, async (req, res) => {
   const season = Number(req.body?.season) || seasonForNow();
   if (!leagueId || !inviteCode) return res.status(400).json({ error: 'League ID and invite code are required.' });
   try {
+    if (!Number.isInteger(season) || season < 2024 || season > 2100) {
+      return res.status(400).json({ error: 'Invalid tournament season.' });
+    }
     const league = await prisma.bracketLeague.findUnique({ where: { id: leagueId } });
     if (!league || !league.isPrivate || !league.passcode || league.passcode !== inviteCode) {
       return res.status(404).json({ error: 'League or invite code not found.' });
+    }
+    const ownerEntry = await prisma.bracketPick.findFirst({ where: { leagueId, userId: league.ownerId } });
+    let leagueSeason = null;
+    try { leagueSeason = Number(JSON.parse(ownerEntry?.bracketData || '{}').season); } catch {}
+    if (leagueSeason && leagueSeason !== season) {
+      return res.status(409).json({ error: `This league is for the ${leagueSeason} tournament.` });
     }
     const existing = await prisma.bracketPick.findFirst({ where: { leagueId, userId: req.user.id } });
     if (existing) return res.json({ success: true, alreadyMember: true });
