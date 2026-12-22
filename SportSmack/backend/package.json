@@ -20,12 +20,20 @@
     "test:post-privacy": "node --test tests/postPrivacy.js",
     "test:logging-security": "node --test tests/safeErrorMetadata.js tests/mailerSecurity.js",
     "test:feed-diagnostics": "node --test tests/feedDiagnostics.js",
+    "test:prisma-pool-diagnostics": "node --test tests/prismaPoolDiagnostics.js",
     "test:request-timing": "node --test tests/requestTiming.js",
     "test:phase22-fixture": "node --test tests/phase22FeedFixture.js",
     "test:socket-diagnostics": "node --test tests/socketDiagnostics.js",
     "test:socket-load": "node scripts/phase22SocketLoad.js",
     "test:socket": "node --test tests/socketDiagnostics.js tests/chatRoomMembership.js",
-    "test:socket-integration": "node --check scripts/phase22SocketIntegration.js && node scripts/phase22SocketIntegration.js"
+    "test:socket-integration": "node --check scripts/phase22SocketIntegration.js && node scripts/phase22SocketIntegration.js",
+    "test:metrics": "node --test tests/metrics.js",
+    "test:invitations": "node --test tests/invitationRoutes.js",
+    "test:moderation-reports": "node --test tests/moderationReportRoutes.js",
+    "test:account-deletion": "node --test tests/accountDeletionPolicy.js tests/accountDeletionRoute.test.js",
+    "test:media-deletion": "node --test tests/mediaDeletionPolicy.js tests/mediaDeletionQueue.js",
+    "test:fantasy": "node --test services/fantasyPlayoffs.test.js",
+    "test:team-league-resolver": "node --test services/teamLeagueResolver.test.js"
   },
   "engines": {
     "node": ">=22 <25"
@@ -34,7 +42,8 @@
     "qs": "6.16.2",
     "minimatch": "11.0.12",
     "engine.io": "6.6.13",
-    "ws": "8.23.2"
+    "ws": "8.23.2",
+    "semver": "7.8.6"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
