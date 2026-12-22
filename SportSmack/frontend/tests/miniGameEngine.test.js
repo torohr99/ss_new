@@ -70,6 +70,15 @@ test('soccer shots into the keeper lane are difficult but not impossible', () =>
   assert.equal(surpriseGoal.goals, 1);
 });
 
+test('soccer shootout ends after five penalties', () => {
+  let state = { shots: 0, goals: 0, finished: false };
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    state = takePenalty(state, 'left', 'right', 0.1);
+  }
+  assert.equal(state.shots, 5);
+  assert.equal(state.finished, true);
+});
+
 test('hockey slap shot beats a goalie covering the middle', () => {
   const next = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'middle', 'middle', 'slap', 0.1);
   assert.equal(next.goals, 1);
@@ -97,6 +106,24 @@ test('basketball tracks current and best made-shot streaks', () => {
   const missed = playBasketballShot(made, 'three', 'left', 0.99, 5);
   assert.equal(missed.streak, 0);
   assert.equal(missed.bestStreak, 3);
+});
+
+test('hockey shootout ends after five attempts', () => {
+  let state = { shots: 0, goals: 0, finished: false };
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    state = takeHockeyShot(state, 'left', 'right', 'wrist', 0.1);
+  }
+  assert.equal(state.shots, 5);
+  assert.equal(state.finished, true);
+});
+
+test('baseball ends after twelve pitches even without three outs', () => {
+  let state = { pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, bases: { first: false, second: false, third: false }, finished: false };
+  for (let pitch = 0; pitch < 12; pitch += 1) {
+    state = playBaseballPitch(state, 'left', 'right', 0.9);
+  }
+  assert.equal(state.pitches, 12);
+  assert.equal(state.finished, true);
 });
 
 test('trivia awards 100 points for a correct answer', () => {
