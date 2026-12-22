@@ -21,3 +21,14 @@ test('bracket scoring ignores incorrect picks and games without a decided winner
   ];
   assert.deepEqual(scoreEntry({ one: 'b', two: 'c' }, games), { score: 0, correct: 0, decided: 1 });
 });
+
+test('tournament dates map into the six scoring rounds', () => {
+  const { getRound } = require('./bracketTournament');
+  assert.equal(getRound('2027-03-17T18:00:00Z', 2027), 0);
+  assert.equal(getRound('2027-03-18T18:00:00Z', 2027), 1);
+  assert.equal(getRound('2027-03-20T18:00:00Z', 2027), 2);
+  assert.equal(getRound('2027-03-25T18:00:00Z', 2027), 3);
+  assert.equal(getRound('2027-03-28T18:00:00Z', 2027), 4);
+  assert.equal(getRound('2027-04-03T18:00:00Z', 2027), 5);
+  assert.equal(getRound('2027-04-05T18:00:00Z', 2027), 6);
+});
