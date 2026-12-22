@@ -120,7 +120,7 @@ test('hockey shootout ends after five attempts', () => {
 test('baseball ends after twelve pitches even without three outs', () => {
   let state = { pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, bases: { first: false, second: false, third: false }, finished: false };
   for (let pitch = 0; pitch < 12; pitch += 1) {
-    state = playBaseballPitch(state, 'left', 'right', 0.9);
+    state = playBaseballPitch(state, 'left', 'right', 0.1);
   }
   assert.equal(state.pitches, 12);
   assert.equal(state.finished, true);
