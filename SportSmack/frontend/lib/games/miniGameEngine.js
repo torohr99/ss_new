@@ -10,9 +10,12 @@ function playBasketballShot(state, distance, lane, roll = Math.random(), timing 
   const made = roll < successChance;
   const shots = state.shots + 1;
   const score = state.score + (made ? distance === 'three' ? 3 : 2 : 0);
+  const streak = made ? (state.streak || 0) + 1 : 0;
   return {
     shots,
     score,
+    streak,
+    bestStreak: Math.max(state.bestStreak || 0, streak),
     made,
     finished: shots >= 10,
     message: made ? `BUCKET! +${distance === 'three' ? 3 : 2} points.` : 'Off the rim. Reset and get the next one.'
@@ -58,12 +61,12 @@ function takePenalty(state, direction, keeperDirection) {
   };
 }
 
-function takeHockeyShot(state, direction, goalieDirection, power = 'wrist') {
+function takeHockeyShot(state, direction, goalieDirection, power = 'wrist', roll = Math.random()) {
   if (!LANES.includes(direction) || !LANES.includes(goalieDirection) || !['wrist', 'slap'].includes(power)) {
     throw new TypeError('Choose a valid shot.');
   }
   if (state.finished) return state;
-  const goal = direction !== goalieDirection || (power === 'slap' && direction === 'middle');
+  const goal = direction !== goalieDirection || (power === 'slap' && roll < 0.25);
   const shots = state.shots + 1;
   const goals = state.goals + (goal ? 1 : 0);
   return {
