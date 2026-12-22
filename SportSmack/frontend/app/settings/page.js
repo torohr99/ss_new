@@ -409,7 +409,8 @@ export default function SettingsPage() {
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', margin: '0.5rem 0 1rem' }}>
             This permanently deletes your account, posts, comments, and Game Hub messages.
             Shared fantasy and bracket leagues are preserved. You must transfer ownership of
-            every league you own to someone who is already a member or participant.
+            every shared league to an existing member or participant. Solo personal bracket
+            drafts are removed with your account because they have no other participants.
           </p>
 
           {deletionError && (
@@ -467,7 +468,7 @@ export default function SettingsPage() {
               <h3 style={{ fontWeight: 700, margin: '1rem 0 0.5rem' }}>Bracket league ownership</h3>
               {deletionPreview.bracketLeagues.length === 0 ? (
                 <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-                  You do not own any bracket leagues.
+                  You do not own any shared bracket leagues.
                 </p>
               ) : deletionPreview.bracketLeagues.map(league => (
                 <div key={league.id} className="form-group" style={{ marginBottom: '1rem' }}>
@@ -498,6 +499,12 @@ export default function SettingsPage() {
                   )}
                 </div>
               ))}
+
+              {deletionPreview.personalBrackets?.length > 0 && (
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+                  These solo bracket drafts will be deleted with your account: {deletionPreview.personalBrackets.map(bracket => bracket.name).join(', ')}.
+                </p>
+              )}
 
               {deletionPreview.fantasyTeamBlockers.length > 0 && (
                 <div className="auth-error" style={{ marginBottom: '1rem' }}>
