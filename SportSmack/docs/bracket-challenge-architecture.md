@@ -26,7 +26,7 @@ The ESPN feed must be validated against the actual 2027 selection release before
 - Invite codes are only returned to the league owner in league detail/list responses.
 - The admin result-sync endpoint checks the user's persisted role, not a client-supplied role claim.
 - The bracket API does not allow users to edit another member's entry.
-- Existing shared-league account-deletion protections remain applicable because the existing league models are reused.
+- Shared bracket leagues must transfer ownership to an existing participant before account deletion; a solo personal bracket is deleted with its owner because there is no other participant to transfer it to.
 
 ## Remaining before production
 
