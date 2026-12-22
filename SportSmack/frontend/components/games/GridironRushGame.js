@@ -156,7 +156,7 @@ export default function GridironRushGame() {
         </div>
       ) : (
         <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '1rem 0 0', fontSize: '.9rem' }}>
-          Choose run or pass, then use ←, ↑, → or tap a lane. On fourth down, you can also attempt a field goal for three points.
+          Choose run or pass, then use ←, ↑, → or tap a lane. Outside lanes favor rushing gains; the middle adds a passing bonus. On fourth down, you can attempt a field goal for three points.
         </p>
       )}
     </section>
