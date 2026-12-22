@@ -10,8 +10,8 @@ export const GAME_CATALOG = [
     href: '/games/gridiron-rush',
     status: 'playable',
     loginRequired: false,
-    persistence: 'none',
-    persistenceVersion: 1
+    persistence: 'local-device',
+    persistenceVersion: 2
   },
   {
     id: 'court-kings',
@@ -24,8 +24,8 @@ export const GAME_CATALOG = [
     href: '/games/court-kings',
     status: 'playable',
     loginRequired: false,
-    persistence: 'none',
-    persistenceVersion: 1
+    persistence: 'local-device',
+    persistenceVersion: 2
   },
   {
     id: 'diamond-duel',
@@ -38,8 +38,8 @@ export const GAME_CATALOG = [
     href: '/games/diamond-duel',
     status: 'playable',
     loginRequired: false,
-    persistence: 'none',
-    persistenceVersion: 1
+    persistence: 'local-device',
+    persistenceVersion: 2
   },
   {
     id: 'matchday-mayhem',
@@ -52,8 +52,8 @@ export const GAME_CATALOG = [
     href: '/games/matchday-mayhem',
     status: 'playable',
     loginRequired: false,
-    persistence: 'none',
-    persistenceVersion: 1
+    persistence: 'local-device',
+    persistenceVersion: 2
   },
   {
     id: 'breakaway-blitz',
@@ -66,8 +66,8 @@ export const GAME_CATALOG = [
     href: '/games/breakaway-blitz',
     status: 'playable',
     loginRequired: false,
-    persistence: 'none',
-    persistenceVersion: 1
+    persistence: 'local-device',
+    persistenceVersion: 2
   },
   {
     id: 'sports-iq',
@@ -80,8 +80,8 @@ export const GAME_CATALOG = [
     href: '/games/sports-iq',
     status: 'playable',
     loginRequired: false,
-    persistence: 'none',
-    persistenceVersion: 1
+    persistence: 'local-device',
+    persistenceVersion: 2
   },
   {
     id: 'football-franchise',
