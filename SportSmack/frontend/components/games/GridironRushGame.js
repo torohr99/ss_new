@@ -35,12 +35,12 @@ export default function GridironRushGame() {
       const lane = laneByKey[event.key];
       if (!lane) return;
       event.preventDefault();
-      setGame(current => resolveRun(current, lane));
+      setGame(current => playType === 'pass' ? resolvePass(current, lane) : resolveRun(current, lane));
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [playType]);
 
   return (
     <section className="post-card" style={{ padding: 'clamp(1rem, 3vw, 2rem)', overflow: 'hidden' }}>
