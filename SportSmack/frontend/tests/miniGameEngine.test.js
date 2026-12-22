@@ -15,6 +15,14 @@ test('basketball scores two or three points on a made shot', () => {
   assert.equal(three.score, 3);
 });
 
+test('basketball timing window improves the chance of a made shot', () => {
+  const state = { shots: 0, score: 0, finished: false };
+  const wellTimed = playBasketballShot(state, 'three', 'left', 0.55, 50);
+  const mistimed = playBasketballShot(state, 'three', 'left', 0.55, 5);
+  assert.equal(wellTimed.score, 3);
+  assert.equal(mistimed.score, 0);
+});
+
 test('basketball ends after ten attempts', () => {
   const next = playBasketballShot({ shots: 9, score: 8, finished: false }, 'two', 'middle', 0.1);
   assert.equal(next.finished, true);
