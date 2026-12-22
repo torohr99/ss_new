@@ -1,269 +1,273 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import TOURNAMENT_TEAMS from './teams.json';
+import { useRouter } from 'next/navigation';
+
+const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+const currentSeason = () => {
+  const now = new Date();
+  return now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear();
+};
+const ROUND_NAMES = ['First Four', 'Round of 64', 'Round of 32', 'Sweet 16', 'Elite Eight', 'Final Four', 'Championship'];
+const ROUND_POINTS = [10, 20, 40, 80, 160, 320];
+
+function formatTip(value) {
+  if (!value) return 'Date TBD';
+  return new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(value));
+}
 
 export default function BracketChallenge() {
   const router = useRouter();
-  const [currentUser, setCurrentUser] = useState(null);
-  const [bracketState, setBracketState] = useState('welcome'); // 'welcome', 'create', 'picks'
-  const [leagueName, setLeagueName] = useState('');
-  
-  // picks map key format: `region_round_matchIndex` or `final4_matchIndex` or `champ_0`
+  const season = useMemo(currentSeason, []);
+  const [tournament, setTournament] = useState(null);
+  const [leagues, setLeagues] = useState([]);
+  const [selectedLeague, setSelectedLeague] = useState(null);
   const [picks, setPicks] = useState({});
+  const [championshipScore, setChampionshipScore] = useState('');
+  const [leagueName, setLeagueName] = useState('');
+  const [joinLeagueId, setJoinLeagueId] = useState('');
+  const [joinCode, setJoinCode] = useState('');
+  const [activeTab, setActiveTab] = useState('bracket');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const loadLeagues = useCallback(async () => {
+    const response = await axios.get(`${API}/api/brackets/leagues?season=${season}`, { withCredentials: true });
+    setLeagues(response.data || []);
+  }, [season]);
+
+  const loadTournament = useCallback(async () => {
+    const response = await axios.get(`${API}/api/brackets/tournament/${season}`, { withCredentials: true });
+    setTournament(response.data);
+  }, [season]);
 
   useEffect(() => {
-    const init = async () => {
-      try {
-        const userRes = await axios.get(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/auth/me`, { credentials: 'include' });
-        setCurrentUser(userRes.data);
-      } catch (err) {
-        console.error(err);
-      }
-    };
-    init();
-  }, []);
+    let alive = true;
+    Promise.all([loadTournament(), loadLeagues()])
+      .catch(err => {
+        if (err.response?.status === 401) router.push('/login');
+        else if (alive) setError(err.response?.data?.error || 'Unable to load the bracket challenge right now.');
+      })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [loadLeagues, loadTournament, router]);
 
-  const handlePick = (key, team) => {
-    if (!team) return;
-
-    setPicks(prev => {
-      const newPicks = { ...prev, [key]: team };
-      
-      // Auto-clear downstream picks if this changes a previous choice
-      const parts = key.split('_');
-      if (parts[0] !== 'final4' && parts[0] !== 'champ') {
-        const region = parts[0];
-        const round = parseInt(parts[1]);
-        const matchIndex = parseInt(parts[2]);
-        
-        let currentRound = round;
-        let currentMatch = matchIndex;
-        
-        while (currentRound < 4) { // Up to regional final (round 3)
-          const nextRound = currentRound + 1;
-          const nextMatch = Math.floor(currentMatch / 2);
-          const nextKey = `${region}_${nextRound}_${nextMatch}`;
-          
-          if (newPicks[nextKey] && newPicks[nextKey].id !== team.id) {
-            // Delete conflicting downstream picks
-            delete newPicks[nextKey];
-          }
-          currentRound = nextRound;
-          currentMatch = nextMatch;
-        }
-
-        // Handle cascading into Final 4
-        if (round === 3) {
-          const f4Key = `final4_${region === 'East' || region === 'West' ? 0 : 1}`;
-          if (newPicks[f4Key] && newPicks[f4Key].id !== team.id) {
-             delete newPicks[f4Key];
-             delete newPicks['champ_0'];
-          }
-        }
-      } else if (parts[0] === 'final4') {
-        const champKey = 'champ_0';
-        if (newPicks[champKey] && newPicks[champKey].id !== team.id) {
-          delete newPicks[champKey];
-        }
-      }
-
-      return newPicks;
-    });
-  };
-
-  const getMatchupTeams = (region, round, matchIndex) => {
-    if (round === 0) {
-      return [
-        TOURNAMENT_TEAMS[region][matchIndex * 2],
-        TOURNAMENT_TEAMS[region][matchIndex * 2 + 1]
-      ];
-    } else {
-      // Look up picks from the previous round
-      const prevKey1 = `${region}_${round - 1}_${matchIndex * 2}`;
-      const prevKey2 = `${region}_${round - 1}_${matchIndex * 2 + 1}`;
-      return [
-        picks[prevKey1] || null,
-        picks[prevKey2] || null
-      ];
+  const openLeague = async league => {
+    setError('');
+    setNotice('');
+    try {
+      const response = await axios.get(`${API}/api/brackets/leagues/${league.id}`, { withCredentials: true });
+      const entry = JSON.parse(response.data.myEntry || '{}');
+      setSelectedLeague({ ...response.data, season });
+      setPicks(entry.picks || {});
+      setChampionshipScore(entry.championshipScore == null ? '' : String(entry.championshipScore));
+      setActiveTab('bracket');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Unable to open this league.');
     }
   };
 
-  const renderMatchup = (key, team1, team2) => {
-    const winner = picks[key];
-    return (
-      <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginBottom: '1rem', background: 'var(--bg-primary)', padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--border)', minWidth: '160px' }}>
-        <button 
-          onClick={() => handlePick(key, team1)}
-          disabled={!team1}
-          style={{ 
-            display: 'flex', alignItems: 'center', textAlign: 'left', padding: '0.4rem', border: 'none', borderRadius: '4px', cursor: team1 ? 'pointer' : 'default',
-            background: (winner && team1 && winner.id === team1.id) ? (team1.color || 'var(--brand-red)') : 'transparent',
-            color: (winner && team1 && winner.id === team1.id) ? 'white' : 'var(--text-primary)',
-            fontSize: '0.85rem'
-          }}>
-          {team1 ? (
-            <>
-              <span style={{ color: winner?.id === team1?.id ? 'rgba(255,255,255,0.7)' : 'gray', marginRight: '6px', fontSize: '0.75rem', width: '14px' }}>{team1.seed}</span> 
-              {team1.logo && <img src={team1.logo} alt={team1.name} style={{ width: '16px', height: '16px', marginRight: '6px', objectFit: 'contain' }} />}
-              <span style={{ fontWeight: winner?.id === team1?.id ? 'bold' : 'normal' }}>{team1.name}</span>
-            </>
-          ) : <span style={{color:'gray', marginLeft: '20px'}}>TBD</span>}
-        </button>
-        <button 
-          onClick={() => handlePick(key, team2)}
-          disabled={!team2}
-          style={{ 
-            display: 'flex', alignItems: 'center', textAlign: 'left', padding: '0.4rem', border: 'none', borderRadius: '4px', cursor: team2 ? 'pointer' : 'default',
-            background: (winner && team2 && winner.id === team2.id) ? (team2.color || 'var(--brand-red)') : 'transparent',
-            color: (winner && team2 && winner.id === team2.id) ? 'white' : 'var(--text-primary)',
-            fontSize: '0.85rem'
-          }}>
-          {team2 ? (
-            <>
-              <span style={{ color: winner?.id === team2?.id ? 'rgba(255,255,255,0.7)' : 'gray', marginRight: '6px', fontSize: '0.75rem', width: '14px' }}>{team2.seed}</span> 
-              {team2.logo && <img src={team2.logo} alt={team2.name} style={{ width: '16px', height: '16px', marginRight: '6px', objectFit: 'contain' }} />}
-              <span style={{ fontWeight: winner?.id === team2?.id ? 'bold' : 'normal' }}>{team2.name}</span>
-            </>
-          ) : <span style={{color:'gray', marginLeft: '20px'}}>TBD</span>}
-        </button>
-      </div>
-    );
-  };
-
-  const renderRegion = (regionName) => {
-    const rounds = [8, 4, 2, 1]; // number of matches per round
-    return (
-      <div key={regionName} style={{ marginBottom: '3rem' }}>
-        <h3 style={{ borderBottom: '2px solid var(--brand-red)', paddingBottom: '0.5rem', marginBottom: '1rem' }}>{regionName} Region</h3>
-        <div style={{ display: 'flex', gap: '2rem', overflowX: 'auto' }}>
-          {rounds.map((matchCount, roundIdx) => (
-            <div key={roundIdx} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-around' }}>
-              <div style={{ fontSize: '0.8rem', color: 'gray', marginBottom: '0.5rem', textAlign: 'center' }}>
-                {roundIdx === 0 ? 'Round of 64' : roundIdx === 1 ? 'Round of 32' : roundIdx === 2 ? 'Sweet 16' : 'Elite 8'}
-              </div>
-              {Array.from({ length: matchCount }).map((_, matchIdx) => {
-                const teams = getMatchupTeams(regionName, roundIdx, matchIdx);
-                const key = `${regionName}_${roundIdx}_${matchIdx}`;
-                return renderMatchup(key, teams[0], teams[1]);
-              })}
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  };
-
-  const submitBracket = () => {
-    // Check if bracket is complete
-    if (!picks['champ_0']) {
-      alert("Please select a National Champion before submitting!");
-      return;
+  const createLeague = async (name, personal = false) => {
+    setError('');
+    setNotice('');
+    try {
+      const response = await axios.post(`${API}/api/brackets/leagues`, { name, season }, { withCredentials: true });
+      await loadLeagues();
+      await openLeague({ id: response.data.id });
+      setNotice(personal ? 'Your personal bracket is ready. You can create a separate league to compete with friends.' : `League created. Invite code: ${response.data.inviteCode}`);
+      if (personal) setSelectedLeague(current => ({ ...current, inviteCode: response.data.inviteCode }));
+    } catch (err) {
+      setError(err.response?.data?.error || 'Unable to create league.');
     }
-    alert("Bracket submitted successfully! Your picks are locked in for the tournament.");
-    setBracketState('welcome');
   };
 
-  if (!currentUser) return <div className="page-container">Loading...</div>;
+  const joinLeague = async event => {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    try {
+      await axios.post(`${API}/api/brackets/leagues/join`, { leagueId: joinLeagueId.trim(), inviteCode: joinCode.trim(), season }, { withCredentials: true });
+      setJoinLeagueId('');
+      setJoinCode('');
+      await loadLeagues();
+      setNotice('You joined the bracket league.');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Unable to join league.');
+    }
+  };
 
-  // Final 4 Logic
-  const eastWinner = picks['East_3_0'];
-  const westWinner = picks['West_3_0'];
-  const southWinner = picks['South_3_0'];
-  const midwestWinner = picks['Midwest_3_0'];
+  const saveBracket = async submit => {
+    if (!selectedLeague) return;
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await axios.put(`${API}/api/brackets/leagues/${selectedLeague.id}/entry`, {
+        season, picks, submitted: submit,
+        championshipScore: championshipScore === '' ? null : Number(championshipScore)
+      }, { withCredentials: true });
+      await openLeague({ id: selectedLeague.id });
+      setNotice(submit ? 'Bracket submitted and locked.' : 'Bracket saved.');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Unable to save bracket.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const gamesByRound = useMemo(() => {
+    const groups = new Map();
+    for (const game of tournament?.games || []) {
+      const key = game.roundName || ROUND_NAMES[game.round] || 'Tournament';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(game);
+    }
+    return [...groups.entries()];
+  }, [tournament]);
+
+  const pickCount = Object.keys(picks).length;
+  const firstTip = (tournament?.games || []).map(game => Date.parse(game.date)).filter(Number.isFinite).sort((a, b) => a - b)[0];
+  const deadlinePassed = Boolean(firstTip && Date.now() >= firstTip);
+  const isLocked = Boolean(selectedLeague?.myEntry && (() => {
+    try { return JSON.parse(selectedLeague.myEntry).submitted; } catch { return false; }
+  })());
+
+  if (loading) return <main className="page-container"><p>Loading March Madness Bracket Challenge…</p></main>;
 
   return (
-    <div className="page-container" style={{ maxWidth: '1200px' }}>
-      <div className="feed-header">
-        <h1>🏀 March Madness Bracket Challenge</h1>
+    <main className="page-container" style={{ maxWidth: 1240, paddingBottom: '3rem' }}>
+      <header className="feed-header" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16, alignItems: 'center' }}>
+        <div>
+          <p style={{ color: 'var(--text-secondary)', margin: 0 }}>SportSmack · College Basketball</p>
+          <h1 style={{ margin: '4px 0' }}>🏀 March Madness Bracket Challenge</h1>
+          <p style={{ color: 'var(--text-secondary)', margin: 0 }}>{season} NCAA Division I Men’s Basketball Tournament</p>
+        </div>
+        <button className="btn-secondary" onClick={() => router.push('/fantasy')}>← Fantasy Football</button>
+      </header>
+
+      {error && <div role="alert" className="post-card" style={{ border: '1px solid #c44', color: 'var(--text-primary)', padding: 12, marginBottom: 12 }}>{error}</div>}
+      {notice && <div role="status" className="post-card" style={{ border: '1px solid #39865a', padding: 12, marginBottom: 12 }}>{notice}</div>}
+
+      <section className="post-card" style={{ padding: 18, marginBottom: 18 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
+          <div>
+            <h2 style={{ margin: '0 0 6px' }}>{tournament?.officialBracketReleased ? 'Official tournament feed connected' : 'Waiting for the official tournament field'}</h2>
+            <p style={{ color: 'var(--text-secondary)', margin: 0 }}>
+              {tournament?.games?.length
+                ? `${tournament.games.length} tournament games currently available · Feed updated ${formatTip(tournament.lastUpdated)}`
+                : 'The bracket becomes available after the NCAA Selection Sunday field is announced and the tournament schedule is published.'}
+            </p>
+          </div>
+          <span className="fantasy-status">{tournament?.games?.length ? 'Feed connected' : 'Pre-tournament'}</span>
+        </div>
+        <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 0 }}>
+          Tournament matchups and live results are supplied by the ESPN scoreboard feed. Official NCAA selection data is not fabricated or preloaded.
+        </p>
+      </section>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 16, marginBottom: 20 }}>
+        <section className="post-card" style={{ padding: 18 }}>
+          <h2>My Bracket</h2>
+          <p style={{ color: 'var(--text-secondary)' }}>Create a private entry, make picks, save progress, and submit before the first tournament tip.</p>
+          <button className="btn-primary" onClick={() => createLeague(`My ${season} Bracket`, true)}>Create My Bracket</button>
+        </section>
+        <section className="post-card" style={{ padding: 18 }}>
+          <h2>Create a Friends League</h2>
+          <form onSubmit={e => { e.preventDefault(); if (leagueName.trim()) createLeague(leagueName.trim()); }}>
+            <input className="search-input" value={leagueName} onChange={e => setLeagueName(e.target.value)} maxLength={48} minLength={3} placeholder="League name" style={{ width: '100%', marginBottom: 10 }} />
+            <button className="btn-primary" type="submit" disabled={leagueName.trim().length < 3}>Create League</button>
+          </form>
+        </section>
+        <section className="post-card" style={{ padding: 18 }}>
+          <h2>Join a Friends League</h2>
+          <form onSubmit={joinLeague}>
+            <input className="search-input" value={joinLeagueId} onChange={e => setJoinLeagueId(e.target.value)} placeholder="League ID" style={{ width: '100%', marginBottom: 8 }} />
+            <input className="search-input" value={joinCode} onChange={e => setJoinCode(e.target.value)} placeholder="Invite code" style={{ width: '100%', marginBottom: 10 }} />
+            <button className="btn-primary" type="submit" disabled={!joinLeagueId.trim() || !joinCode.trim()}>Join League</button>
+          </form>
+        </section>
       </div>
 
-      {bracketState === 'welcome' && (
-        <div className="post-card" style={{ padding: '2rem', textAlign: 'center' }}>
-          <h2>Welcome to the Bracket Challenge!</h2>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem' }}>
-            Compete against your friends, predict the upsets, and prove your college basketball knowledge.
-          </p>
-          <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
-            <button className="btn-primary" onClick={() => setBracketState('picks')}>
-              Fill Out My Bracket
-            </button>
-            <button className="btn-secondary" onClick={() => setBracketState('create')}>
-              Create Private League
-            </button>
+      <section className="post-card" style={{ padding: 18, marginBottom: 20 }}>
+        <h2>My Bracket Leagues</h2>
+        {leagues.length === 0 ? <p style={{ color: 'var(--text-secondary)' }}>You have not created or joined a bracket yet.</p> : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
+            {leagues.map(league => (
+              <button key={league.id} className="btn-secondary" onClick={() => openLeague(league)} style={{ textAlign: 'left', padding: 14 }}>
+                <strong>{league.name}</strong><br />
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{league.members} entries · {league.owner?.username ? `Owner: ${league.owner.username}` : 'Private league'}</span>
+              </button>
+            ))}
           </div>
-        </div>
-      )}
+        )}
+      </section>
 
-      {bracketState === 'create' && (
-        <div className="post-card" style={{ padding: '2rem' }}>
-          <h2>Create a Private League</h2>
-          <div style={{ marginTop: '1rem' }}>
-            <input 
-              type="text" 
-              placeholder="League Name" 
-              className="search-input" 
-              value={leagueName} 
-              onChange={e => setLeagueName(e.target.value)} 
-              style={{ width: '100%', marginBottom: '1rem' }} 
-            />
-            <button className="btn-primary" onClick={() => {
-              alert(`League "${leagueName}" created successfully! Invite code: MM-2026-X`);
-              setBracketState('welcome');
-            }}>
-              Create League
-            </button>
-            <button className="btn-secondary" onClick={() => setBracketState('welcome')} style={{ marginLeft: '1rem' }}>
-              Cancel
-            </button>
+      {selectedLeague && (
+        <section className="post-card" style={{ padding: 18, marginBottom: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+            <div><h2 style={{ margin: 0 }}>{selectedLeague.name}</h2><p style={{ color: 'var(--text-secondary)', margin: '4px 0' }}>Your picks: {pickCount} · Points: {selectedLeague.standings?.find(row => row.isMine)?.score ?? 0}</p></div>
+            {selectedLeague.inviteCode && <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(`SportSmack Bracket League ID: ${selectedLeague.id}\nInvite code: ${selectedLeague.inviteCode}`)}>Copy invite details</button>}
           </div>
-        </div>
-      )}
-
-      {bracketState === 'picks' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2>Make Your Picks</h2>
-            <button className="btn-primary" onClick={submitBracket}>Submit Bracket</button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '14px 0' }}>
+            <button className={activeTab === 'bracket' ? 'btn-primary' : 'btn-secondary'} onClick={() => setActiveTab('bracket')}>My Picks</button>
+            <button className={activeTab === 'standings' ? 'btn-primary' : 'btn-secondary'} onClick={() => setActiveTab('standings')}>League Standings</button>
           </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '3rem' }}>
-            {['East', 'West', 'South', 'Midwest'].map(region => renderRegion(region))}
-          </div>
-
-          <div style={{ borderTop: '2px solid var(--border)', paddingTop: '2rem' }}>
-            <h2 style={{ textAlign: 'center', marginBottom: '2rem' }}>Final Four & Championship</h2>
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '4rem', alignItems: 'center' }}>
-              
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={{ fontSize: '0.8rem', color: 'gray', marginBottom: '0.5rem', textAlign: 'center' }}>Final Four</div>
-                {renderMatchup('final4_0', eastWinner, westWinner)}
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={{ fontSize: '0.8rem', color: 'gray', marginBottom: '0.5rem', textAlign: 'center' }}>National Championship</div>
-                {renderMatchup('champ_0', picks['final4_0'], picks['final4_1'])}
-                
-                {picks['champ_0'] && (
-                  <div style={{ textAlign: 'center', marginTop: '1rem', padding: '1rem', background: 'var(--brand-red)', color: 'white', borderRadius: '8px' }}>
-                    <h3 style={{ margin: 0, fontSize: '0.9rem' }}>NATIONAL CHAMPION</h3>
-                    <h2 style={{ margin: '0.5rem 0 0' }}>🏆 {picks['champ_0'].name} 🏆</h2>
-                  </div>
-                )}
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={{ fontSize: '0.8rem', color: 'gray', marginBottom: '0.5rem', textAlign: 'center' }}>Final Four</div>
-                {renderMatchup('final4_1', southWinner, midwestWinner)}
-              </div>
-
+          {activeTab === 'standings' ? (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead><tr><th style={{ textAlign: 'left', padding: 8 }}>Rank</th><th style={{ textAlign: 'left', padding: 8 }}>Player</th><th style={{ textAlign: 'right', padding: 8 }}>Points</th><th style={{ textAlign: 'right', padding: 8 }}>Picks</th><th style={{ textAlign: 'right', padding: 8 }}>Status</th></tr></thead>
+                <tbody>{(selectedLeague.standings || []).map((row, index) => <tr key={row.userId}><td style={{ padding: 8 }}>{index + 1}</td><td style={{ padding: 8 }}>{row.username}{row.isMine ? ' (you)' : ''}</td><td style={{ padding: 8, textAlign: 'right' }}>{row.score}</td><td style={{ padding: 8, textAlign: 'right' }}>{row.pickCount}</td><td style={{ padding: 8, textAlign: 'right' }}>{row.submitted ? 'Submitted' : 'In progress'}</td></tr>)}</tbody>
+              </table>
             </div>
-          </div>
-        </div>
+          ) : (
+            <>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+                <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Pick the winner of each listed matchup. Points double by round: 10 · 20 · 40 · 80 · 160 · 320.</p>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Championship total tiebreaker <input type="number" min="0" max="300" value={championshipScore} onChange={e => setChampionshipScore(e.target.value)} disabled={isLocked} style={{ width: 88 }} /></label>
+              </div>
+              {!tournament?.games?.length ? (
+                <p style={{ color: 'var(--text-secondary)' }}>Your bracket editor will populate as soon as the official tournament schedule is released by the feed provider.</p>
+              ) : gamesByRound.map(([roundName, games]) => (
+                <div key={roundName} style={{ marginBottom: 22 }}>
+                  <h3 style={{ borderBottom: '1px solid var(--border)', paddingBottom: 8 }}>{roundName} <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>· {ROUND_POINTS[Math.max(0, games[0]?.round - 1)] || 10} pts per correct pick</span></h3>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 12 }}>
+                    {games.map(game => (
+                      <article key={game.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, color: 'var(--text-secondary)' }}><span>{formatTip(game.date)}</span><span>{game.status}</span></div>
+                        {game.competitors.map(team => (
+                          <button key={team.id} disabled={isLocked || deadlinePassed || game.completed} onClick={() => setPicks(prev => ({ ...prev, [game.id]: team.id }))} style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 8, textAlign: 'left', marginTop: 8, padding: 9, borderRadius: 8, border: picks[game.id] === team.id ? '2px solid var(--brand-red)' : '1px solid var(--border)', background: picks[game.id] === team.id ? 'rgba(220,0,0,.10)' : 'transparent', color: 'var(--text-primary)', opacity: game.completed ? .75 : 1 }}>
+                            {team.logo && <img src={team.logo} alt="" width="24" height="24" style={{ objectFit: 'contain' }} />}
+                            <span style={{ flex: 1 }}><strong>{team.seed ? `(${team.seed}) ` : ''}{team.name}</strong>{team.record && <small style={{ display: 'block', color: 'var(--text-secondary)' }}>{team.record}</small>}</span>
+                            <strong>{team.score ?? (picks[game.id] === team.id ? '✓' : '')}</strong>
+                          </button>
+                        ))}
+                        <div style={{ marginTop: 10, fontSize: 12, color: 'var(--text-secondary)' }}>
+                          {game.venue || 'Venue TBD'}{game.city ? ` · ${game.city}, ${game.stateCode || ''}` : ''}{game.broadcast ? ` · ${game.broadcast}` : ''}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
+                <button className="btn-secondary" disabled={saving || isLocked} onClick={() => saveBracket(false)}>{saving ? 'Saving…' : 'Save Progress'}</button>
+                <button className="btn-primary" disabled={saving || isLocked || pickCount === 0} onClick={() => { if (window.confirm('Submit and lock this bracket? You cannot change picks after submission.')) saveBracket(true); }}>Submit & Lock Bracket</button>
+              </div>
+            </>
+          )}
+        </section>
       )}
 
-    </div>
+      <section className="post-card" style={{ padding: 18 }}>
+        <h2>Scoring rules</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))', gap: 10 }}>
+          {ROUND_NAMES.slice(1).map((name, index) => <div key={name} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 10 }}><strong>{name}</strong><div style={{ fontSize: 22, marginTop: 4 }}>{ROUND_POINTS[index]}</div><small style={{ color: 'var(--text-secondary)' }}>per correct pick</small></div>)}
+        </div>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Ties are broken by closest prediction of the combined score in the national championship game. The championship tiebreaker is saved with each entry.</p>
+      </section>
+    </main>
   );
 }

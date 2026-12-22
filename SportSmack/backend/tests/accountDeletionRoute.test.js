@@ -62,7 +62,8 @@ function createTransactionFixture({ fantasyLeagues = [], bracketLeagues = [], fa
     },
     bracketLeague: {
       async findMany() { return bracketLeagues; },
-      async updateMany(args) { return record('bracketLeague.updateMany', args); }
+      async updateMany(args) { return record('bracketLeague.updateMany', args); },
+      async deleteMany(args) { return record('bracketLeague.deleteMany', args); }
     },
     fantasyTeam: {
       async findMany() { return fantasyTeams; },
@@ -202,4 +203,33 @@ test('rejects an incorrect password before mutation', async () => {
   assert.equal(res.statusCode, 401);
   assert.equal(res.body.code, 'INVALID_PASSWORD');
   assert.equal(calls.length, 0);
+});
+
+test('deletes a solo personal bracket without requiring transfer to a nonexistent member', async () => {
+  const { prisma, calls } = createTransactionFixture({
+    bracketLeagues: [{ id: 'personal-bracket', name: 'My 2027 Bracket', picks: [] }]
+  });
+  const handler = loadDeletionHandler({ prisma });
+  const res = responseRecorder();
+  const originalWorkerUrl = process.env.MEDIA_WORKER_URL;
+  process.env.MEDIA_WORKER_URL = 'https://media.test';
+  try {
+    await handler({
+      user: { id: 42 },
+      body: {
+        password: 'disposable-test-password',
+        confirmation: 'test#4',
+        bracketTransfers: []
+      }
+    }, res);
+  } finally {
+    if (originalWorkerUrl === undefined) delete process.env.MEDIA_WORKER_URL;
+    else process.env.MEDIA_WORKER_URL = originalWorkerUrl;
+  }
+
+  assert.equal(res.statusCode, 200);
+  assert.ok(calls.some(call => call.name === 'bracketPick.deleteMany' &&
+    call.args.where.leagueId.in.includes('personal-bracket')));
+  assert.ok(calls.some(call => call.name === 'bracketLeague.deleteMany' &&
+    call.args.where.id.in.includes('personal-bracket')));
 });

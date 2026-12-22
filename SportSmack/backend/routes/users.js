@@ -793,16 +793,21 @@ router.get('/me/deletion-preview', async (req, res) => {
           ])).values()
         )
       })),
-      bracketLeagues: bracketLeagues.map(league => ({
-        id: league.id,
-        name: league.name,
-        eligibleMembers: Array.from(
-          new Map(league.picks.map(pick => [
-            pick.userId,
-            { id: pick.userId, username: pick.user.username }
-          ])).values()
-        )
-      })),
+      bracketLeagues: bracketLeagues
+        .filter(league => league.picks.length > 0)
+        .map(league => ({
+          id: league.id,
+          name: league.name,
+          eligibleMembers: Array.from(
+            new Map(league.picks.map(pick => [
+              pick.userId,
+              { id: pick.userId, username: pick.user.username }
+            ])).values()
+          )
+        })),
+      personalBrackets: bracketLeagues
+        .filter(league => league.picks.length === 0)
+        .map(league => ({ id: league.id, name: league.name })),
       fantasyTeamBlockers: fantasyTeams
         .filter(team => team.league.status !== 'PREDRAFT')
         .map(team => ({
@@ -905,8 +910,16 @@ router.delete('/me', async (req, res) => {
         currentUserId: userId,
         leagueType: 'fantasy'
       });
+      // A bracket league with no other participants is a personal draft,
+      // not a shared league. It can be removed with its owner; shared leagues
+      // still require transfer to an existing participant.
+      const personalBracketLeagueIds = ownedBracketLeagues
+        .filter(league => league.picks.length === 0)
+        .map(league => league.id);
+      const sharedBracketLeagues = ownedBracketLeagues
+        .filter(league => league.picks.length > 0);
       const bracketAssignments = validateOwnershipTransfers({
-        leagues: ownedBracketLeagues,
+        leagues: sharedBracketLeagues,
         transfers: bracketTransfers || [],
         currentUserId: userId,
         leagueType: 'bracket'
@@ -1014,6 +1027,21 @@ router.delete('/me', async (req, res) => {
           const error = new Error('A bracket league changed ownership while deletion was being processed. Refresh and try again.');
           error.status = 409;
           error.code = 'LEAGUE_OWNERSHIP_CHANGED';
+          throw error;
+        }
+      }
+
+      if (personalBracketLeagueIds.length) {
+        await tx.bracketPick.deleteMany({
+          where: { leagueId: { in: personalBracketLeagueIds } }
+        });
+        const deletedPersonalBrackets = await tx.bracketLeague.deleteMany({
+          where: { id: { in: personalBracketLeagueIds }, ownerId: userId }
+        });
+        if (deletedPersonalBrackets.count !== personalBracketLeagueIds.length) {
+          const error = new Error('A personal bracket changed while account deletion was being processed. Refresh and try again.');
+          error.status = 409;
+          error.code = 'BRACKET_OWNERSHIP_CHANGED';
           throw error;
         }
       }

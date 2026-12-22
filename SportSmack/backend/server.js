@@ -294,6 +294,7 @@ const mediaRoute = require('./routes/media');
 const searchRoutes = require('./routes/search');
 const sportsRoute = require('./routes/sports');
 const fantasyRoute = require('./routes/fantasy');
+const bracketsRoute = require('./routes/brackets');
 const aiRoute = require('./routes/ai');
 const gamecastRoute = require('./routes/gamecast');
 app.use('/api', indexRoutes);
@@ -318,6 +319,7 @@ app.use('/api/posts', postsRoute);
 app.use('/api/search', searchRoutes);
 app.use('/api/sports', sportsRoute);
 app.use('/api/fantasy', fantasyRoute);
+app.use('/api/brackets', bracketsRoute);
 app.use('/api/ai', aiRoute);
 app.use('/api/gamecast', gamecastRoute);
 

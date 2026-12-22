@@ -81,6 +81,14 @@ jobs:
       - name: Check authentication middleware
         run: node --check middleware/auth.js
 
+      - name: Check and test March Madness bracket challenge
+        run: |
+          node --check routes/brackets.js
+          node --check services/bracketTournament.js
+          node --check services/bracketScheduler.js
+          node --check worker.js
+          npm run test:brackets
+
       - name: Check users routes and account deletion policy
         run: |
           node --check routes/users.js

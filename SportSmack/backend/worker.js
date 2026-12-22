@@ -32,6 +32,11 @@ const {
   processPendingMediaDeletions
 } = require('./services/mediaDeletionQueue');
 
+const {
+  startBracketScheduler,
+  stopBracketScheduler
+} = require('./services/bracketScheduler');
+
 const prisma =
   require('./lib/prisma');
 
@@ -142,6 +147,9 @@ async function startWorker() {
    */
   startFantasyScheduler();
 
+  // Refresh NCAA tournament scores during the March–April tournament window.
+  startBracketScheduler();
+
   const runChatModeration =
     async () => {
       if (
@@ -249,6 +257,7 @@ async function shutdown(signal, options = {}) {
     const drainResults = await Promise.allSettled([
       liveGameEngine.stop(),
       stopFantasyScheduler(),
+      stopBracketScheduler(),
       chatModerationPromise || Promise.resolve(),
       mediaDeletionPromise || Promise.resolve()
     ]);
@@ -272,6 +281,13 @@ async function shutdown(signal, options = {}) {
     stopFantasyScheduler().catch(error => {
       console.error(
         'Fantasy scheduler stop error after lock loss:',
+        safeErrorMetadata(error)
+      );
+    });
+
+    stopBracketScheduler().catch(error => {
+      console.error(
+        'Bracket scheduler stop error after lock loss:',
         safeErrorMetadata(error)
       );
     });

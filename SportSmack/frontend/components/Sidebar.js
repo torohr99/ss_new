@@ -22,6 +22,12 @@ export default function Sidebar({ collapsed, onToggle }) {
         <Link href="/hubs" className={`sidebar-link ${pathname === '/hubs' ? 'active' : ''}`}>
           🏆 Sports Hubs
         </Link>
+        <Link href="/fantasy" className={`sidebar-link ${pathname.startsWith('/fantasy') ? 'active' : ''}`}>
+          🏈 Fantasy Football
+        </Link>
+        <Link href="/hubs/brackets" className={`sidebar-link ${pathname.startsWith('/hubs/brackets') ? 'active' : ''}`}>
+          🏀 Bracket Challenge
+        </Link>
         <Link href="/games" className={`sidebar-link ${pathname === '/games' || pathname.startsWith('/games/') ? 'active' : ''}`}>
           🎮 Games
         </Link>
