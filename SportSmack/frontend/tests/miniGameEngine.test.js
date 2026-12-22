@@ -36,13 +36,32 @@ test('baseball rewards a correctly read pitch', () => {
 });
 
 test('soccer penalty is scored when the keeper chooses the wrong corner', () => {
-  const next = takePenalty({ shots: 0, goals: 0, finished: false }, 'left', 'right');
+  const next = takePenalty({ shots: 0, goals: 0, finished: false }, 'left', 'right', 0.1);
   assert.equal(next.goals, 1);
+});
+
+test('soccer keeper reads can still produce a save on a well-placed shot', () => {
+  const next = takePenalty({ shots: 0, goals: 0, finished: false }, 'left', 'right', 0.95);
+  assert.equal(next.goals, 0);
+});
+
+test('soccer shots into the keeper lane are difficult but not impossible', () => {
+  const saved = takePenalty({ shots: 0, goals: 0, finished: false }, 'left', 'left', 0.5);
+  const surpriseGoal = takePenalty({ shots: 0, goals: 0, finished: false }, 'left', 'left', 0.05);
+  assert.equal(saved.goals, 0);
+  assert.equal(surpriseGoal.goals, 1);
 });
 
 test('hockey slap shot beats a goalie covering the middle', () => {
   const next = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'middle', 'middle', 'slap', 0.1);
   assert.equal(next.goals, 1);
+});
+
+test('hockey shot accuracy depends on shot type and goalie coverage', () => {
+  const wrist = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'right', 'left', 'wrist', 0.9);
+  const slap = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'right', 'left', 'slap', 0.9);
+  assert.equal(wrist.goals, 0);
+  assert.equal(slap.goals, 0);
 });
 
 test('a wrist shot is saved when the goalie covers its lane', () => {
