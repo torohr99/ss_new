@@ -193,10 +193,22 @@ router.put('/leagues/:id/entry', authenticateToken, async (req, res) => {
     const firstTip = tournament.games.map(game => Date.parse(game.date)).filter(Number.isFinite).sort((a, b) => a - b)[0];
     if (!firstTip) return res.status(409).json({ error: 'The official tournament schedule is not available yet.' });
     if (Date.now() >= firstTip) return res.status(409).json({ error: 'Bracket picks are locked after the first tournament game begins.' });
-    const validGames = new Set(tournament.games.map(game => game.id));
-    const validTeams = new Set(tournament.teams.map(team => team.id));
-    if (Object.entries(picks).some(([gameId, teamId]) => !validGames.has(gameId) || !validTeams.has(teamId))) {
-      return res.status(400).json({ error: 'A pick references a game or team outside this tournament.' });
+    const pickableGames = tournament.games.filter(game =>
+      game.competitors.length === 2 && game.competitors.every(team => team.id)
+    );
+    const gameById = new Map(pickableGames.map(game => [game.id, game]));
+    if (Object.entries(picks).some(([gameId, teamId]) =>
+      !gameById.has(gameId) || !gameById.get(gameId).competitors.some(team => team.id === teamId)
+    )) {
+      return res.status(400).json({ error: 'A pick must select one of the two teams in that tournament matchup.' });
+    }
+    if (submitted) {
+      if (pickableGames.length < 63) {
+        return res.status(409).json({ error: 'The complete official tournament bracket is not available yet. You can save a draft and submit once all matchups are published.' });
+      }
+      if (Object.keys(picks).length !== pickableGames.length) {
+        return res.status(400).json({ error: 'Complete every tournament matchup before submitting your bracket.' });
+      }
     }
     const updated = await prisma.bracketPick.update({
       where: { id: entry.id },
