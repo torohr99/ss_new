@@ -1,6 +1,6 @@
 const VALID_LANES = new Set(['left', 'middle', 'right']);
 
-export function createInitialGameState() {
+function createInitialGameState() {
   return {
     yardLine: 20,
     down: 1,
@@ -13,7 +13,7 @@ export function createInitialGameState() {
   };
 }
 
-export function resolveRun(state, lane, randomValue = Math.random()) {
+function resolveRun(state, lane, randomValue = Math.random()) {
   if (!VALID_LANES.has(lane)) {
     throw new TypeError('Choose a valid running lane.');
   }
@@ -79,3 +79,5 @@ export function resolveRun(state, lane, randomValue = Math.random()) {
       : `Nice run for ${gain} yards. Keep the drive alive.`
   };
 }
+
+module.exports = { createInitialGameState, resolveRun };
