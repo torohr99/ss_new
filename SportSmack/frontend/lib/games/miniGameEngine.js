@@ -1,11 +1,12 @@
 const LANES = ['left', 'middle', 'right'];
 
-function playBasketballShot(state, distance, lane, roll = Math.random()) {
+function playBasketballShot(state, distance, lane, roll = Math.random(), timing = 50) {
   if (!['two', 'three'].includes(distance) || !LANES.includes(lane)) {
     throw new TypeError('Choose a valid shot and lane.');
   }
   if (state.finished) return state;
-  const successChance = (distance === 'two' ? 0.82 : 0.52) + (lane === 'middle' ? 0.05 : 0);
+  const timingBonus = timing >= 42 && timing <= 58 ? 0.22 : timing >= 30 && timing <= 70 ? 0 : -0.18;
+  const successChance = Math.max(0.05, Math.min(0.98, (distance === 'two' ? 0.72 : 0.42) + (lane === 'middle' ? 0.05 : 0) + timingBonus));
   const made = roll < successChance;
   const shots = state.shots + 1;
   const score = state.score + (made ? distance === 'three' ? 3 : 2 : 0);
