@@ -37,6 +37,11 @@ export default function SportsMiniGame({ game }) {
   const [state, setState] = useState(() => ({ ...INITIAL[game], ...(['baseball', 'soccer', 'hockey'].includes(game) ? { [game === 'baseball' ? 'pitchZone' : 'keeperDirection']: randomLane() } : {}) }));
   const [lastTrivia, setLastTrivia] = useState(null);
   const [meter, setMeter] = useState(0);
+  const resultValue = game === 'basketball' || game === 'trivia' ? state.score : game === 'baseball' ? state.runs : state.goals;
+  const [bestResult, setBestResult] = useState(0);
+  useEffect(() => {
+    if (state.finished) setBestResult(best => Math.max(best, resultValue));
+  }, [state.finished, resultValue]);
   useEffect(() => {
     if (game !== 'basketball' || state.finished) return undefined;
     const timer = setInterval(() => setMeter(value => value >= 96 ? 0 : value + 4), 60);
@@ -71,7 +76,10 @@ export default function SportsMiniGame({ game }) {
           <p style={{ color: 'var(--text-secondary)', margin: 0 }}>SPORTSMACK ARCADE</p>
           <h2 style={{ margin: '.2rem 0' }}>{({ basketball: 'Court Kings', baseball: 'Diamond Duel', soccer: 'Matchday Mayhem', hockey: 'Breakaway Blitz', trivia: 'Sports IQ' })[game]}</h2>
         </div>
-        <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/5` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
+        <div style={{ textAlign: 'right' }}>
+          <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/5` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
+          <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '.2rem' }}>SESSION BEST: {bestResult}{game === 'basketball' || game === 'trivia' ? ' PTS' : game === 'baseball' ? ' RUNS' : ' GOALS'}</div>
+        </div>
       </div>
 
       {game === 'basketball' && !state.finished && (
