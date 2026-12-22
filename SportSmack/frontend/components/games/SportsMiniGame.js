@@ -20,7 +20,12 @@ const TRIVIA = [
   { question: 'How many strikes make an out in baseball?', answers: ['2', '3', '4', '5'], correct: 1, explanation: 'Three strikes make a strikeout.' },
   { question: 'How many players from one soccer team are on the field at kickoff?', answers: ['9', '10', '11', '12'], correct: 2, explanation: 'A team starts with eleven players on the field.' },
   { question: 'How long is a regulation NHL game, excluding overtime?', answers: ['45 minutes', '60 minutes', '75 minutes', '90 minutes'], correct: 1, explanation: 'Three 20-minute periods make 60 minutes.' },
-  { question: 'What is the name of the championship game of the NFL season?', answers: ['World Series', 'Stanley Cup Final', 'Super Bowl', 'NBA Finals'], correct: 2, explanation: 'The NFL champion is decided in the Super Bowl.' }
+  { question: 'What is the name of the championship game of the NFL season?', answers: ['World Series', 'Stanley Cup Final', 'Super Bowl', 'NBA Finals'], correct: 2, explanation: 'The NFL champion is decided in the Super Bowl.' },
+  { question: 'How many downs does an NFL offense have to gain 10 yards?', answers: ['2', '3', '4', '5'], correct: 2, explanation: 'The offense gets four downs to reach the line to gain.' },
+  { question: 'How many seconds are on a standard NBA shot clock?', answers: ['14', '20', '24', '30'], correct: 2, explanation: 'The NBA shot clock gives an offense 24 seconds.' },
+  { question: 'How many feet apart are the bases on a regulation MLB diamond?', answers: ['60', '75', '90', '100'], correct: 2, explanation: 'The distance between each base is 90 feet.' },
+  { question: 'How far is the soccer penalty spot from the goal line?', answers: ['8 yards', '10 yards', '12 yards', '15 yards'], correct: 2, explanation: 'Penalty kicks are taken from 12 yards out.' },
+  { question: 'How many players from one hockey team are normally on the ice, including the goalie?', answers: ['5', '6', '7', '8'], correct: 1, explanation: 'A team normally has five skaters and one goalie on the ice.' }
 ];
 
 const randomLane = () => DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)].id;
@@ -77,7 +82,7 @@ export default function SportsMiniGame({ game }) {
           <h2 style={{ margin: '.2rem 0' }}>{({ basketball: 'Court Kings', baseball: 'Diamond Duel', soccer: 'Matchday Mayhem', hockey: 'Breakaway Blitz', trivia: 'Sports IQ' })[game]}</h2>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/5` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
+          <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/${TRIVIA.length}` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
           <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '.2rem' }}>SESSION BEST: {bestResult}{game === 'basketball' || game === 'trivia' ? ' PTS' : game === 'baseball' ? ' RUNS' : ' GOALS'}</div>
         </div>
       </div>
