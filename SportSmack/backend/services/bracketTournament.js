@@ -98,4 +98,4 @@ function scoreEntry(picks, games) {
   return { score, correct, decided };
 }
 
-module.exports = { fetchTournament, scoreEntry, ROUND_POINTS };
+module.exports = { fetchTournament, scoreEntry, ROUND_POINTS, getRound };
