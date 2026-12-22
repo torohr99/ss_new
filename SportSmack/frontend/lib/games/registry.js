@@ -1,6 +1,7 @@
 export const GAME_CATALOG = [
   {
     id: 'gridiron-rush',
+    icon: '🏈',
     title: 'Gridiron Rush',
     category: 'American football',
     description: 'Choose a running lane, manage your downs, and drive for a touchdown in a quick retro-inspired football challenge.',
@@ -14,6 +15,7 @@ export const GAME_CATALOG = [
   },
   {
     id: 'court-kings',
+    icon: '🏀',
     title: 'Court Kings',
     category: 'Basketball',
     description: 'Sink jumpers and threes in a ten-shot arcade shooting contest.',
@@ -27,6 +29,7 @@ export const GAME_CATALOG = [
   },
   {
     id: 'diamond-duel',
+    icon: '⚾',
     title: 'Diamond Duel',
     category: 'Baseball',
     description: 'Read the pitch, find the barrel, and drive in runs.',
@@ -40,6 +43,7 @@ export const GAME_CATALOG = [
   },
   {
     id: 'matchday-mayhem',
+    icon: '⚽',
     title: 'Matchday Mayhem',
     category: 'Soccer',
     description: 'Take five penalties and try to outsmart the goalkeeper.',
@@ -50,9 +54,10 @@ export const GAME_CATALOG = [
     loginRequired: false,
     persistence: 'none',
     persistenceVersion: 1
-  }
+  },
   {
     id: 'breakaway-blitz',
+    icon: '🏒',
     title: 'Breakaway Blitz',
     category: 'Hockey',
     description: 'Take on the goalie in a five-shot hockey shootout.',
@@ -66,6 +71,7 @@ export const GAME_CATALOG = [
   },
   {
     id: 'sports-iq',
+    icon: '🧠',
     title: 'Sports IQ',
     category: 'Sports trivia',
     description: 'Test your knowledge across basketball, baseball, soccer, hockey, and football.',
