@@ -24,7 +24,7 @@ export default function GridironRushPage() {
         <ul style={{ paddingLeft: '1.25rem', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
           <li>Choose left, middle, or right to run the ball.</li>
           <li>Gain the yards needed for a first down before you use all four downs.</li>
-          <li>Reach the goal line for a touchdown worth seven points.</li>
+          <li>Reach the goal line for a touchdown worth seven points, or attempt a field goal on fourth down for three.</li>
           <li>This is a quick-play session; progress is not currently saved.</li>
         </ul>
       </section>
