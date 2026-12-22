@@ -13,6 +13,7 @@ test('basketball scores two or three points on a made shot', () => {
   const three = playBasketballShot({ shots: 0, score: 0, finished: false }, 'three', 'left', 0.1);
   assert.equal(two.score, 2);
   assert.equal(three.score, 3);
+  assert.deepEqual(two.history, [true]);
 });
 
 test('basketball timing window improves the chance of a made shot', () => {
@@ -56,6 +57,7 @@ test('baseball singles score a runner from third and load first base', () => {
 test('soccer penalty is scored when the keeper chooses the wrong corner', () => {
   const next = takePenalty({ shots: 0, goals: 0, finished: false }, 'left', 'right', 0.1);
   assert.equal(next.goals, 1);
+  assert.deepEqual(next.history, [true]);
 });
 
 test('soccer keeper reads can still produce a save on a well-placed shot', () => {
@@ -82,6 +84,12 @@ test('soccer shootout ends after five penalties', () => {
 test('hockey slap shot beats a goalie covering the middle', () => {
   const next = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'middle', 'middle', 'slap', 0.1);
   assert.equal(next.goals, 1);
+});
+
+test('hockey records goals and saves in its shot history', () => {
+  const saved = takeHockeyShot({ shots: 0, goals: 0, finished: false, history: [] }, 'left', 'left', 'wrist', 0.9);
+  const scored = takeHockeyShot(saved, 'right', 'left', 'wrist', 0.1);
+  assert.deepEqual(scored.history, [false, true]);
 });
 
 test('hockey shot accuracy depends on shot type and goalie coverage', () => {
