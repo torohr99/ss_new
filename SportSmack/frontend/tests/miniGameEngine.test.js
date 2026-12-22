@@ -1,0 +1,50 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  answerTrivia,
+  playBaseballPitch,
+  playBasketballShot,
+  takeHockeyShot,
+  takePenalty
+} = require('../lib/games/miniGameEngine');
+
+test('basketball scores two or three points on a made shot', () => {
+  const two = playBasketballShot({ shots: 0, score: 0, finished: false }, 'two', 'middle', 0.1);
+  const three = playBasketballShot({ shots: 0, score: 0, finished: false }, 'three', 'left', 0.1);
+  assert.equal(two.score, 2);
+  assert.equal(three.score, 3);
+});
+
+test('basketball ends after ten attempts', () => {
+  const next = playBasketballShot({ shots: 9, score: 8, finished: false }, 'two', 'middle', 0.1);
+  assert.equal(next.finished, true);
+  assert.equal(next.shots, 10);
+});
+
+test('baseball rewards a correctly read pitch', () => {
+  const next = playBaseballPitch({ pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, finished: false }, 'left', 'left', 0.1);
+  assert.equal(next.hits, 1);
+  assert.equal(next.runs, 2);
+});
+
+test('soccer penalty is scored when the keeper chooses the wrong corner', () => {
+  const next = takePenalty({ shots: 0, goals: 0, finished: false }, 'left', 'right');
+  assert.equal(next.goals, 1);
+});
+
+test('hockey slap shot beats a goalie covering the middle', () => {
+  const next = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'middle', 'middle', 'slap');
+  assert.equal(next.goals, 1);
+});
+
+test('trivia awards 100 points for a correct answer', () => {
+  const questions = [{ answers: ['A', 'B'], correct: 1, explanation: 'B is correct.' }];
+  const next = answerTrivia({ index: 0, score: 0, finished: false }, 1, questions);
+  assert.equal(next.score, 100);
+  assert.equal(next.finished, true);
+});
+
+test('mini games reject invalid choices', () => {
+  assert.throws(() => playBasketballShot({ shots: 0, score: 0, finished: false }, 'four', 'left'), TypeError);
+  assert.throws(() => takePenalty({ shots: 0, goals: 0, finished: false }, 'up', 'left'), TypeError);
+});
