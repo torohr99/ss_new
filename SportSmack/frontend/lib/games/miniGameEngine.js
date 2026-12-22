@@ -78,10 +78,11 @@ function takeHockeyShot(state, direction, goalieDirection, power = 'wrist', roll
 }
 
 function answerTrivia(state, answerIndex, questions) {
-  if (!Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex >= questions[state.index]?.answers.length) {
+  if (state?.finished) return state;
+  const question = Array.isArray(questions) ? questions[state?.index] : null;
+  if (!question || !Array.isArray(question.answers) || !Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex >= question.answers.length) {
     throw new TypeError('Choose a valid answer.');
   }
-  if (state.finished) return state;
   const correct = answerIndex === questions[state.index].correct;
   const score = state.score + (correct ? 100 : 0);
   const index = state.index + 1;
