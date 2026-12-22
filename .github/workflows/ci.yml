@@ -198,6 +198,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Test game rules
+        run: npm run test:games
+
       - name: Lint frontend
         run: npm run lint
 
