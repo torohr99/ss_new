@@ -85,6 +85,22 @@ export default function GridironRushGame() {
         </div>
       </div>
 
+      <div aria-label={`Ball at the ${game.yardLine} yard line; first down marker at the ${Math.min(100, game.yardLine + game.yardsToGo)} yard line`} style={{ margin: '-.5rem 0 1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.5rem', fontSize: '.8rem', color: 'var(--text-secondary)', marginBottom: '.4rem' }}>
+          <span>LINE OF SCRIMMAGE</span>
+          <span>FIRST DOWN LINE</span>
+        </div>
+        <div style={{ height: '12px', position: 'relative', borderRadius: '999px', background: 'rgba(127,127,127,.2)', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${game.yardLine}%`, background: 'rgba(127,127,127,.32)' }} />
+          <div style={{ position: 'absolute', left: `${game.yardLine}%`, top: '-2px', bottom: '-2px', width: '4px', background: '#fff', transform: 'translateX(-50%)' }} />
+          <div style={{ position: 'absolute', left: `${Math.min(100, game.yardLine + game.yardsToGo)}%`, top: 0, bottom: 0, width: '3px', background: '#facc15', transform: 'translateX(-50%)' }} />
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '.8rem', color: 'var(--text-secondary)', marginTop: '.35rem' }}>
+          <span>{game.yardLine} yards advanced</span>
+          <span>{game.yardsToGo} to first down</span>
+        </div>
+      </div>
+
       <div style={{ display: 'flex', gap: '.6rem', marginBottom: '.75rem' }}>
         <button type="button" className={playType === 'run' ? 'btn-primary' : 'btn-secondary'} aria-pressed={playType === 'run'} onClick={() => setPlayType('run')} style={{ flex: 1, minHeight: '48px' }}>Run play</button>
         <button type="button" className={playType === 'pass' ? 'btn-primary' : 'btn-secondary'} aria-pressed={playType === 'pass'} onClick={() => setPlayType('pass')} style={{ flex: 1, minHeight: '48px' }}>Pass play</button>
