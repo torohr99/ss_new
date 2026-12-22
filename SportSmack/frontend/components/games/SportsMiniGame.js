@@ -133,7 +133,13 @@ export default function SportsMiniGame({ game }) {
 
       {game === 'basketball' && !state.finished && (
         <div style={{ marginTop: '1.5rem' }}>
-          <div style={{ textAlign: 'center', fontSize: '4rem', marginBottom: '.5rem' }} aria-hidden="true">🏀</div>
+          <div role="img" aria-label="Basketball court and hoop" style={{ position: 'relative', height: '132px', maxWidth: '440px', margin: '0 auto 1rem', overflow: 'hidden', borderRadius: '14px', border: '2px solid rgba(255,255,255,.7)', background: 'linear-gradient(135deg, #a95e2e, #d18a4d 48%, #a95e2e)' }}>
+            <div style={{ position: 'absolute', inset: '12px', border: '2px solid rgba(255,255,255,.8)', borderRadius: '8px' }} />
+            <div style={{ position: 'absolute', left: '50%', top: '50%', width: '92px', height: '92px', border: '2px solid rgba(255,255,255,.8)', borderRadius: '50%', transform: 'translate(-50%, -50%)' }} />
+            <div style={{ position: 'absolute', right: '18%', top: '50%', width: '54px', height: '54px', border: '3px solid rgba(255,255,255,.9)', borderRadius: '50%', transform: 'translate(50%, -50%)' }} />
+            <div style={{ position: 'absolute', right: '18%', top: '50%', width: '34px', height: '5px', borderRadius: '5px', background: '#f97316', transform: 'translate(50%, -50%)' }} />
+            <span aria-hidden="true" style={{ position: 'absolute', left: '50%', top: '50%', fontSize: '2.5rem', transform: 'translate(-50%, -50%)', filter: 'drop-shadow(0 3px 2px rgba(0,0,0,.3))' }}>🏀</span>
+          </div>
           <h3 style={{ textAlign: 'center' }}>Choose your shot</h3>
           <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Time your shot when the marker enters the green zone. Two-pointers are safer; threes are worth more.</p>
           <div aria-label={`Shot timing: ${meter} percent`} style={{ position: 'relative', height: '18px', borderRadius: '999px', background: 'linear-gradient(90deg, #b45309 0%, #b45309 30%, #16a34a 42%, #16a34a 58%, #b45309 70%, #b45309 100%)', margin: '0 auto 1rem', maxWidth: '520px', overflow: 'hidden' }}>
