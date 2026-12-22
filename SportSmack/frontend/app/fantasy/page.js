@@ -150,6 +150,13 @@ export default function FantasyDashboard() {
         <h1>
           Fantasy Football
         </h1>
+        <button
+          className="fantasy-button fantasy-button-secondary"
+          style={{ marginTop: '0.75rem' }}
+          onClick={() => router.push('/hubs/brackets')}
+        >
+          🏀 March Madness Bracket Challenge
+        </button>
       
         <div className="fantasy-hero-subtitle">
           Draft your squad. Manage your roster.
