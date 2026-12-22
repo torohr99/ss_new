@@ -145,6 +145,7 @@ export default function SportsMiniGame({ game }) {
           <div aria-label={`Shot timing: ${meter} percent`} style={{ position: 'relative', height: '18px', borderRadius: '999px', background: 'linear-gradient(90deg, #b45309 0%, #b45309 30%, #16a34a 42%, #16a34a 58%, #b45309 70%, #b45309 100%)', margin: '0 auto 1rem', maxWidth: '520px', overflow: 'hidden' }}>
             <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${meter}%`, width: '4px', background: '#fff', boxShadow: '0 0 8px #fff', transform: 'translateX(-50%)' }} />
           </div>
+          <p style={{ textAlign: 'center', fontSize: '.8rem', color: 'var(--text-secondary)', margin: '-.4rem 0 1rem' }}>RELEASE: {meter}% · GREEN WINDOW: 42–58%</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
             {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-secondary" onClick={() => shootBasketball('two', d.id)} style={{ minHeight: '64px' }}>{d.label}<br />2 PT</button>)}
           </div>
