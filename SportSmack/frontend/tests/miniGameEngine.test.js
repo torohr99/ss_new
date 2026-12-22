@@ -29,10 +29,28 @@ test('basketball ends after ten attempts', () => {
   assert.equal(next.shots, 10);
 });
 
-test('baseball rewards a correctly read pitch', () => {
-  const next = playBaseballPitch({ pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, finished: false }, 'left', 'left', 0.1);
+test('baseball home runs clear the bases and score the batter', () => {
+  const state = { pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, bases: { first: true, second: true, third: true }, finished: false };
+  const next = playBaseballPitch(state, 'left', 'left', 0.05);
   assert.equal(next.hits, 1);
-  assert.equal(next.runs, 2);
+  assert.equal(next.runs, 4);
+  assert.deepEqual(next.bases, { first: false, second: false, third: false });
+  assert.match(next.message, /HOME RUN/);
+});
+
+test('baseball doubles advance a runner from first to third', () => {
+  const state = { pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, bases: { first: true, second: false, third: false }, finished: false };
+  const next = playBaseballPitch(state, 'middle', 'middle', 0.25);
+  assert.equal(next.runs, 0);
+  assert.deepEqual(next.bases, { first: false, second: true, third: true });
+  assert.match(next.message, /DOUBLE/);
+});
+
+test('baseball singles score a runner from third and load first base', () => {
+  const state = { pitches: 0, strikes: 0, hits: 0, runs: 2, outs: 0, bases: { first: false, second: false, third: true }, finished: false };
+  const next = playBaseballPitch(state, 'right', 'right', 0.5);
+  assert.equal(next.runs, 3);
+  assert.deepEqual(next.bases, { first: true, second: false, third: false });
 });
 
 test('soccer penalty is scored when the keeper chooses the wrong corner', () => {
