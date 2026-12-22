@@ -13,7 +13,7 @@ export default function GamesPage() {
         <p style={{ color: 'var(--accent-color)', fontWeight: 700, letterSpacing: '.08em' }}>SPORTSMACK ARCADE</p>
         <h1>Games</h1>
         <p style={{ color: 'var(--text-secondary)' }}>
-          Quick sports challenges and original games, built right into SportSmack.
+          Quick sports challenges and multi-season career experiences, built right into SportSmack.
         </p>
       </header>
 
@@ -39,7 +39,7 @@ export default function GamesPage() {
         ))}
       </section>
       <p style={{ color: 'var(--text-secondary)', marginTop: '1.5rem', fontSize: '.9rem' }}>
-        More games will be added to the library over time. Short arcade sessions currently run locally in your browser and do not require an account.
+        Quick-play challenges and the Football Franchise career currently run locally in your browser. Career progress is session-only and is not saved after a refresh.
       </p>
     </main>
   );
