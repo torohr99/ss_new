@@ -13,27 +13,46 @@ export default function FootballCareerGame() {
     catch (err) { setError(err.message); }
   };
   const played = career.schedule.filter(game => game.played).length;
+  const canChooseTeam = career.phase === 'regular-season' && played === 0 && career.week === 1;
+  const latestCompletedWeek = Math.max(0, ...career.schedule.filter(game => game.played).map(game => game.week));
+  const latestResults = career.schedule.filter(game => game.played && game.week === latestCompletedWeek);
+  const startFresh = () => setCareer(createCareer({ seed: Date.now() >>> 0, teamId: career.userTeamId }));
+
   return (
     <section className="post-card" style={{ padding: 'clamp(1rem, 3vw, 2rem)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
         <div><p style={{ color: 'var(--text-secondary)', margin: 0 }}>FRANCHISE MODE</p><h2 style={{ margin: '.25rem 0' }}>Season {career.season}</h2><p style={{ color: 'var(--text-secondary)', margin: 0 }}>Your team: {teamName(career.userTeamId)}</p></div>
         <div><strong>{career.phase.replace('-', ' ').toUpperCase()}</strong><p style={{ color: 'var(--text-secondary)', margin: '.3rem 0' }}>{career.phase === 'regular-season' ? `Week ${career.week} · ${played}/56 games played` : career.phase === 'playoffs' ? 'Postseason' : `Champion: ${teamName(career.championId)}`}</p></div>
       </div>
+
+      {canChooseTeam && <div style={{ marginTop: '1rem' }}>
+        <label htmlFor="franchise-team" style={{ display: 'block', fontWeight: 700, marginBottom: '.4rem' }}>Choose your franchise</label>
+        <select id="franchise-team" value={career.userTeamId} onChange={event => {
+          try { setCareer(createCareer({ teamId: event.target.value, seed: career.seed })); setError(''); }
+          catch (err) { setError(err.message); }
+        }} style={{ width: '100%', maxWidth: '420px', padding: '.7rem', borderRadius: '8px' }}>
+          {career.teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}
+        </select>
+      </div>}
+
       <div style={{ margin: '1rem 0', padding: '1rem', borderRadius: '12px', background: 'var(--bg-secondary, rgba(127,127,127,.1))' }}>
         <strong>{career.phase === 'regular-season' ? 'Next week is ready' : career.phase === 'playoffs' ? 'Playoff round ready' : 'Offseason complete'}</strong>
-        <p style={{ color: 'var(--text-secondary)', margin: '.35rem 0 0' }}>{career.phase === 'regular-season' ? 'Advance the league one week. All games are simulated and standings update immediately.' : career.phase === 'playoffs' ? 'Advance the semifinal or championship round. Finish the title race to unlock the next season.' : 'Your champion is crowned. Start another season without reloading or leaving the game.'}</p>
+        <p style={{ color: 'var(--text-secondary)', margin: '.35rem 0 0' }}>{career.phase === 'regular-season' ? 'Advance the league one week. All four matchups are simulated and standings update immediately.' : career.phase === 'playoffs' ? 'Advance the semifinal or championship round. Finish the title race to unlock the next season.' : 'Your champion is crowned. Start another season without reloading or leaving the game.'}</p>
       </div>
-      {career.phase === 'regular-season' && <button className="btn-primary" type="button" onClick={() => act(advanceWeek)}>Advance to week {career.week}</button>}
-      {career.phase === 'playoffs' && <button className="btn-primary" type="button" onClick={() => act(playPlayoffRound)}>Play {career.playoffs[career.playoffs.length - 1].round}</button>}
+      {career.phase === 'regular-season' && <button className="btn-primary" type="button" onClick={() => act(advanceWeek)}>Simulate week {career.week}</button>}
+      {career.phase === 'playoffs' && <button className="btn-primary" type="button" onClick={() => act(playPlayoffRound)}>Simulate {career.playoffs[career.playoffs.length - 1].round}</button>}
       {career.phase === 'offseason' && <button className="btn-primary" type="button" onClick={() => act(startNextSeason)}>Start season {career.season + 1}</button>}
       {error && <p role="alert" style={{ color: 'var(--danger-color, #dc2626)' }}>{error}</p>}
+
+      {latestResults.length > 0 && <><h3 style={{ marginTop: '1.5rem' }}>Week {latestCompletedWeek} results</h3><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.5rem' }}>{latestResults.map(game => <div key={game.id} style={{ padding: '.75rem', border: '1px solid var(--border-color, rgba(127,127,127,.2))', borderRadius: '8px' }}><strong>{teamName(game.home)} {game.homeScore} – {game.awayScore} {teamName(game.away)}</strong>{(game.home === career.userTeamId || game.away === career.userTeamId) && <p style={{ color: 'var(--text-secondary)', margin: '.25rem 0 0', fontSize: '.85rem' }}>Your franchise</p>}</div>)}</div></>}
+
       <h3 style={{ marginTop: '1.5rem' }}>League standings</h3>
       <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}><thead><tr><th style={{ padding: '.5rem' }}>#</th><th>Team</th><th>W</th><th>L</th><th>PF</th><th>PA</th></tr></thead><tbody>{standings.map((team, index) => <tr key={team.id} style={{ borderTop: '1px solid var(--border-color, rgba(127,127,127,.2))', fontWeight: team.id === career.userTeamId ? 800 : 400 }}><td style={{ padding: '.55rem' }}>{index + 1}</td><td>{team.name}{team.id === career.userTeamId ? ' ★' : ''}</td><td>{team.wins}</td><td>{team.losses}</td><td>{team.pointsFor}</td><td>{team.pointsAgainst}</td></tr>)}</tbody></table></div>
       {career.phase === 'playoffs' && <><h3>Playoff bracket</h3>{career.playoffs.map(round => <div key={round.round} style={{ marginBottom: '.75rem' }}><strong>{round.round.toUpperCase()}</strong>{round.games.map(game => <p key={game.id} style={{ color: 'var(--text-secondary)', margin: '.35rem 0' }}>{teamName(game.home)} {game.played ? game.homeScore : '—'} · {game.played ? game.awayScore : '—'} {teamName(game.away)} {game.winner ? ` · Winner: ${teamName(game.winner)}` : ''}</p>)}</div>)}</>}
       <h3 style={{ marginTop: '1.5rem' }}>Career history</h3>
       {career.careerHistory.length === 0 ? <p style={{ color: 'var(--text-secondary)' }}>Your first championship is waiting.</p> : <ol>{career.careerHistory.map(item => <li key={item.season}>Season {item.season}: {teamName(item.championId)} won · your team finished #{item.userFinish}</li>)}</ol>}
       <p style={{ color: 'var(--text-secondary)', fontSize: '.85rem', marginTop: '1rem' }}>This is an in-memory career prototype: seasons continue without reloading, but progress is not saved after leaving or refreshing the page.</p>
-      <button type="button" className="btn-secondary" style={{ marginTop: '.5rem' }} onClick={() => setCareer(createCareer({ seed: Date.now() >>> 0 }))}>Start a new career</button>
+      <button type="button" className="btn-secondary" style={{ marginTop: '.5rem' }} onClick={startFresh}>Start a new career</button>
     </section>
   );
 }
