@@ -941,271 +941,152 @@ router.put(
 );
 
 // @route   GET /api/users/me/teams/details
-// @desc    Get detailed schedule and stats for all followed teams
+// @desc    Get followed teams even when the external sports-data provider is unavailable.
 router.get(
   '/me/teams/details',
   authMiddleware,
   async (req, res) => {
     try {
-      const cacheKey =
-        `user_team_details_${req.user.id}`;
+      // Bump the cache namespace so a prior empty/partial provider response
+      // cannot continue hiding teams after this fallback is deployed.
+      const cacheKey = `user_team_details_v2_${req.user.id}`;
 
-      const teamDetailsList =
-        await cache.getOrSetJson(
-          cacheKey,
-          30,
-          async () => {
-            const userTeams =
-              await prisma.userTeam.findMany({
-                where: {
-                  user_id: req.user.id
-                },
+      const teamDetailsList = await cache.getOrSetJson(
+        cacheKey,
+        30,
+        async () => {
+          const userTeams = await prisma.userTeam.findMany({
+            where: { user_id: req.user.id },
+            select: {
+              team: {
                 select: {
-                  team: {
-                    select: {
-                      id: true,
-                      name: true,
-                      city: true,
-                      logo_url: true,
-                      sport: true
-                    }
-                  }
-                }
-              });
-
-            if (!userTeams.length) {
-              return [];
-            }
-
-            /*
-             * Reuse the same scoreboard promise when
-             * multiple followed teams belong to the
-             * same league.
-             */
-            const scoreboardPromises =
-              new Map();
-
-            const getScoreboard =
-              leagueKey => {
-                if (
-                  !scoreboardPromises.has(
-                    leagueKey
-                  )
-                ) {
-                  scoreboardPromises.set(
-                    leagueKey,
-                    sportsApi.getScoreboard(
-                      leagueKey
-                    )
-                  );
-                }
-
-                return scoreboardPromises.get(
-                  leagueKey
-                );
-              };
-
-            return mapWithConcurrency(
-              userTeams,
-              4,
-              async ({ team }) => {
-                try {
-                  let leagueKey = '';
-                  let mapping = null;
-                  let espnDetails = null;
-
-                  const sportKey =
-                    (
-                      team.sport ||
-                      ''
-                    ).toLowerCase();
-
-                  /*
-                   * Direct league mapping.
-                   */
-                  if (
-                    sportsApi.LEAGUE_MAP[
-                      sportKey
-                    ]
-                  ) {
-                    const m =
-                      sportsApi.LEAGUE_MAP[
-                        sportKey
-                      ];
-
-                    const details =
-                      await sportsApi.getTeamDetails(
-                        m.sport,
-                        m.league,
-                        team.name,
-                        team.city
-                      );
-
-                    if (details) {
-                      espnDetails =
-                        details;
-                      mapping = m;
-                      leagueKey =
-                        sportKey;
-                    }
-                  } else if (
-                    sportKey === 'college'
-                  ) {
-                    /*
-                     * Preserve existing college
-                     * sidebar behavior.
-                     */
-                    const m =
-                      sportsApi.LEAGUE_MAP[
-                        'ncaam'
-                      ];
-
-                    const details =
-                      await sportsApi.getTeamDetails(
-                        m.sport,
-                        m.league,
-                        team.name,
-                        team.city
-                      );
-
-                    if (details) {
-                      espnDetails =
-                        details;
-                      mapping = m;
-                      leagueKey =
-                        'ncaam';
-                    }
-                  } else {
-                    /*
-                     * Fallback for generic sports.
-                     */
-                    for (
-                      const key of Object.keys(
-                        sportsApi.LEAGUE_MAP
-                      )
-                    ) {
-                      const m =
-                        sportsApi.LEAGUE_MAP[
-                          key
-                        ];
-
-                      if (
-                        m.sport !==
-                        sportKey
-                      ) {
-                        continue;
-                      }
-
-                      const details =
-                        await sportsApi.getTeamDetails(
-                          m.sport,
-                          m.league,
-                          team.name,
-                          team.city
-                        );
-
-                      if (details) {
-                        espnDetails =
-                          details;
-                        mapping = m;
-                        leagueKey =
-                          key;
-                        break;
-                      }
-                    }
-                  }
-
-                  if (
-                    !espnDetails ||
-                    !mapping
-                  ) {
-                    return null;
-                  }
-
-                  const schedule =
-                    await sportsApi.getTeamSchedule(
-                      mapping.sport,
-                      mapping.league,
-                      espnDetails.espnId
-                    );
-
-                  /*
-                   * Only request each league's
-                   * scoreboard once per endpoint
-                   * execution.
-                   */
-                  const scoreboard =
-                    await getScoreboard(
-                      leagueKey
-                    );
-
-                  if (
-                    schedule?.todayGame
-                  ) {
-                    const liveGame =
-                      scoreboard.find(
-                        game =>
-                          game.id ===
-                          schedule.todayGame.id
-                      );
-
-                    if (liveGame) {
-                      schedule.todayGame.homeTeam.score =
-                        liveGame.homeTeam.score;
-
-                      schedule.todayGame.awayTeam.score =
-                        liveGame.awayTeam.score;
-
-                      schedule.todayGame.status =
-                        liveGame.status;
-                    }
-                  }
-
-                  return {
-                    id: team.id,
-                    name: team.name,
-                    city: team.city,
-                    logo_url:
-                      team.logo_url,
-                    color:
-                      espnDetails.color,
-                    leagueKey,
-                    schedule: {
-                      todayGame:
-                        schedule?.todayGame ||
-                        null,
-                      nextGame:
-                        schedule?.nextGame ||
-                        null
-                    }
-                  };
-                } catch (error) {
-                  console.error(
-                    `Failed to load team details for ${team.name}:`,
-                    error.message
-                  );
-
-                  return null;
+                  id: true,
+                  name: true,
+                  city: true,
+                  logo_url: true,
+                  sport: true
                 }
               }
-            ).then(results =>
-              results.filter(Boolean)
-            );
-          }
-        );
+            }
+          });
 
-      return res.json(
-        teamDetailsList
+          if (!userTeams.length) return [];
+
+          const scoreboardPromises = new Map();
+          const getScoreboard = leagueKey => {
+            if (!scoreboardPromises.has(leagueKey)) {
+              scoreboardPromises.set(
+                leagueKey,
+                sportsApi.getScoreboard(leagueKey).catch(error => {
+                  console.warn(
+                    { error: safeErrorMetadata(error), leagueKey },
+                    'Team sidebar scoreboard unavailable'
+                  );
+                  return [];
+                })
+              );
+            }
+            return scoreboardPromises.get(leagueKey);
+          };
+
+          return mapWithConcurrency(userTeams, 4, async ({ team }) => {
+            const baseTeam = {
+              id: team.id,
+              name: team.name,
+              city: team.city,
+              logo_url: team.logo_url,
+              color: null,
+              leagueKey: null,
+              schedule: { todayGame: null, nextGame: null }
+            };
+
+            try {
+              const candidateLeagueKeys =
+                require('../services/teamLeagueResolver')
+                  .getCandidateLeagueKeys(team.sport, sportsApi.LEAGUE_MAP);
+
+              let leagueKey = null;
+              let mapping = null;
+              let espnDetails = null;
+
+              for (const candidateKey of candidateLeagueKeys) {
+                const candidate = sportsApi.LEAGUE_MAP[candidateKey];
+                if (!candidate) continue;
+
+                const details = await sportsApi.getTeamDetails(
+                  candidate.sport,
+                  candidate.league,
+                  team.name,
+                  team.city
+                );
+
+                if (details) {
+                  leagueKey = candidateKey;
+                  mapping = candidate;
+                  espnDetails = details;
+                  break;
+                }
+              }
+
+              // Keep the saved team visible if ESPN is unavailable or its
+              // catalog does not currently contain this team. Do not invent
+              // a game, league key, or team color.
+              if (!espnDetails || !mapping || !leagueKey) {
+                return baseTeam;
+              }
+
+              let schedule = null;
+              try {
+                schedule = await sportsApi.getTeamSchedule(
+                  mapping.sport,
+                  mapping.league,
+                  espnDetails.espnId
+                );
+              } catch (error) {
+                console.warn(
+                  { error: safeErrorMetadata(error), leagueKey },
+                  'Team sidebar schedule unavailable'
+                );
+              }
+
+              if (schedule?.todayGame) {
+                const scoreboard = await getScoreboard(leagueKey);
+                const liveGame = scoreboard.find(
+                  game => String(game.id) === String(schedule.todayGame.id)
+                );
+
+                if (liveGame) {
+                  schedule.todayGame.homeTeam.score = liveGame.homeTeam.score;
+                  schedule.todayGame.awayTeam.score = liveGame.awayTeam.score;
+                  schedule.todayGame.status = liveGame.status;
+                }
+              }
+
+              return {
+                ...baseTeam,
+                color: espnDetails.color || null,
+                leagueKey,
+                schedule: {
+                  todayGame: schedule?.todayGame || null,
+                  nextGame: schedule?.nextGame || null
+                }
+              };
+            } catch (error) {
+              console.warn(
+                { error: safeErrorMetadata(error), teamId: team.id },
+                'Unable to enrich followed team; returning saved team'
+              );
+              return baseTeam;
+            }
+          });
+        }
       );
+
+      return res.json(teamDetailsList);
     } catch (error) {
-      console.error(
-        'Error fetching team details:',
-        error
-      );
-
+      logger.error({ error: safeErrorMetadata(error) }, 'Error fetching team details');
       return res.status(500).json({
-        message:
-          'Server error fetching team details'
+        message: 'Server error fetching team details'
       });
     }
   }
