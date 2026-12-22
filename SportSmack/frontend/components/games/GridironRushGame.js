@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import {
   createInitialGameState,
+  getFieldGoalSuccessChance,
   resolveKick,
   resolvePass,
   resolveRun
@@ -117,7 +118,7 @@ export default function GridironRushGame() {
       {playType === 'kick' ? (
         <button type="button" className="btn-primary" onClick={kick} disabled={game.down !== 4 || game.status === 'touchdown'} style={{ width: '100%', minHeight: '76px' }}>
           <span style={{ display: 'block', fontSize: '1.2rem' }}>🏈 Attempt field goal</span>
-          <span style={{ display: 'block', fontSize: '.85rem', fontWeight: 500 }}>Estimated distance: {117 - game.yardLine} yards · Make it for 3 points</span>
+          <span style={{ display: 'block', fontSize: '.85rem', fontWeight: 500 }}>Estimated distance: {117 - game.yardLine} yards · {Math.round(getFieldGoalSuccessChance(game.yardLine) * 100)}% estimated make chance · 3 points</span>
         </button>
       ) : (
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.75rem' }}>
@@ -147,9 +148,12 @@ export default function GridironRushGame() {
       </div>
 
       {game.status === 'touchdown' ? (
-        <button type="button" className="btn-primary" onClick={reset} style={{ width: '100%', marginTop: '1rem' }}>
+        <div style={{ marginTop: '1rem' }}>
+          <div role="status" style={{ textAlign: 'center', padding: '1rem', borderRadius: '12px', background: 'linear-gradient(135deg, rgba(234,179,8,.22), rgba(34,197,94,.18))', fontSize: '1.2rem', fontWeight: 900 }}>🎉 TOUCHDOWN! +7 POINTS 🎉</div>
+          <button type="button" className="btn-primary" onClick={reset} style={{ width: '100%', marginTop: '.75rem' }}>
           Start a new drive
-        </button>
+          </button>
+        </div>
       ) : (
         <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '1rem 0 0', fontSize: '.9rem' }}>
           Choose run or pass, then use ←, ↑, → or tap a lane. On fourth down, you can also attempt a field goal for three points.
