@@ -30,18 +30,43 @@ function playBaseballPitch(state, zone, pitchZone, contactRoll = Math.random()) 
   const contact = zone === pitchZone && contactRoll < 0.72;
   const foul = zone !== pitchZone && contactRoll < 0.2;
   const strikes = contact ? 0 : Math.min(3, state.strikes + (foul && state.strikes === 2 ? 0 : 1));
-  const hits = state.hits + (contact ? 1 : 0);
-  const runs = state.runs + (contact && contactRoll < 0.18 ? 2 : contact ? 1 : 0);
   const outs = state.outs + (!contact && !foul && strikes >= 3 ? 1 : 0);
+  const bases = state.bases || { first: false, second: false, third: false };
+  let nextBases = { ...bases };
+  let runsScored = 0;
+  let hitType = null;
+
+  if (contact) {
+    if (contactRoll < 0.1) {
+      hitType = 'HOME RUN';
+      runsScored = 1 + Number(bases.first) + Number(bases.second) + Number(bases.third);
+      nextBases = { first: false, second: false, third: false };
+    } else if (contactRoll < 0.18) {
+      hitType = 'TRIPLE';
+      runsScored = Number(bases.first) + Number(bases.second) + Number(bases.third);
+      nextBases = { first: false, second: false, third: true };
+    } else if (contactRoll < 0.4) {
+      hitType = 'DOUBLE';
+      runsScored = Number(bases.second) + Number(bases.third);
+      nextBases = { first: false, second: true, third: Boolean(bases.first) };
+    } else {
+      hitType = 'SINGLE';
+      runsScored = Number(bases.third);
+      nextBases = { first: true, second: Boolean(bases.first), third: Boolean(bases.second) };
+    }
+  }
+
   return {
     ...state,
     pitches: state.pitches + 1,
     strikes: strikes >= 3 ? 0 : strikes,
-    hits,
-    runs,
+    hits: state.hits + (contact ? 1 : 0),
+    runs: state.runs + runsScored,
     outs,
+    bases: nextBases,
+    lastHit: hitType,
     finished: outs >= 3 || state.pitches + 1 >= 12,
-    message: contact ? (contactRoll < 0.18 ? 'GAP SHOT! Two runs score.' : 'BASE HIT! One run scores.') : foul ? 'FOUL BALL. Stay alive!' : strikes >= 3 ? 'STRIKE THREE! You are out.' : 'Swing and a miss.'
+    message: contact ? `${hitType}! ${runsScored ? `${runsScored} run${runsScored === 1 ? '' : 's'} score.` : 'Runner advances.'}` : foul ? 'FOUL BALL. Stay alive!' : strikes >= 3 ? 'STRIKE THREE! You are out.' : 'Swing and a miss.'
   };
 }
 
