@@ -82,6 +82,20 @@ export const GAME_CATALOG = [
     loginRequired: false,
     persistence: 'none',
     persistenceVersion: 1
+  },
+  {
+    id: 'football-franchise',
+    icon: '🏆',
+    title: 'Football Franchise',
+    category: 'Multi-season football career',
+    description: 'Build a dynasty through a 14-week season, playoffs, championship, and continuous offseasons.',
+    instructions: 'Advance the regular season, reach the top four, win the playoff bracket, and start another season without reloading.',
+    thumbnail: null,
+    href: '/games/football-career',
+    status: 'playable',
+    loginRequired: false,
+    persistence: 'session-only',
+    persistenceVersion: 1
   }
 ];
 
