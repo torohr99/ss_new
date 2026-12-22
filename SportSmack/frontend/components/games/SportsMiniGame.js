@@ -80,7 +80,7 @@ export default function SportsMiniGame({ game }) {
   const trivia = index => {
     const question = questionSet[state.index];
     const result = answerTrivia(state, index, questionSet);
-    setLastTrivia({ question: question.question, correct: index === question.correct, explanation: question.explanation });
+    setLastTrivia({ question: question.question, correct: index === question.correct, correctAnswer: question.answers[question.correct], explanation: question.explanation });
     setState(result);
   };
 
@@ -216,7 +216,7 @@ export default function SportsMiniGame({ game }) {
           <div style={{ display: 'grid', gap: '.6rem' }}>
             {questionSet[state.index].answers.map((answer, index) => <button key={answer} type="button" className="btn-secondary" onClick={() => trivia(index)} style={{ padding: '.85rem', textAlign: 'left' }}>{answer}</button>)}
           </div>
-          {lastTrivia && <p aria-live="polite" style={{ marginTop: '1rem', color: lastTrivia.correct ? '#4ade80' : 'var(--text-secondary)' }}>{lastTrivia.correct ? 'Correct!' : lastTrivia.explanation}</p>}
+          {lastTrivia && <div aria-live="polite" style={{ marginTop: '1rem', padding: '.85rem', borderRadius: '10px', border: '1px solid rgba(127,127,127,.25)', background: 'rgba(127,127,127,.08)' }}><strong style={{ color: lastTrivia.correct ? '#4ade80' : 'var(--text-primary)' }}>{lastTrivia.correct ? 'Correct answer!' : 'Not quite — here is the answer:'}</strong><p style={{ margin: '.35rem 0', fontWeight: 700 }}>{lastTrivia.correctAnswer}</p><p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '.9rem' }}>{lastTrivia.explanation}</p></div>}
         </div>
       )}
 
