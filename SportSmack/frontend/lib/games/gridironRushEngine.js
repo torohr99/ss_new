@@ -169,4 +169,28 @@ function resolvePass(state, lane, randomValue = Math.random()) {
   };
 }
 
-module.exports = { createInitialGameState, resolvePass, resolveRun };
+function resolveKick(state, randomValue = Math.random()) {
+  if (!state || state.status === 'touchdown') return state;
+  if (state.down !== 4) {
+    throw new TypeError('A field goal can only be attempted on fourth down.');
+  }
+  const roll = Math.max(0, Math.min(0.999999, Number(randomValue)));
+  const distance = 117 - state.yardLine;
+  const successChance = Math.max(0.05, Math.min(0.95, 0.95 - Math.max(0, distance - 25) * 0.025));
+  const good = roll < successChance;
+  return {
+    ...state,
+    down: 1,
+    yardLine: 20,
+    yardsToGo: 10,
+    score: state.score + (good ? 3 : 0),
+    plays: state.plays + 1,
+    possession: state.possession + 1,
+    status: 'ready',
+    message: good
+      ? `FIELD GOAL IS GOOD! ${distance}-yard kick adds three points.`
+      : `NO GOOD! The ${distance}-yard attempt misses. Turnover.`
+  };
+}
+
+module.exports = { createInitialGameState, resolveKick, resolvePass, resolveRun };
