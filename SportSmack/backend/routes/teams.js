@@ -5,6 +5,8 @@ const sportsApi = require('../services/sportsApi');
 const axios = require('axios');
 
 const prisma = require('../lib/prisma');
+const logger = require('../lib/logger');
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 
 // @route   GET /api/teams
 // @desc    Get all teams ordered alphabetically by city
@@ -58,7 +60,7 @@ router.get('/', authMiddleware, async (req, res) => {
           allTeamsToInsert = [...allTeamsToInsert, ...formattedTeams];
           console.log(`Successfully parsed ${formattedTeams.length} teams from ${config.label}`);
         } catch (leagueError) {
-          console.error(`Failed to fetch team data for ${config.label}:`, leagueError.message);
+          logger.error({ error: safeErrorMetadata(leagueError) }, "Team route operation failed");
         }
       }
 
@@ -87,7 +89,7 @@ router.get('/', authMiddleware, async (req, res) => {
 
     return res.json(teams);
   } catch (error) {
-    console.error("Global team synchronization failed:", error);
+    logger.error({ error: safeErrorMetadata(error) }, "Global team synchronization failed");
     return res.status(500).json({ error: "Could not initialize multi-league team records" });
   }
 });
@@ -129,35 +131,39 @@ router.get('/:id', authMiddleware, async (req, res) => {
       });
     }
 
-    // Dynamically determine the correct ESPN league
+    // Resolve the matching ESPN competition. Generic college records may
+    // represent men's/women's basketball, football, or baseball; do not
+    // silently assume every college team is men's basketball.
+    const teamLeagueResolver =
+      require('../services/teamLeagueResolver');
+
+    const candidateLeagueKeys = req.query.collegeSport
+      ? [String(req.query.collegeSport).trim().toLowerCase()]
+      : teamLeagueResolver.getCandidateLeagueKeys(
+          team.sport,
+          sportsApi.LEAGUE_MAP
+        );
+
     let leagueKey = '';
     let espnDetails = null;
     let mapping = null;
 
-    if (team.sport.toLowerCase() === 'college') {
-      leagueKey = req.query.collegeSport || 'ncaam';
-      mapping = sportsApi.LEAGUE_MAP[leagueKey];
-      if (mapping) {
-        espnDetails = await sportsApi.getTeamDetails(mapping.sport, mapping.league, team.name, team.city);
-      }
-    } else if (sportsApi.LEAGUE_MAP[team.sport.toLowerCase()]) {
-      // The sport is already a league key (e.g., 'ncaam', 'nfl')
-      leagueKey = team.sport.toLowerCase();
-      mapping = sportsApi.LEAGUE_MAP[leagueKey];
-      espnDetails = await sportsApi.getTeamDetails(mapping.sport, mapping.league, team.name, team.city);
-    } else {
-      for (const key of Object.keys(sportsApi.LEAGUE_MAP)) {
-        const m = sportsApi.LEAGUE_MAP[key];
-        // Compare the sport (e.g., 'basketball' === 'basketball')
-        if (m.sport === team.sport.toLowerCase()) {
-          const details = await sportsApi.getTeamDetails(m.sport, m.league, team.name, team.city);
-          if (details) {
-            espnDetails = details;
-            mapping = m;
-            leagueKey = key;
-            break; // Found the team in this league!
-          }
-        }
+    for (const candidateKey of candidateLeagueKeys) {
+      const candidate = sportsApi.LEAGUE_MAP[candidateKey];
+      if (!candidate) continue;
+
+      const details = await sportsApi.getTeamDetails(
+        candidate.sport,
+        candidate.league,
+        team.name,
+        team.city
+      );
+
+      if (details) {
+        leagueKey = candidateKey;
+        mapping = candidate;
+        espnDetails = details;
+        break;
       }
     }
 
@@ -205,7 +211,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
       news
     });
   } catch (error) {
-    console.error(error);
+    logger.error({ error: safeErrorMetadata(error) }, "Team route operation failed");
     res.status(500).json({ message: 'Server error fetching team' });
   }
 });
@@ -236,7 +242,7 @@ router.post('/:id/follow', authMiddleware, async (req, res) => {
 
     res.json({ message: 'Followed team' });
   } catch (error) {
-    console.error(error);
+    logger.error({ error: safeErrorMetadata(error) }, "Team route operation failed");
     res.status(500).json({ message: 'Server error following team' });
   }
 });
@@ -261,7 +267,7 @@ router.delete('/:id/follow', authMiddleware, async (req, res) => {
 
     res.json({ message: 'Unfollowed team' });
   } catch (error) {
-    console.error(error);
+    logger.error({ error: safeErrorMetadata(error) }, "Team route operation failed");
     res.status(500).json({ message: 'Server error unfollowing team' });
   }
 });
