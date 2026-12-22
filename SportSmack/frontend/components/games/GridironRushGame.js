@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import {
   createInitialGameState,
+  resolvePass,
   resolveRun
 } from '../../lib/games/gridironRushEngine';
 
@@ -14,12 +15,15 @@ const LANES = [
 
 export default function GridironRushGame() {
   const [game, setGame] = useState(createInitialGameState);
+  const [playType, setPlayType] = useState('run');
 
   const run = lane => {
-    setGame(current => resolveRun(current, lane));
+    setGame(current => playType === 'pass' ? resolvePass(current, lane) : resolveRun(current, lane));
   };
 
-  const reset = () => setGame(createInitialGameState());
+  const reset = () => {
+    setGame(current => ({ ...createInitialGameState(), score: current.score, plays: current.plays, possession: current.possession }));
+  };
 
   useEffect(() => {
     const handleKeyDown = event => {
@@ -44,6 +48,7 @@ export default function GridironRushGame() {
         <div>
           <p style={{ color: 'var(--text-secondary)', margin: 0 }}>ARCADE DRIVE</p>
           <h2 style={{ margin: '0.25rem 0' }}>Gridiron Rush</h2>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '.85rem' }}>Choose a {playType} lane</p>
         </div>
         <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
           <strong>Score: {game.score}</strong>
@@ -80,6 +85,11 @@ export default function GridironRushGame() {
         </div>
       </div>
 
+      <div style={{ display: 'flex', gap: '.6rem', marginBottom: '.75rem' }}>
+        <button type="button" className={playType === 'run' ? 'btn-primary' : 'btn-secondary'} aria-pressed={playType === 'run'} onClick={() => setPlayType('run')} style={{ flex: 1, minHeight: '48px' }}>Run play</button>
+        <button type="button" className={playType === 'pass' ? 'btn-primary' : 'btn-secondary'} aria-pressed={playType === 'pass'} onClick={() => setPlayType('pass')} style={{ flex: 1, minHeight: '48px' }}>Pass play</button>
+      </div>
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.75rem' }}>
         {LANES.map(lane => (
           <button
@@ -111,7 +121,7 @@ export default function GridironRushGame() {
         </button>
       ) : (
         <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '1rem 0 0', fontSize: '.9rem' }}>
-          Use ←, ↑, → or tap a lane. Reach the goal line to score a touchdown.
+          Choose run or pass, then use ←, ↑, → or tap a lane. Reach the goal line to score a touchdown.
         </p>
       )}
     </section>
