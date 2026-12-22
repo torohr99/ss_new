@@ -39,10 +39,10 @@ const shuffleTrivia = () => {
 };
 
 const INITIAL = {
-  basketball: { shots: 0, score: 0, streak: 0, bestStreak: 0, made: false, finished: false, message: 'Choose your shot and find your rhythm.' },
+  basketball: { shots: 0, score: 0, streak: 0, bestStreak: 0, history: [], made: false, finished: false, message: 'Choose your shot and find your rhythm.' },
   baseball: { pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, bases: { first: false, second: false, third: false }, pitchZone: 'middle', finished: false, message: 'Read the pitch and pick a batting zone.' },
-  soccer: { shots: 0, goals: 0, keeperDirection: 'middle', finished: false, message: 'Read the keeper, pick your corner, and finish.' },
-  hockey: { shots: 0, goals: 0, keeperDirection: 'middle', finished: false, message: 'Read the goalie and pick your release.' },
+  soccer: { shots: 0, goals: 0, history: [], keeperDirection: 'middle', finished: false, message: 'Read the keeper, pick your corner, and finish.' },
+  hockey: { shots: 0, goals: 0, history: [], keeperDirection: 'middle', finished: false, message: 'Read the goalie and pick your release.' },
   trivia: { index: 0, score: 0, finished: false, message: 'Ten questions. 100 points for each correct answer.' }
 };
 
@@ -192,6 +192,19 @@ export default function SportsMiniGame({ game }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem', marginTop: '.6rem' }}>
             {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => hockey(d.id, 'slap')} aria-label={`Slap shot ${d.label.toLowerCase()}`} style={{ minHeight: '64px' }}>{d.label}<br />SLAP</button>)}
           </div>
+        </div>
+      )}
+
+      {['basketball', 'soccer', 'hockey'].includes(game) && (
+        <div aria-label="Shot-by-shot scorecard" style={{ display: 'flex', justifyContent: 'center', gap: '.45rem', flexWrap: 'wrap', marginTop: '1rem' }}>
+          {Array.from({ length: game === 'basketball' ? 10 : 5 }, (_, index) => {
+            const result = state.history[index];
+            return (
+              <div key={index} aria-label={result === undefined ? `Attempt ${index + 1}, not taken` : `Attempt ${index + 1}, ${result ? 'scored' : 'missed'}`} style={{ width: game === 'basketball' ? '30px' : '42px', height: '34px', borderRadius: '8px', display: 'grid', placeItems: 'center', fontSize: '.75rem', fontWeight: 800, color: result === undefined ? 'var(--text-secondary)' : '#fff', background: result === true ? '#15803d' : result === false ? '#b91c1c' : 'rgba(127,127,127,.15)', border: '1px solid rgba(127,127,127,.25)' }}>
+                {result === undefined ? index + 1 : result ? '✓' : '×'}
+              </div>
+            );
+          })}
         </div>
       )}
 
