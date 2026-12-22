@@ -1,7 +1,7 @@
 const axios = require('axios');
 
 const ESPN_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard';
-const ROUND_POINTS = [10, 20, 40, 80, 160, 320];
+const ROUND_POINTS = [10, 20, 40, 80, 160, 320];\nconst CACHE_TTL_MS = 60 * 1000;\nconst cache = new Map();
 
 function tournamentStart(year) {
   const marchFirst = new Date(Date.UTC(year, 2, 1));
