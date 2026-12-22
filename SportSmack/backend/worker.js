@@ -140,7 +140,7 @@ async function startWorker() {
    * Start the single authoritative fantasy
    * scheduler.
    */
-  startFantasyScheduler();
+  startFantasyScheduler();\n\n  // Refresh NCAA tournament scores during the March–April tournament window.\n  startBracketScheduler();
 
   const runChatModeration =
     async () => {
@@ -248,7 +248,7 @@ async function shutdown(signal, options = {}) {
   if (drain) {
     const drainResults = await Promise.allSettled([
       liveGameEngine.stop(),
-      stopFantasyScheduler(),
+      stopFantasyScheduler(),\n      stopBracketScheduler(),
       chatModerationPromise || Promise.resolve(),
       mediaDeletionPromise || Promise.resolve()
     ]);
