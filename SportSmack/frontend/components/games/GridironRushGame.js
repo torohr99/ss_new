@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   createInitialGameState,
   resolveRun
@@ -20,6 +20,23 @@ export default function GridironRushGame() {
   };
 
   const reset = () => setGame(createInitialGameState());
+
+  useEffect(() => {
+    const handleKeyDown = event => {
+      const laneByKey = {
+        ArrowLeft: 'left',
+        ArrowUp: 'middle',
+        ArrowRight: 'right'
+      };
+      const lane = laneByKey[event.key];
+      if (!lane) return;
+      event.preventDefault();
+      setGame(current => resolveRun(current, lane));
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   return (
     <section className="post-card" style={{ padding: 'clamp(1rem, 3vw, 2rem)', overflow: 'hidden' }}>
@@ -94,7 +111,7 @@ export default function GridironRushGame() {
         </button>
       ) : (
         <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '1rem 0 0', fontSize: '.9rem' }}>
-          Choose a lane each snap. Reach the goal line to score a touchdown.
+          Use ←, ↑, → or tap a lane. Reach the goal line to score a touchdown.
         </p>
       )}
     </section>
