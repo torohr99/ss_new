@@ -1,6 +1,6 @@
 const LANES = ['left', 'middle', 'right'];
 
-export function playBasketballShot(state, distance, lane, roll = Math.random()) {
+function playBasketballShot(state, distance, lane, roll = Math.random()) {
   if (!['two', 'three'].includes(distance) || !LANES.includes(lane)) {
     throw new TypeError('Choose a valid shot and lane.');
   }
@@ -18,7 +18,7 @@ export function playBasketballShot(state, distance, lane, roll = Math.random()) 
   };
 }
 
-export function playBaseballPitch(state, zone, pitchZone, contactRoll = Math.random()) {
+function playBaseballPitch(state, zone, pitchZone, contactRoll = Math.random()) {
   if (!LANES.includes(zone) || !LANES.includes(pitchZone)) {
     throw new TypeError('Choose a valid batting zone.');
   }
@@ -41,7 +41,7 @@ export function playBaseballPitch(state, zone, pitchZone, contactRoll = Math.ran
   };
 }
 
-export function takePenalty(state, direction, keeperDirection) {
+function takePenalty(state, direction, keeperDirection) {
   if (!LANES.includes(direction) || !LANES.includes(keeperDirection)) {
     throw new TypeError('Choose a valid shot direction.');
   }
@@ -57,7 +57,7 @@ export function takePenalty(state, direction, keeperDirection) {
   };
 }
 
-export function takeHockeyShot(state, direction, goalieDirection, power = 'wrist') {
+function takeHockeyShot(state, direction, goalieDirection, power = 'wrist') {
   if (!LANES.includes(direction) || !LANES.includes(goalieDirection) || !['wrist', 'slap'].includes(power)) {
     throw new TypeError('Choose a valid shot.');
   }
@@ -73,7 +73,7 @@ export function takeHockeyShot(state, direction, goalieDirection, power = 'wrist
   };
 }
 
-export function answerTrivia(state, answerIndex, questions) {
+function answerTrivia(state, answerIndex, questions) {
   if (!Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex >= questions[state.index]?.answers.length) {
     throw new TypeError('Choose a valid answer.');
   }
@@ -88,3 +88,5 @@ export function answerTrivia(state, answerIndex, questions) {
     message: correct ? 'Correct! +100 points.' : `Not quite. ${questions[state.index].explanation}`
   };
 }
+
+module.exports = { answerTrivia, playBaseballPitch, playBasketballShot, takeHockeyShot, takePenalty };
