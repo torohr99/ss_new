@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   createInitialGameState,
+  resolvePass,
   resolveRun
 } = require('../lib/games/gridironRushEngine');
 
@@ -36,6 +37,19 @@ test('awards seven points and ends the drive at the goal line', () => {
   assert.equal(next.status, 'touchdown');
   assert.equal(next.score, 7);
   assert.equal(next.yardLine, 100);
+});
+
+test('completes a pass and awards a first down', () => {
+  const state = { ...createInitialGameState(), yardsToGo: 5 };
+  const next = resolvePass(state, 'middle', 0.7);
+  assert.equal(next.down, 1);
+  assert.ok(next.yardLine > state.yardLine);
+});
+
+test('interceptions change possession', () => {
+  const next = resolvePass(createInitialGameState(), 'left', 0.01);
+  assert.equal(next.possession, 2);
+  assert.match(next.message, /INTERCEPTED/);
 });
 
 test('turns the ball over after a failed fourth down', () => {
