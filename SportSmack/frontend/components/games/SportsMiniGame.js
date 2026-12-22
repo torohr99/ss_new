@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { readArcadeBest, writeArcadeBest } from '../../lib/games/arcadeRecords';
 import {
   answerTrivia,
   playBaseballPitch,
@@ -53,9 +54,10 @@ export default function SportsMiniGame({ game }) {
   const [meter, setMeter] = useState(0);
   const resultValue = game === 'basketball' || game === 'trivia' ? state.score : game === 'baseball' ? state.runs : state.goals;
   const [bestResult, setBestResult] = useState(0);
+  useEffect(() => { setBestResult(readArcadeBest(game)); }, [game]);
   const progress = game === 'basketball' ? state.shots / 10 : game === 'baseball' ? state.pitches / 12 : game === 'trivia' ? state.index / questionSet.length : state.shots / 5;
   useEffect(() => {
-    if (state.finished) setBestResult(best => Math.max(best, resultValue));
+    if (state.finished) setBestResult(best => { const next = Math.max(best, resultValue); writeArcadeBest(game, next); return next; });
   }, [state.finished, resultValue]);
   useEffect(() => {
     if (game !== 'basketball' || state.finished) return undefined;
