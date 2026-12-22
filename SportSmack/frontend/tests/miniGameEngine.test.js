@@ -58,10 +58,12 @@ test('hockey slap shot beats a goalie covering the middle', () => {
 });
 
 test('hockey shot accuracy depends on shot type and goalie coverage', () => {
-  const wrist = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'right', 'left', 'wrist', 0.9);
-  const slap = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'right', 'left', 'slap', 0.9);
-  assert.equal(wrist.goals, 0);
-  assert.equal(slap.goals, 0);
+  const accurateWrist = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'right', 'left', 'wrist', 0.75);
+  const lessAccurateSlap = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'right', 'left', 'slap', 0.75);
+  const powerfulSlap = takeHockeyShot({ shots: 0, goals: 0, finished: false }, 'left', 'left', 'slap', 0.2);
+  assert.equal(accurateWrist.goals, 1);
+  assert.equal(lessAccurateSlap.goals, 0);
+  assert.equal(powerfulSlap.goals, 1);
 });
 
 test('a wrist shot is saved when the goalie covers its lane', () => {
