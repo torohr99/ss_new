@@ -1,0 +1,90 @@
+const LANES = ['left', 'middle', 'right'];
+
+export function playBasketballShot(state, distance, lane, roll = Math.random()) {
+  if (!['two', 'three'].includes(distance) || !LANES.includes(lane)) {
+    throw new TypeError('Choose a valid shot and lane.');
+  }
+  if (state.finished) return state;
+  const successChance = (distance === 'two' ? 0.82 : 0.52) + (lane === 'middle' ? 0.05 : 0);
+  const made = roll < successChance;
+  const shots = state.shots + 1;
+  const score = state.score + (made ? distance === 'three' ? 3 : 2 : 0);
+  return {
+    shots,
+    score,
+    made,
+    finished: shots >= 10,
+    message: made ? `BUCKET! +${distance === 'three' ? 3 : 2} points.` : 'Off the rim. Reset and get the next one.'
+  };
+}
+
+export function playBaseballPitch(state, zone, pitchZone, contactRoll = Math.random()) {
+  if (!LANES.includes(zone) || !LANES.includes(pitchZone)) {
+    throw new TypeError('Choose a valid batting zone.');
+  }
+  if (state.finished) return state;
+  const contact = zone === pitchZone && contactRoll < 0.72;
+  const foul = zone !== pitchZone && contactRoll < 0.2;
+  const strikes = contact ? 0 : Math.min(3, state.strikes + (foul && state.strikes === 2 ? 0 : 1));
+  const hits = state.hits + (contact ? 1 : 0);
+  const runs = state.runs + (contact && contactRoll < 0.18 ? 2 : contact ? 1 : 0);
+  const outs = state.outs + (!contact && !foul && strikes >= 3 ? 1 : 0);
+  return {
+    ...state,
+    pitches: state.pitches + 1,
+    strikes: strikes >= 3 ? 0 : strikes,
+    hits,
+    runs,
+    outs,
+    finished: outs >= 3 || state.pitches + 1 >= 12,
+    message: contact ? (contactRoll < 0.18 ? 'GAP SHOT! Two runs score.' : 'BASE HIT! One run scores.') : foul ? 'FOUL BALL. Stay alive!' : strikes >= 3 ? 'STRIKE THREE! You are out.' : 'Swing and a miss.'
+  };
+}
+
+export function takePenalty(state, direction, keeperDirection) {
+  if (!LANES.includes(direction) || !LANES.includes(keeperDirection)) {
+    throw new TypeError('Choose a valid shot direction.');
+  }
+  if (state.finished) return state;
+  const goal = direction !== keeperDirection;
+  const shots = state.shots + 1;
+  const goals = state.goals + (goal ? 1 : 0);
+  return {
+    shots,
+    goals,
+    finished: shots >= 5,
+    message: goal ? 'GOAL! Pick your spot and bury it.' : 'SAVED! The keeper guessed correctly.'
+  };
+}
+
+export function takeHockeyShot(state, direction, goalieDirection, power = 'wrist') {
+  if (!LANES.includes(direction) || !LANES.includes(goalieDirection) || !['wrist', 'slap'].includes(power)) {
+    throw new TypeError('Choose a valid shot.');
+  }
+  if (state.finished) return state;
+  const goal = direction !== goalieDirection || (power === 'slap' && direction === 'middle');
+  const shots = state.shots + 1;
+  const goals = state.goals + (goal ? 1 : 0);
+  return {
+    shots,
+    goals,
+    finished: shots >= 5,
+    message: goal ? 'LIGHT THE LAMP! What a finish.' : 'Glove save! The goalie shuts the door.'
+  };
+}
+
+export function answerTrivia(state, answerIndex, questions) {
+  if (!Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex >= questions[state.index]?.answers.length) {
+    throw new TypeError('Choose a valid answer.');
+  }
+  if (state.finished) return state;
+  const correct = answerIndex === questions[state.index].correct;
+  const score = state.score + (correct ? 100 : 0);
+  const index = state.index + 1;
+  return {
+    index,
+    score,
+    finished: index >= questions.length,
+    message: correct ? 'Correct! +100 points.' : `Not quite. ${questions[state.index].explanation}`
+  };
+}
