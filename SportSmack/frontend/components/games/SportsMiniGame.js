@@ -97,6 +97,29 @@ export default function SportsMiniGame({ game }) {
         </div>
       </div>
 
+      {['baseball', 'soccer', 'hockey'].includes(game) && !state.finished && (
+        <div
+          aria-label={game === 'baseball' ? `Pitch location: ${state.pitchZone}` : `Goalkeeper position: ${state.keeperDirection}`}
+          style={{ margin: '1.25rem auto', maxWidth: '440px', padding: '1rem', borderRadius: '14px', background: game === 'baseball' ? 'rgba(127,127,127,.10)' : 'linear-gradient(180deg, rgba(30,100,160,.18), rgba(20,80,120,.08))', border: '1px solid var(--border-color, rgba(127,127,127,.25))' }}
+        >
+          <p style={{ textAlign: 'center', margin: '0 0 .75rem', fontSize: '.8rem', fontWeight: 800, letterSpacing: '.08em', color: 'var(--text-secondary)' }}>
+            {game === 'baseball' ? 'PITCH TRACKER' : game === 'soccer' ? 'READ THE GOALKEEPER' : 'READ THE GOALIE'}
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.5rem' }}>
+            {DIRECTIONS.map(direction => {
+              const active = game === 'baseball' ? state.pitchZone === direction.id : state.keeperDirection === direction.id;
+              return (
+                <div key={direction.id} style={{ minHeight: '76px', borderRadius: '10px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: '.25rem', border: active ? '2px solid var(--accent-color)' : '1px solid rgba(127,127,127,.25)', background: active ? 'rgba(34,197,94,.16)' : 'rgba(127,127,127,.08)' }}>
+                  <span aria-hidden="true" style={{ fontSize: '1.7rem' }}>{active ? (game === 'baseball' ? '⚾' : '🧤') : '·'}</span>
+                  <strong style={{ fontSize: '.75rem' }}>{direction.label}</strong>
+                  {active && <span style={{ fontSize: '.65rem', color: 'var(--accent-color)', fontWeight: 800 }}>{game === 'baseball' ? 'PITCH' : 'COVERED'}</span>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {game === 'basketball' && !state.finished && (
         <div style={{ marginTop: '1.5rem' }}>
           <div style={{ textAlign: 'center', fontSize: '4rem', marginBottom: '.5rem' }} aria-hidden="true">🏀</div>
