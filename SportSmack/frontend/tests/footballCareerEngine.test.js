@@ -60,3 +60,16 @@ test('franchise roster develops through weekly choices and offseason progression
   assert.ok(career.rosters[career.userTeamId][0].rating >= rating);
   assert.equal(career.weeklyDecisions.length, 0);
 });
+
+test('weekly tactical game plans affect the user's match result and are recorded', () => {
+  const base = createCareer({ seed: 777 });
+  const balanced = advanceWeek(base, 'balanced', 'balanced');
+  const defensive = advanceWeek(base, 'balanced', 'defensive');
+  const userGameBalanced = balanced.schedule.find(game => game.week === 1 && (game.home === base.userTeamId || game.away === base.userTeamId));
+  const userGameDefensive = defensive.schedule.find(game => game.id === userGameBalanced.id);
+  const balancedOpponentScore = userGameBalanced.home === base.userTeamId ? userGameBalanced.awayScore : userGameBalanced.homeScore;
+  const defensiveOpponentScore = userGameDefensive.home === base.userTeamId ? userGameDefensive.awayScore : userGameDefensive.homeScore;
+  assert.ok(defensiveOpponentScore <= balancedOpponentScore);
+  assert.equal(defensive.weeklyDecisions[0].gamePlan, 'defensive');
+  assert.throws(() => advanceWeek(base, 'balanced', 'invalid'), /valid game plan/);
+});
