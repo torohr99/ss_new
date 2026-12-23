@@ -8,6 +8,7 @@ import { createCareer, standingsFor, advanceWeek, playPlayoffRound, setPlayerSta
 export default function FootballCareerGame() {
   const { user, loading: authLoading } = useAuth();
   const [cloudReady, setCloudReady] = useState(false);
+  const [cloudWritable, setCloudWritable] = useState(false);
   const [saveStatus, setSaveStatus] = useState('Local save');
   const cloudRevision = useRef(0);
   const cloudWriteQueue = useRef(Promise.resolve());
@@ -20,6 +21,7 @@ export default function FootballCareerGame() {
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
+      setCloudWritable(false);
       setCloudReady(true);
       setSaveStatus('Saved on this device · sign in to sync across devices');
       return;
@@ -32,22 +34,26 @@ export default function FootballCareerGame() {
         if (cloudSave) {
           if (cloudSave.schemaVersion !== 2 || cloudSave.state?.schemaVersion !== 2) {
             setSaveStatus('Cloud save needs an update · local copy preserved');
+            setCloudWritable(false);
             setCloudReady(true);
             return;
           }
           cloudRevision.current = cloudSave.revision;
           setCareer(cloudSave.state);
           setSaveStatus('Cloud save loaded');
+          setCloudWritable(true);
         } else {
           const initialSave = await writeCloudGameSave('football-franchise', career, 0);
           if (!active) return;
           cloudRevision.current = initialSave.revision;
           setSaveStatus('Progress synced to your SportSmack account');
+          setCloudWritable(true);
         }
         if (active) setCloudReady(true);
       } catch (loadError) {
         if (active) {
           setSaveStatus('Cloud sync unavailable · local progress preserved');
+          setCloudWritable(false);
           setCloudReady(true);
         }
       }
@@ -56,7 +62,7 @@ export default function FootballCareerGame() {
   }, [authLoading, user?.id]);
 
   useEffect(() => {
-    if (!user || !cloudReady) return undefined;
+    if (!user || !cloudReady || !cloudWritable) return undefined;
     const timer = window.setTimeout(() => {
       cloudWriteQueue.current = cloudWriteQueue.current.then(async () => {
         const saved = await writeCloudGameSave('football-franchise', career, cloudRevision.current);
