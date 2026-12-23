@@ -21,7 +21,7 @@ API:
 - `PUT /api/games/saves/:gameKey/:slotKey` — create/update with `expectedRevision`, `schemaVersion`, and a JSON `state`.
 - `DELETE /api/games/saves/:gameKey/:slotKey` — archive the user's save.
 
-Allowed game keys: football-franchise, gridiron-rush, basketball, baseball, soccer, hockey.
+Allowed game keys: football-franchise, gridiron-rush, basketball, baseball, soccer, hockey, trivia.
 
 The migration is additive and must be applied to staging by the existing reviewed deployment/migration workflow. Do not run it manually against production.
 
