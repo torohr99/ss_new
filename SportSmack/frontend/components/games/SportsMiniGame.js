@@ -2,10 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { readArcadeBest, writeArcadeBest } from '../../lib/games/arcadeRecords';
+import { awardAthleteExperience, loadAthleteRoster, saveAthleteRoster, trainAthleteAttribute } from '../../lib/games/athleteProgression';
 import {
+  advanceBaseRunners,
   answerTrivia,
   playBaseballPitch,
   playBasketballShot,
+  resolveBaseballFielding,
+  resolveBasketballDrive,
+  resolveHockeyCheck,
+  resolveHockeyPass,
+  resolveSoccerPass,
   takeHockeyShot,
   takePenalty
 } from '../../lib/games/miniGameEngine';
@@ -81,10 +88,10 @@ const INITIAL = {
 };
 
 const ATHLETES = {
-  basketball: [{id:'ace',name:'J. Ace',role:'Point Guard',level:86,shooting:89,release:91,speed:88},{id:'knox',name:'M. Knox',role:'Wing Scorer',level:82,shooting:85,release:78,speed:84},{id:'tower',name:'D. Tower',role:'Big',level:79,shooting:72,release:70,speed:68}],
-  baseball: [{id:'slugger',name:'B. Slugger',role:'Power Hitter',level:87,contact:82,power:96,speed:70},{id:'sprinter',name:'T. Swift',role:'Contact Hitter',level:83,contact:94,power:74,speed:90},{id:'rookie',name:'C. Rookie',role:'Utility',level:76,contact:78,power:78,speed:82}],
-  soccer: [{id:'finisher',name:'A. Finley',role:'Striker',level:89,finishing:94,pace:90,composure:86},{id:'winger',name:'R. Cruz',role:'Winger',level:84,finishing:85,pace:96,composure:78},{id:'rookie',name:'S. Young',role:'Forward',level:77,finishing:78,pace:82,composure:74}],
-  hockey: [{id:'sniper',name:'L. Sharp',role:'Sniper',level:90,accuracy:94,power:86,speed:88},{id:'cannon',name:'P. Cannon',role:'Power Forward',level:86,accuracy:82,power:97,speed:78},{id:'rookie',name:'N. Frost',role:'Rookie',level:77,accuracy:78,power:79,speed:83}],
+  basketball: [{id:'ace',name:'J. Ace',role:'Point Guard',level:86,shooting:89,release:91,speed:88,handling:90,defense:82},{id:'knox',name:'M. Knox',role:'Wing Scorer',level:82,shooting:85,release:78,speed:84,handling:82,defense:80},{id:'tower',name:'D. Tower',role:'Big',level:79,shooting:72,release:70,speed:68,handling:72,defense:91}],
+  baseball: [{id:'slugger',name:'B. Slugger',role:'Power Hitter',level:87,contact:82,power:96,speed:70,range:72,arm:80},{id:'sprinter',name:'T. Swift',role:'Contact Hitter',level:83,contact:94,power:74,speed:90,range:84,arm:78},{id:'rookie',name:'C. Rookie',role:'Utility',level:76,contact:78,power:78,speed:82,range:80,arm:82}],
+  soccer: [{id:'finisher',name:'A. Finley',role:'Striker',level:89,finishing:94,pace:90,composure:86,passing:82,tackling:66},{id:'winger',name:'R. Cruz',role:'Winger',level:84,finishing:85,pace:96,composure:78,passing:91,tackling:70},{id:'rookie',name:'S. Young',role:'Forward',level:77,finishing:78,pace:82,composure:74,passing:76,tackling:72}],
+  hockey: [{id:'sniper',name:'L. Sharp',role:'Sniper',level:90,accuracy:94,power:86,speed:88,checking:76,passing:88,hands:92},{id:'cannon',name:'P. Cannon',role:'Power Forward',level:86,accuracy:82,power:97,speed:78,checking:93,passing:78,hands:80},{id:'rookie',name:'N. Frost',role:'Rookie',level:77,accuracy:78,power:79,speed:83,checking:79,passing:80,hands:78}],
   trivia: [{id:'analyst',name:'K. Analyst',role:'Sports Analyst',level:88,iq:94,focus:86},{id:'historian',name:'R. History',role:'Sports Historian',level:84,iq:89,focus:82},{id:'rookie',name:'P. Rookie',role:'Rookie',level:75,iq:76,focus:72}]
 };
 const athleteAttributes = athlete => Object.entries(athlete || {}).filter(([key,value]) => !['id','name','role','level'].includes(key) && typeof value === 'number').map(([key,value]) => key.toUpperCase() + ' ' + value).join(' · ');
@@ -96,15 +103,19 @@ export default function SportsMiniGame({ game }) {
   const [meter, setMeter] = useState(0);
   const resultValue = game === 'basketball' || game === 'trivia' ? state.score : game === 'baseball' ? state.runs : state.goals;
   const [bestResult, setBestResult] = useState(0);
+  const [roster, setRoster] = useState(() => loadAthleteRoster(game, ATHLETES[game] || []));
+  const [trainingAttribute, setTrainingAttribute] = useState('');
   const [opponentScore, setOpponentScore] = useState(0);
   const [cpuMessage, setCpuMessage] = useState('The computer is ready. Make your move.');
   const [difficulty, setDifficulty] = useState('pro');
   const [athleteId, setAthleteId] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
   const gameRef = useRef(null);
-  const athlete = ATHLETES[game]?.find(player => player.id === athleteId) || ATHLETES[game]?.[0];
+  const athlete = roster.find(player => player.id === athleteId) || roster[0];
+  const rewardAthlete = points => setRoster(current => awardAthleteExperience(current, athlete?.id, points));
   const skillRoll = () => Math.max(0, Math.min(0.999999, Math.random() + (difficulty === 'rookie' ? -0.15 : difficulty === 'all-star' ? 0.12 : 0)));
-  useEffect(() => { setBestResult(readArcadeBest(game)); setAthleteId(ATHLETES[game]?.[0]?.id || ''); }, [game]);
+  useEffect(() => { setBestResult(readArcadeBest(game)); const nextRoster = loadAthleteRoster(game, ATHLETES[game] || []); setRoster(nextRoster); setAthleteId(nextRoster[0]?.id || ''); setTrainingAttribute(''); }, [game]);
+  useEffect(() => { if (roster.length) saveAthleteRoster(game, roster); }, [game, roster]);
   useEffect(() => { const onFullscreenChange = () => setFullscreen(Boolean(document.fullscreenElement)); document.addEventListener('fullscreenchange', onFullscreenChange); return () => document.removeEventListener('fullscreenchange', onFullscreenChange); }, []);
   const toggleFullscreen = async () => { if (!gameRef.current) return; try { if (document.fullscreenElement) await document.exitFullscreen(); else await gameRef.current.requestFullscreen(); } catch { setCpuMessage('Fullscreen is unavailable in this browser.'); } };
   useEffect(() => { if (game === 'trivia') setQuestionSet(shuffleTrivia()); }, [game]);
@@ -126,15 +137,24 @@ export default function SportsMiniGame({ game }) {
     if (game === 'trivia') setQuestionSet(shuffleTrivia());
   };
   const action = fn => setState(current => fn(current));
-  const cycleAthlete = () => { const roster = ATHLETES[game] || []; const index = roster.findIndex(player => player.id === athlete?.id); setAthleteId(roster[(index + 1) % roster.length]?.id || ''); };
+  const cycleAthlete = () => { const index = roster.findIndex(player => player.id === athlete?.id); setAthleteId(roster[(index + 1) % roster.length]?.id || ''); };
+  const trainSelectedAthlete = () => { if (!trainingAttribute || !athlete) return; setRoster(current => trainAthleteAttribute(current, athlete.id, trainingAttribute)); };
+  const driveBasketball = lane => { setState(current => resolveBasketballDrive(current, lane, skillRoll(), athlete, { defense: 82 })); rewardAthlete(12); };
+  const soccerPass = lane => { setState(current => resolveSoccerPass(current, lane, skillRoll(), athlete, { pace: 84 }, { tackling: 82 })); rewardAthlete(12); };
+  const hockeyPass = lane => { setState(current => resolveHockeyPass(current, lane, skillRoll(), athlete, { hands: 86 }, { stickChecking: 82 })); rewardAthlete(12); };
+  const hockeyCheck = lane => { setState(current => resolveHockeyCheck(current, lane, skillRoll(), athlete, { balance: 78 })); rewardAthlete(12); };
+  const baseballField = lane => { setState(current => resolveBaseballFielding(current, lane, skillRoll(), athlete, { speed: 82 })); rewardAthlete(12); };
+  const baseballAdvance = style => { setState(current => advanceBaseRunners(current, style, skillRoll(), athlete)); rewardAthlete(8); };
 
   const shootBasketball = (distance, lane) => {
     action(current => playBasketballShot(current, distance, lane, skillRoll(), meter, athlete));
+    rewardAthlete(24);
     const made = Math.random() < (difficulty === 'rookie' ? 0.32 : difficulty === 'all-star' ? 0.58 : 0.45);
     if (made) setOpponentScore(score => score + (distance === 'three' ? 3 : 2));
     setCpuMessage(made ? 'CPU answered with a bucket. You need to keep pace!' : 'CPU missed its response. Take advantage.');
   };
   const swing = zone => {
+    rewardAthlete(20);
     setState(current => {
       const next = playBaseballPitch(current, zone, current.pitchZone, skillRoll(), athlete);
       return next.finished ? next : { ...next, pitchZone: randomLane() };
@@ -142,10 +162,12 @@ export default function SportsMiniGame({ game }) {
     setCpuMessage('CPU pitcher changed speeds and location. Watch the next pitch and adjust your swing.');
   };
   const penalty = direction => {
+    rewardAthlete(22);
     action(current => ({ ...takePenalty(current, direction, current.keeperDirection, skillRoll(), athlete), keeperDirection: randomLane() }));
     setCpuMessage('The computer goalkeeper read your shot. Change your target next time.');
   };
   const hockey = (direction, power) => {
+    rewardAthlete(22);
     action(current => ({ ...takeHockeyShot(current, direction, current.keeperDirection, power, skillRoll(), athlete), keeperDirection: randomLane() }));
     setCpuMessage(power === 'slap' ? 'The goalie tracked the heavy shot. Mix in a quick release.' : 'The goalie is adjusting. Change your release point.');
   };
@@ -154,6 +176,7 @@ export default function SportsMiniGame({ game }) {
     const result = answerTrivia(state, index, questionSet);
     setLastTrivia({ question: question.question, correct: index === question.correct, correctAnswer: question.answers[question.correct], explanation: question.explanation });
     const bonus = index === question.correct ? Math.max(0, Math.round(((athlete.iq || 65) - 65) / 4)) : 0;
+    if (index === question.correct) rewardAthlete(24);
     setState({ ...result, score: result.score + bonus, message: bonus ? result.message + ' Athlete IQ bonus: +' + bonus + '.' : result.message });
     const cpuCorrect = Math.random() < (difficulty === 'rookie' ? 0.48 : difficulty === 'all-star' ? 0.86 : 0.68);
     if (cpuCorrect) setOpponentScore(score => score + 100);
@@ -185,9 +208,9 @@ export default function SportsMiniGame({ game }) {
       </div>
       <p style={{ margin: '.5rem 0 0', color: 'var(--text-secondary)', fontSize: '.85rem', textAlign: 'center' }}>{cpuMessage}</p>
       <div style={{ marginTop: '1rem', padding: '.85rem', borderRadius: 12, border: '1px solid var(--border-color,rgba(127,127,127,.25))' }}>
-        <strong>CHOOSE YOUR PLAYER</strong><small style={{ color: 'var(--text-secondary)', marginLeft: 8 }}>Click your on-field player to cycle through the roster</small><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, marginTop: 8 }}>
-          {(ATHLETES[game] || []).map(player => <button key={player.id} type="button" onClick={() => setAthleteId(player.id)} aria-pressed={athlete?.id === player.id} className={athlete?.id === player.id ? 'btn-primary' : 'btn-secondary'} style={{ textAlign: 'left', padding: 10, minHeight: 76 }}><strong>{player.name}</strong><small style={{ display: 'block' }}>{player.role}</small><b style={{ display: 'block', fontSize: 18 }}>LEVEL {player.level}</b></button>)}
-        </div>{athlete && <small style={{ display: 'block', marginTop: 8, color: 'var(--text-secondary)' }}>Active: {athlete.name} · {athleteAttributes(athlete)}</small>}
+        <strong>PLAYER DEVELOPMENT & ROSTER</strong><small style={{ color: 'var(--text-secondary)', marginLeft: 8 }}>Click your on-field player to cycle through the roster</small><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, marginTop: 8 }}>
+          {(ATHLETES[game] || []).map(player => <button key={player.id} type="button" onClick={() => setAthleteId(player.id)} aria-pressed={athlete?.id === player.id} className={athlete?.id === player.id ? 'btn-primary' : 'btn-secondary'} style={{ textAlign: 'left', padding: 10, minHeight: 76 }}><strong>{player.name}</strong><small style={{ display: 'block' }}>{player.role}</small><b style={{ display: 'block', fontSize: 18 }}>LEVEL {player.level}</b><small style={{display:'block'}}>XP {player.xp || 0}/100 · Skill points {player.skillPoints || 0}</small></button>)}
+        </div>{athlete && <><small style={{ display: 'block', marginTop: 8, color: 'var(--text-secondary)' }}>Active: {athlete.name} · {athleteAttributes(athlete)}</small><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}}><select aria-label='Attribute to train' value={trainingAttribute} onChange={event=>setTrainingAttribute(event.target.value)} style={{padding:8,borderRadius:8,flex:'1 1 160px'}}><option value=''>Choose attribute to train</option>{Object.keys(athlete).filter(key=>!['id','name','role','level','xp','skillPoints'].includes(key)&&typeof athlete[key]==='number').map(key=><option key={key} value={key}>{key.toUpperCase()}</option>)}</select><button type='button' className='btn-secondary' onClick={trainSelectedAthlete} disabled={!trainingAttribute || !(athlete.skillPoints>0)}>Train +2 · 1 skill point</button></div></>}
       </div>
       <svg role="img" aria-label={`${game} arena with your player and computer opponent`} viewBox="0 0 600 180" style={{ display: 'block', width: '100%', height: fullscreen ? 'min(38vh,340px)' : 230, marginTop: '1rem', borderRadius: 14, overflow: 'hidden', border: '2px solid rgba(255,255,255,.3)' }}>
         {game === 'basketball' ? <>
@@ -245,7 +268,7 @@ export default function SportsMiniGame({ game }) {
             <div style={{ position: 'absolute', right: '18%', top: '50%', width: '34px', height: '5px', borderRadius: '5px', background: '#f97316', transform: 'translate(50%, -50%)' }} />
             <span aria-hidden="true" style={{ position: 'absolute', left: '50%', top: '50%', fontSize: '2.5rem', transform: 'translate(-50%, -50%)', filter: 'drop-shadow(0 3px 2px rgba(0,0,0,.3))' }}>🏀</span>
           </div>
-          <h3 style={{ textAlign: 'center' }}>Choose your shot</h3>
+          <h3 style={{ textAlign: 'center' }}>Beat the defender, then shoot</h3><p style={{textAlign:'center',color:'var(--text-secondary)'}}>Create separation with a dribble move before releasing. Your speed and ball handling are tested against the defender.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>driveBasketball(d.id)}>DRIVE {d.label}</button>)}</div>
           <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Time your shot when the marker enters the green zone. Two-pointers are safer; threes are worth more. The center lane adds a small accuracy bonus.</p>
           <div aria-label={`Shot timing: ${meter} percent`} style={{ position: 'relative', height: '18px', borderRadius: '999px', background: 'linear-gradient(90deg, #b45309 0%, #b45309 30%, #16a34a 42%, #16a34a 58%, #b45309 70%, #b45309 100%)', margin: '0 auto 1rem', maxWidth: '520px', overflow: 'hidden' }}>
             <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${meter}%`, width: '4px', background: '#fff', boxShadow: '0 0 8px #fff', transform: 'translateX(-50%)' }} />
@@ -278,7 +301,7 @@ export default function SportsMiniGame({ game }) {
       {game === 'soccer' && !state.finished && (
         <div style={{ marginTop: '1.5rem' }}>
           <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">🥅</div>
-          <h3 style={{ textAlign: 'center' }}>Penalty shootout</h3>
+          <h3 style={{ textAlign: 'center' }}>Build the attack · then finish</h3><p style={{textAlign:'center',color:'var(--text-secondary)'}}>Move the ball with a pass into space before choosing your penalty finish.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>soccerPass(d.id)}>PASS {d.label}</button>)}</div>
           <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Five kicks. Read the keeper's early commitment and shoot for the opposite side.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
             {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => penalty(d.id)} aria-label={`Shoot ${d.label.toLowerCase()}`} style={{ minHeight: '72px' }}>{d.label}<br />SHOOT</button>)}
@@ -289,7 +312,7 @@ export default function SportsMiniGame({ game }) {
       {game === 'hockey' && !state.finished && (
         <div style={{ marginTop: '1.5rem' }}>
           <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">🏒</div>
-          <h3 style={{ textAlign: 'center' }}>Shootout showdown</h3>
+          <h3 style={{ textAlign: 'center' }}>Cycle possession · check · shoot</h3><p style={{textAlign:'center',color:'var(--text-secondary)'}}>Move the puck with a pass or win it back with a body check before shooting.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>hockeyPass(d.id)}>PASS {d.label}</button>)}</div><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>hockeyCheck(d.id)}>CHECK {d.label}</button>)}</div>
           <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Five attempts. Read the goalie's stance and aim away from the pressure. Wrist shots are quick; slap shots are powerful.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
             {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-secondary" onClick={() => hockey(d.id, 'wrist')} aria-label={`Wrist shot ${d.label.toLowerCase()}`} style={{ minHeight: '64px' }}>{d.label}<br />WRIST</button>)}
