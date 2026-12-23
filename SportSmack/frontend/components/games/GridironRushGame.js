@@ -40,8 +40,8 @@ const attributeLabel = player => {
 
 export default function GridironRushGame() {
   const [game, setGame] = useState(createInitialGameState);
-  const [offensePlayers, setOffensePlayers] = useState(() => loadAthleteRoster('gridiron-rush-offense', offenseRoster));
-  const [defensePlayers, setDefensePlayers] = useState(() => loadAthleteRoster('gridiron-rush-defense', defenseRoster));
+  const [offensePlayers, setOffensePlayers] = useState(() => loadAthleteRoster('gridiron-rush-offense', OFFENSE));
+  const [defensePlayers, setDefensePlayers] = useState(() => loadAthleteRoster('gridiron-rush-defense', DEFENSE));
   const [trainingPlayerId, setTrainingPlayerId] = useState('QB');
   const [trainingAttribute, setTrainingAttribute] = useState('accuracy');
   const offenseRoster = offensePlayers;
