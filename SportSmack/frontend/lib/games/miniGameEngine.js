@@ -187,7 +187,7 @@ function resolveBasketballDefense(state, lane, roll = Math.random(), defender = 
   if (!LANES.includes(lane)) throw new TypeError('Choose a defensive lane.');
   const defense = Number(defender.defense) || 70; const speed = Number(defender.speed) || 70; const shooting = Number(attacker.shooting) || 75;
   const stop = roll < Math.max(.12, Math.min(.88, .48 + (defense - 70) / 180 + (speed - 70) / 300 - (shooting - 75) / 280));
-  return { ...state, defensiveStops: Number(state.defensiveStops || 0) + (stop ? 1 : 0), driveAdvantage: stop ? .08 : -.08, message: stop ? 'You cut off the ' + lane + ' lane and force a pickup. Defensive stop!' : 'The CPU beats your stance to the ' + lane + ' side. Recover and contest.' };
+  return { ...state, defensiveStops: Number(state.defensiveStops || 0) + (stop ? 1 : 0), defenseBoost: stop ? .18 : 0, driveAdvantage: stop ? .08 : -.08, message: stop ? 'You cut off the ' + lane + ' lane and force a pickup. Defensive stop!' : 'The CPU beats your stance to the ' + lane + ' side. Recover and contest.' };
 }
 
 function resolveSoccerDefense(state, lane, roll = Math.random(), defender = {}, attacker = {}) {
