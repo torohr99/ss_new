@@ -1,12 +1,12 @@
 const LANES = ['left', 'middle', 'right'];
 
-function playBasketballShot(state, distance, lane, roll = Math.random(), timing = 50) {
+function playBasketballShot(state, distance, lane, roll = Math.random(), timing = 50, skills = {}) {
   if (!['two', 'three'].includes(distance) || !LANES.includes(lane)) {
     throw new TypeError('Choose a valid shot and lane.');
   }
   if (state.finished) return state;
   const timingBonus = timing >= 42 && timing <= 58 ? 0.22 : timing >= 30 && timing <= 70 ? 0 : -0.18;
-  const successChance = Math.max(0.05, Math.min(0.98, (distance === 'two' ? 0.72 : 0.42) + (lane === 'middle' ? 0.05 : 0) + timingBonus));
+  const skillBonus = ((Number(skills.shooting) || 65) - 65) / 220 + ((Number(skills.release) || 65) - 65) / 350;\n  const successChance = Math.max(0.05, Math.min(0.98, (distance === 'two' ? 0.72 : 0.42) + (lane === 'middle' ? 0.05 : 0) + timingBonus + skillBonus));
   const made = roll < successChance;
   const shots = state.shots + 1;
   const score = state.score + (made ? distance === 'three' ? 3 : 2 : 0);
@@ -23,12 +23,12 @@ function playBasketballShot(state, distance, lane, roll = Math.random(), timing 
   };
 }
 
-function playBaseballPitch(state, zone, pitchZone, contactRoll = Math.random()) {
+function playBaseballPitch(state, zone, pitchZone, contactRoll = Math.random(), skills = {}) {
   if (!LANES.includes(zone) || !LANES.includes(pitchZone)) {
     throw new TypeError('Choose a valid batting zone.');
   }
   if (state.finished) return state;
-  const contact = zone === pitchZone && contactRoll < 0.72;
+  const contactChance = Math.max(.35, Math.min(.92, .72 + ((Number(skills.contact) || 65) - 65) / 220));\n  const contact = zone === pitchZone && contactRoll < contactChance;
   const foul = zone !== pitchZone && contactRoll < 0.2;
   const strikes = contact ? 0 : Math.min(3, state.strikes + (foul && state.strikes === 2 ? 0 : 1));
   const outs = state.outs + (!contact && !foul && strikes >= 3 ? 1 : 0);
@@ -38,7 +38,7 @@ function playBaseballPitch(state, zone, pitchZone, contactRoll = Math.random()) 
   let hitType = null;
 
   if (contact) {
-    if (contactRoll < 0.1) {
+    if (contactRoll < Math.max(.04, .1 + ((Number(skills.power) || 65) - 65) / 420)) {
       hitType = 'HOME RUN';
       runsScored = 1 + Number(bases.first) + Number(bases.second) + Number(bases.third);
       nextBases = { first: false, second: false, third: false };
@@ -71,12 +71,12 @@ function playBaseballPitch(state, zone, pitchZone, contactRoll = Math.random()) 
   };
 }
 
-function takePenalty(state, direction, keeperDirection, roll = Math.random()) {
+function takePenalty(state, direction, keeperDirection, roll = Math.random(), skills = {}) {
   if (!LANES.includes(direction) || !LANES.includes(keeperDirection) || !Number.isFinite(roll) || roll < 0 || roll > 1) {
     throw new TypeError('Choose a valid shot direction.');
   }
   if (state.finished) return state;
-  const goal = roll < (direction === keeperDirection ? 0.12 : 0.82);
+  const finishing = ((Number(skills.finishing) || 65) - 65) / 240;\n  const goal = roll < Math.max(.04, Math.min(.96, (direction === keeperDirection ? 0.12 : 0.82) + finishing));
   const shots = state.shots + 1;
   const goals = state.goals + (goal ? 1 : 0);
   return {
@@ -88,13 +88,13 @@ function takePenalty(state, direction, keeperDirection, roll = Math.random()) {
   };
 }
 
-function takeHockeyShot(state, direction, goalieDirection, power = 'wrist', roll = Math.random()) {
+function takeHockeyShot(state, direction, goalieDirection, power = 'wrist', roll = Math.random(), skills = {}) {
   if (!LANES.includes(direction) || !LANES.includes(goalieDirection) || !['wrist', 'slap'].includes(power)) {
     throw new TypeError('Choose a valid shot.');
   }
   if (state.finished) return state;
   if (!Number.isFinite(roll) || roll < 0 || roll > 1) throw new TypeError('Choose a valid shot.');
-  const goal = roll < (direction === goalieDirection ? (power === 'slap' ? 0.28 : 0.1) : (power === 'slap' ? 0.72 : 0.84));
+  const accuracy = ((Number(skills.accuracy) || 65) - 65) / 260;\n  const powerBonus = power === 'slap' ? ((Number(skills.power) || 65) - 65) / 320 : 0;\n  const goal = roll < Math.max(.04, Math.min(.96, (direction === goalieDirection ? (power === 'slap' ? 0.28 : 0.1) : (power === 'slap' ? 0.72 : 0.84)) + accuracy + powerBonus));
   const shots = state.shots + 1;
   const goals = state.goals + (goal ? 1 : 0);
   return {
