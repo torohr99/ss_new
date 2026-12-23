@@ -10,7 +10,8 @@ const GAME_KEYS = new Set([
   'basketball',
   'baseball',
   'soccer',
-  'hockey'
+  'hockey',
+  'trivia'
 ]);
 const MAX_STATE_BYTES = 64 * 1024;
 const MAX_ACTIVE_SAVES_PER_GAME = 3;
