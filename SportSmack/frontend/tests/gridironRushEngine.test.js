@@ -130,3 +130,11 @@ test('pass-window read reflects route running, receiver speed and coverage', () 
   assert.equal(open.window, 'wide open');
   assert.equal(covered.window, 'covered');
 });
+
+
+test('elite defensive front reduces rushing production against the same ball carrier', () => {
+  const state = createInitialGameState();
+  const ordinary = resolveRun(state, 'middle', 0.7, { runningBack: { speed: 80, vision: 80, strength: 80 }, blockers: [{ blocking: 80 }] });
+  const eliteDefense = resolveRun(state, 'middle', 0.7, { runningBack: { speed: 80, vision: 80, strength: 80 }, blockers: [{ blocking: 80 }], defenders: [{ speed: 99, tackling: 99 }, { speed: 99, tackling: 99 }] });
+  assert.ok(eliteDefense.yardLine <= ordinary.yardLine);
+});
