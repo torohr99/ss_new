@@ -80,7 +80,8 @@ function takePenalty(state, direction, keeperDirection, roll = Math.random(), sk
   }
   if (state.finished) return state;
   const finishing = ((Number(skills.finishing) || 65) - 65) / 240;
-  const goal = roll < Math.max(.04, Math.min(.96, (direction === keeperDirection ? 0.12 : 0.82) + finishing));
+  const passBonus = Number(state.passAdvantage) || 0;
+  const goal = roll < Math.max(.04, Math.min(.96, (direction === keeperDirection ? 0.12 : 0.82) + finishing + passBonus));
   const shots = state.shots + 1;
   const goals = state.goals + (goal ? 1 : 0);
   return {
@@ -167,4 +168,19 @@ function resolveHockeyCheck(state, lane, roll = Math.random(), skater = {}, oppo
   return { ...state, checkAdvantage: success ? .12 : -.05, message: success ? 'Clean body check in the ' + lane + ' lane. You recover possession and create a shooting chance.' : 'The opponent absorbs the check and keeps the puck. Stay disciplined.' };
 }
 
-module.exports = { advanceBaseRunners, answerTrivia, playBaseballPitch, playBasketballShot, resolveBasketballDrive, resolveHockeyCheck, resolveSoccerPass, takeHockeyShot, takePenalty };
+function resolveBaseballFielding(state, lane, roll = Math.random(), fielder = {}, cpuBatter = {}) {
+  if (!LANES.includes(lane)) throw new TypeError('Choose a fielding lane.');
+  const range = Number(fielder.range) || 70; const arm = Number(fielder.arm) || 70; const batterSpeed = Number(cpuBatter.speed) || 70;
+  const successChance = Math.max(.15, Math.min(.9, .52 + (range - 70) / 180 + (arm - 70) / 320 - (batterSpeed - 70) / 260));
+  const out = roll < successChance;
+  return { ...state, fieldingOuts: Number(state.fieldingOuts || 0) + (out ? 1 : 0), cpuRunsAllowed: Number(state.cpuRunsAllowed || 0) + (out ? 0 : 1), message: out ? 'Great range and a strong throw from the ' + lane + ' side. Batter retired.' : 'The CPU batter beats the throw. Work on your first step and arm accuracy.' };
+}
+
+function resolveHockeyPass(state, lane, roll = Math.random(), passer = {}, receiver = {}, defender = {}) {
+  if (!LANES.includes(lane)) throw new TypeError('Choose a passing lane.');
+  const passing = Number(passer.passing) || 65; const hands = Number(receiver.hands) || 65; const stick = Number(defender.stickChecking) || 70;
+  const success = roll < Math.max(.2, Math.min(.95, .65 + (passing - 65) / 230 + (hands - 65) / 400 - (stick - 70) / 300));
+  return { ...state, checkAdvantage: success ? .1 : -.06, message: success ? 'Tape-to-tape pass through the ' + lane + ' lane. One-timer chance created.' : 'The defender breaks up the pass and disrupts the cycle.' };
+}
+
+module.exports = { advanceBaseRunners, answerTrivia, playBaseballPitch, playBasketballShot, resolveBaseballFielding, resolveBasketballDrive, resolveHockeyCheck, resolveHockeyPass, resolveSoccerPass, takeHockeyShot, takePenalty };
