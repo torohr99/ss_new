@@ -197,6 +197,9 @@ jobs:
       - name: Generate Prisma client
         run: npx prisma generate --schema prisma/schema.postgres.prisma
 
+      - name: Verify game saves cascade on account deletion
+        run: npm run test:game-save-cascade
+
       - name: Verify generated Prisma pool metrics API
         run: >-
           node -e 'const { PrismaClient } = require("@prisma/client");
