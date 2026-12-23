@@ -1,9 +1,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  advanceBaseRunners,
   answerTrivia,
   playBaseballPitch,
   playBasketballShot,
+  resolveBaseballFielding,
+  resolveBasketballDrive,
+  resolveHockeyCheck,
+  resolveHockeyPass,
+  resolveSoccerPass,
   takeHockeyShot,
   takePenalty
 } = require('../lib/games/miniGameEngine');
@@ -186,4 +192,33 @@ test('higher shot accuracy improves hockey outcomes against the same goalie', ()
   const elite = takeHockeyShot(state, 'right', 'left', 'wrist', 0.9, { accuracy: 99 });
   assert.equal(ordinary.goals, 0);
   assert.equal(elite.goals, 1);
+});
+
+
+test('basketball dribble ratings create a measurable advantage against defense', () => {
+  const result = resolveBasketballDrive({ score: 0 }, 'left', 0.2, { speed: 96, handling: 96 }, { defense: 65 });
+  assert.ok(result.driveAdvantage > 0.1);
+});
+
+test('baseball aggressive baserunning advances runners and records runs', () => {
+  const result = advanceBaseRunners({ runs: 0, outs: 0, bases: { first: false, second: false, third: true } }, 'aggressive', 0.9, { speed: 99 });
+  assert.equal(result.runs, 1);
+  assert.equal(result.bases.third, false);
+});
+
+test('baseball fielding ratings improve the chance of recording an out', () => {
+  const result = resolveBaseballFielding({}, 'left', 0.2, { range: 99, arm: 99 }, { speed: 65 });
+  assert.equal(result.fieldingOuts, 1);
+});
+
+test('soccer passing ratings create a passing advantage', () => {
+  const result = resolveSoccerPass({}, 'middle', 0.1, { passing: 99 }, { pace: 99 }, { tackling: 60 });
+  assert.ok(result.passAdvantage > 0);
+});
+
+test('hockey passing and checking actions produce possession advantages', () => {
+  const pass = resolveHockeyPass({}, 'right', 0.1, { passing: 99 }, { hands: 99 }, { stickChecking: 60 });
+  const check = resolveHockeyCheck({}, 'left', 0.1, { checking: 99 }, { balance: 60 });
+  assert.ok(pass.checkAdvantage > 0);
+  assert.ok(check.checkAdvantage > 0);
 });
