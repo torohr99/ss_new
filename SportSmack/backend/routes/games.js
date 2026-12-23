@@ -22,6 +22,32 @@ function validKey(value) {
   return typeof value === 'string' && /^[a-z0-9-]{2,40}$/.test(value);
 }
 
+
+function validSaveState(gameKey, schemaVersion, state) {
+  if (!state || typeof state !== 'object' || Array.isArray(state) || state.schemaVersion !== schemaVersion) return false;
+  if (gameKey === 'football-franchise') {
+    if (schemaVersion !== 2 || !Number.isInteger(state.season) || state.season < 1 || state.season > 9999 ||
+        !Number.isInteger(state.week) || state.week < 1 || state.week > 100 ||
+        !Array.isArray(state.teams) || state.teams.length < 2 || state.teams.length > 32 ||
+        !Array.isArray(state.schedule) || state.schedule.length > 1024 ||
+        !state.rosters || typeof state.rosters !== 'object' || Array.isArray(state.rosters)) return false;
+    const teamIds = new Set(state.teams.map(team => team?.id).filter(id => typeof id === 'string'));
+    if (teamIds.size !== state.teams.length || !teamIds.has(state.userTeamId)) return false;
+    return state.schedule.every(game => game && typeof game.id === 'string' && Number.isInteger(game.week) &&
+      game.week >= 1 && game.week <= 100 && teamIds.has(game.home) && teamIds.has(game.away));
+  }
+  if (gameKey === 'gridiron-rush') {
+    return schemaVersion === 1 && Array.isArray(state.offensePlayers) && state.offensePlayers.length <= 40 &&
+      Array.isArray(state.defensePlayers) && state.defensePlayers.length <= 40 &&
+      state.offensePlayers.every(player => player && typeof player.id === 'string') &&
+      state.defensePlayers.every(player => player && typeof player.id === 'string') &&
+      Number.isFinite(state.bestScore) && state.bestScore >= 0 && state.bestScore <= 1_000_000_000;
+  }
+  return schemaVersion === 1 && Array.isArray(state.roster) && state.roster.length <= 40 &&
+    state.roster.every(player => player && typeof player.id === 'string') &&
+    Number.isFinite(state.bestResult) && state.bestResult >= 0 && state.bestResult <= 1_000_000_000;
+}
+
 function serializeSave(save) {
   return {
     id: save.id,
@@ -79,8 +105,8 @@ router.put('/saves/:gameKey/:slotKey', writeLimiter, async (req, res) => {
   if (!Number.isInteger(expectedRevision) || expectedRevision < 0) {
     return res.status(400).json({ error: 'A valid expectedRevision is required.' });
   }
-  if (!state || typeof state !== 'object' || Array.isArray(state)) {
-    return res.status(400).json({ error: 'Save state must be a JSON object.' });
+  if (!validSaveState(gameKey, schemaVersion, state)) {
+    return res.status(400).json({ error: 'Save state does not match the supported game schema.' });
   }
   let stateBytes;
   try {
