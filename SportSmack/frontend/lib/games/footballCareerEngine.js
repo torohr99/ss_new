@@ -79,7 +79,7 @@ function createCareer({ teamId = 'team-1', seed = 20261222 } = {}) {
   }));
   const schedule = makeSchedule(teams.map(team => team.id), rosterSeed);
   return {
-    schemaVersion: 1, rulesVersion: 1, careerId: `career-${seed >>> 0}`, seed: schedule.seed,
+    schemaVersion: 2, rulesVersion: 2, careerId: `career-${seed >>> 0}`, seed: schedule.seed,
     season: 1, phase: 'regular-season', week: 1, userTeamId: teamId, teams,
     schedule: schedule.games, playoffs: [], championId: null, careerHistory: [], rosters, trainingFocus: 'balanced', weeklyDecisions: []
   };
