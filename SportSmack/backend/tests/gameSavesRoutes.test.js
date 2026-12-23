@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const express = require('express');
+const { mergeAthleteRosters } = require('../../frontend/lib/games/athleteProgression');
 
 const rows = [];
 let nextId = 1;
@@ -76,6 +77,18 @@ async function request(path, method = 'GET', body) {
   });
 }
 
+
+
+test('merges local athlete upgrades into cloud progress without reducing either copy', () => {
+  const local = [{ id: 'athlete-1', level: 4, xp: 30, skillPoints: 2, speed: 88, strength: 75 }];
+  const cloud = [{ id: 'athlete-1', level: 3, xp: 80, skillPoints: 1, speed: 82, strength: 80 }];
+  const [merged] = mergeAthleteRosters(local, cloud);
+  assert.equal(merged.level, 4);
+  assert.equal(merged.xp, 80);
+  assert.equal(merged.skillPoints, 2);
+  assert.equal(merged.speed, 88);
+  assert.equal(merged.strength, 80);
+});
 
 test('requires authentication before any save can be read or changed', async () => {
   authenticated = false;
