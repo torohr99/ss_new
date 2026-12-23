@@ -50,7 +50,7 @@ test('franchise roster develops through weekly choices and offseason progression
   career = advanceWeek(career, 'offense');
   const after = career.rosters[career.userTeamId];
   assert.equal(after.find(player => player.position === 'QB').rating, before.find(player => player.position === 'QB').rating + 1);
-  assert.equal(after.find(player => player.position === 'DEF').rating, before.find(player => player.position === 'DEF').rating);
+  assert.equal(after.find(player => player.position === 'DB').rating, before.find(player => player.position === 'DEF').rating);
   assert.equal(career.weeklyDecisions[0].focus, 'offense');
   assert.throws(() => advanceWeek(career, 'invalid'), /valid weekly focus/);
   while (career.phase === 'regular-season') career = advanceWeek(career);
