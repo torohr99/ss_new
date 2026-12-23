@@ -110,10 +110,10 @@ export default function GridironRushGame() {
     const quarterback = offenseRoster.find(player => player.id === 'QB');
     const runningBack = offenseRoster.find(player => player.id === 'RB');
     const next = playType === 'run'
-      ? resolveRun(game, lane, roll, { runningBack, blockers })
+      ? resolveRun(game, lane, roll, { runningBack, blockers, defenders: defenseRoster })
       : resolvePass(game, lane, Math.max(0, Math.min(.999, roll - defenseRead)), {
         quarterback, receiver: selectedReceiver, defender: selectedDefender,
-        passProtection: blockers[Math.floor(Math.random() * blockers.length)], throwDepth,
+        blockers, passProtection: blockers[Math.floor(Math.random() * blockers.length)], throwDepth,
         receiverWindow: calculatePassWindow({ receiver: selectedReceiver, defender: selectedDefender, passProtection: blockers[2] }, coverage).window === 'wide open'
       });
     finishPlay(next);
