@@ -104,10 +104,13 @@ export default function SportsMiniGame({ game }) {
     if (made) setOpponentScore(score => score + (distance === 'three' ? 3 : 2));
     setCpuMessage(made ? 'CPU answered with a bucket. You need to keep pace!' : 'CPU missed its response. Take advantage.');
   };
-  const swing = zone => setState(current => {
-    const next = playBaseballPitch(current, zone, current.pitchZone, skillRoll());
-    return next.finished ? next : { ...next, pitchZone: randomLane() };
-  });
+  const swing = zone => {
+    setState(current => {
+      const next = playBaseballPitch(current, zone, current.pitchZone, skillRoll());
+      return next.finished ? next : { ...next, pitchZone: randomLane() };
+    });
+    setCpuMessage('CPU pitcher changed speeds and location. Watch the next pitch and adjust your swing.');
+  };
   const penalty = direction => {
     action(current => ({ ...takePenalty(current, direction, current.keeperDirection, skillRoll()), keeperDirection: randomLane() }));
     setCpuMessage('The computer goalkeeper read your shot. Change your target next time.');
