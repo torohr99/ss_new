@@ -1,7 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  calculatePassWindow,
   createInitialGameState,
+  resolveDefensivePlay,
   getFieldGoalSuccessChance,
   resolveKick,
   resolvePass,
@@ -112,4 +114,27 @@ test('running back speed, vision, strength, and offensive-line blocking improve 
   const low = resolveRun(state, 'left', 0.5, { runningBack: { speed: 55, vision: 55, strength: 55 }, blockers: [{ blocking: 55 }] });
   const elite = resolveRun(state, 'left', 0.5, { runningBack: { speed: 99, vision: 99, strength: 99 }, blockers: [{ blocking: 99 }] });
   assert.ok(elite.yardLine > low.yardLine);
+});
+
+
+test('a fast high-tackling defender is more likely to stop a CPU runner', () => {
+  const elite = resolveDefensivePlay({}, 'middle', 0.2, { defender: { name: 'Elite LB', speed: 99, tackling: 99 }, runner: { speed: 65, strength: 65 }, blockers: [{ blocking: 65 }] });
+  assert.equal(elite.defensiveStops, 1);
+  assert.equal(elite.lastDefensivePlay.stopped, true);
+});
+
+test('pass-window read reflects route running, receiver speed and coverage', () => {
+  const open = calculatePassWindow({ receiver: { routeRunning: 99, speed: 99, catching: 99 }, defender: { coverage: 60 }, passProtection: { blocking: 99 } }, 'man');
+  const covered = calculatePassWindow({ receiver: { routeRunning: 60, speed: 60, catching: 60 }, defender: { coverage: 99 }, passProtection: { blocking: 60 } }, 'zone');
+  assert.ok(open.separation > covered.separation);
+  assert.equal(open.window, 'wide open');
+  assert.equal(covered.window, 'covered');
+});
+
+
+test('elite defensive front reduces rushing production against the same ball carrier', () => {
+  const state = createInitialGameState();
+  const ordinary = resolveRun(state, 'middle', 0.7, { runningBack: { speed: 80, vision: 80, strength: 80 }, blockers: [{ blocking: 80 }] });
+  const eliteDefense = resolveRun(state, 'middle', 0.7, { runningBack: { speed: 80, vision: 80, strength: 80 }, blockers: [{ blocking: 80 }], defenders: [{ speed: 99, tackling: 99 }, { speed: 99, tackling: 99 }] });
+  assert.ok(eliteDefense.yardLine <= ordinary.yardLine);
 });

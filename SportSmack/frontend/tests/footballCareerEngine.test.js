@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createCareer, standingsFor, advanceWeek, playPlayoffRound, startNextSeason } = require('../lib/games/footballCareerEngine');
+const { createCareer, standingsFor, advanceWeek, playPlayoffRound, setPlayerStarter, startNextSeason, trainPlayerAttribute } = require('../lib/games/footballCareerEngine');
 
 function finishSeason(career) {
   while (career.phase === 'regular-season') career = advanceWeek(career);
@@ -50,7 +50,7 @@ test('franchise roster develops through weekly choices and offseason progression
   career = advanceWeek(career, 'offense');
   const after = career.rosters[career.userTeamId];
   assert.equal(after.find(player => player.position === 'QB').rating, before.find(player => player.position === 'QB').rating + 1);
-  assert.equal(after.find(player => player.position === 'DEF').rating, before.find(player => player.position === 'DEF').rating);
+  assert.equal(after.find(player => player.position === 'DB').rating, before.find(player => player.position === 'DB').rating);
   assert.equal(career.weeklyDecisions[0].focus, 'offense');
   assert.throws(() => advanceWeek(career, 'invalid'), /valid weekly focus/);
   while (career.phase === 'regular-season') career = advanceWeek(career);
@@ -72,4 +72,38 @@ test('weekly tactical game plans change the match result and are recorded', () =
   assert.ok(defensiveOpponentScore <= balancedOpponentScore);
   assert.equal(defensive.weeklyDecisions[0].gamePlan, 'defensive');
   assert.throws(() => advanceWeek(base, 'balanced', 'invalid'), /valid game plan/);
+});
+
+
+test('franchise roster includes position-specific attributes, levels, and development points', () => {
+  const career = createCareer();
+  const roster = career.rosters[career.userTeamId];
+  assert.ok(roster.some(player => player.position === 'QB' && player.attributes.armStrength));
+  assert.ok(roster.some(player => player.position === 'WR' && player.attributes.routeRunning));
+  assert.ok(roster.every(player => Number.isInteger(player.level) && Number.isInteger(player.skillPoints)));
+});
+
+test('players can train a position attribute and change the depth chart', () => {
+  const career = createCareer();
+  const roster = career.rosters[career.userTeamId];
+  const qb = roster.find(player => player.position === 'QB');
+  const upgraded = trainPlayerAttribute(career, qb.id, 'accuracy');
+  assert.equal(upgraded.rosters[career.userTeamId].find(player => player.id === qb.id).attributes.accuracy, qb.attributes.accuracy + 2);
+  assert.equal(upgraded.rosters[career.userTeamId].find(player => player.id === qb.id).skillPoints, qb.skillPoints - 1);
+  const receivers = roster.filter(player => player.position === 'WR');
+  const depth = setPlayerStarter(career, receivers[1].id, true);
+  assert.equal(depth.rosters[career.userTeamId].find(player => player.id === receivers[1].id).starter, true);
+  assert.equal(depth.rosters[career.userTeamId].find(player => player.id === receivers[0].id).starter, false);
+});
+
+
+test('offseason development increases player attributes as well as overall rating', () => {
+  let career = createCareer({ seed: 44 });
+  const before = career.rosters[career.userTeamId][0];
+  while (career.phase === 'regular-season') career = advanceWeek(career, 'development');
+  while (career.phase === 'playoffs') career = playPlayoffRound(career);
+  career = startNextSeason(career);
+  const after = career.rosters[career.userTeamId].find(player => player.id === before.id);
+  assert.ok(after.rating >= before.rating);
+  assert.ok(after.attributes.armStrength >= before.attributes.armStrength);
 });
