@@ -45,6 +45,8 @@ export default function GridironRushGame() {
   const [defensePlayers, setDefensePlayers] = useState(() => loadAthleteRoster('gridiron-rush-defense', DEFENSE));
   const [trainingPlayerId, setTrainingPlayerId] = useState('QB');
   const [trainingAttribute, setTrainingAttribute] = useState('accuracy');
+  const [trainingDefenderId, setTrainingDefenderId] = useState('LB1');
+  const [trainingDefenderAttribute, setTrainingDefenderAttribute] = useState('tackling');
   const offenseRoster = offensePlayers;
   const defenseRoster = defensePlayers;
   const receivers = offenseRoster.filter(player => ['WR1','WR2','TE'].includes(player.id));
@@ -139,6 +141,7 @@ export default function GridironRushGame() {
     setLastPlay('New drive. Read the defensive front and attack the matchup.');
   };
   const trainFootballPlayer = () => setOffensePlayers(current => trainAthleteAttribute(current, trainingPlayerId, trainingAttribute));
+  const trainFootballDefender = () => setDefensePlayers(current => trainAthleteAttribute(current, trainingDefenderId, trainingDefenderAttribute));
   const restart = () => {
     setGame(createInitialGameState());
     setOpponentScore(0);
