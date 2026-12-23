@@ -2,6 +2,7 @@ const express = require('express');
 const prisma = require('../lib/prisma');
 const authenticateToken = require('../middleware/auth');
 const safeErrorMetadata = require('../lib/safeErrorMetadata');
+const { writeLimiter } = require('../middleware/rateLimits');
 
 const router = express.Router();
 const GAME_KEYS = new Set([
@@ -68,7 +69,7 @@ router.get('/saves/:gameKey/:slotKey', async (req, res) => {
   }
 });
 
-router.put('/saves/:gameKey/:slotKey', async (req, res) => {
+router.put('/saves/:gameKey/:slotKey', writeLimiter, async (req, res) => {
   const { gameKey, slotKey } = req.params;
   const { state, schemaVersion = 1, expectedRevision } = req.body || {};
   if (!GAME_KEYS.has(gameKey) || !validKey(slotKey)) return res.status(400).json({ error: 'Invalid game or save slot.' });
@@ -122,7 +123,7 @@ router.put('/saves/:gameKey/:slotKey', async (req, res) => {
   }
 });
 
-router.delete('/saves/:gameKey/:slotKey', async (req, res) => {
+router.delete('/saves/:gameKey/:slotKey', writeLimiter, async (req, res) => {
   const { gameKey, slotKey } = req.params;
   if (!GAME_KEYS.has(gameKey) || !validKey(slotKey)) return res.status(400).json({ error: 'Invalid game or save slot.' });
   try {
