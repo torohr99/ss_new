@@ -1,0 +1,140 @@
+const express = require('express');
+const prisma = require('../lib/prisma');
+const authenticateToken = require('../middleware/auth');
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
+
+const router = express.Router();
+const GAME_KEYS = new Set([
+  'football-franchise',
+  'gridiron-rush',
+  'basketball',
+  'baseball',
+  'soccer',
+  'hockey'
+]);
+const MAX_STATE_BYTES = 64 * 1024;
+const MAX_ACTIVE_SAVES_PER_GAME = 3;
+const MAX_SCHEMA_VERSION = 10;
+
+function validKey(value) {
+  return typeof value === 'string' && /^[a-z0-9-]{2,40}$/.test(value);
+}
+
+function serializeSave(save) {
+  return {
+    id: save.id,
+    gameKey: save.gameKey,
+    slotKey: save.slotKey,
+    schemaVersion: save.schemaVersion,
+    revision: save.revision,
+    state: save.state,
+    stateBytes: save.stateBytes,
+    createdAt: save.createdAt,
+    updatedAt: save.updatedAt
+  };
+}
+
+router.use(authenticateToken);
+
+router.get('/saves/:gameKey', async (req, res) => {
+  const { gameKey } = req.params;
+  if (!GAME_KEYS.has(gameKey)) return res.status(400).json({ error: 'Unsupported game.' });
+  try {
+    const saves = await prisma.gameSave.findMany({
+      where: { userId: req.user.id, gameKey, archivedAt: null },
+      orderBy: { updatedAt: 'desc' },
+      take: MAX_ACTIVE_SAVES_PER_GAME
+    });
+    return res.json({ saves: saves.map(serializeSave) });
+  } catch (error) {
+    console.error('Game save list failed:', safeErrorMetadata(error));
+    return res.status(500).json({ error: 'Unable to load game saves.' });
+  }
+});
+
+router.get('/saves/:gameKey/:slotKey', async (req, res) => {
+  const { gameKey, slotKey } = req.params;
+  if (!GAME_KEYS.has(gameKey) || !validKey(slotKey)) return res.status(400).json({ error: 'Invalid game or save slot.' });
+  try {
+    const save = await prisma.gameSave.findFirst({
+      where: { userId: req.user.id, gameKey, slotKey, archivedAt: null }
+    });
+    if (!save) return res.status(404).json({ error: 'Save not found.' });
+    return res.json({ save: serializeSave(save) });
+  } catch (error) {
+    console.error('Game save fetch failed:', safeErrorMetadata(error));
+    return res.status(500).json({ error: 'Unable to load game save.' });
+  }
+});
+
+router.put('/saves/:gameKey/:slotKey', async (req, res) => {
+  const { gameKey, slotKey } = req.params;
+  const { state, schemaVersion = 1, expectedRevision } = req.body || {};
+  if (!GAME_KEYS.has(gameKey) || !validKey(slotKey)) return res.status(400).json({ error: 'Invalid game or save slot.' });
+  if (!Number.isInteger(schemaVersion) || schemaVersion < 1 || schemaVersion > MAX_SCHEMA_VERSION) {
+    return res.status(400).json({ error: 'Unsupported save schema version.' });
+  }
+  if (!Number.isInteger(expectedRevision) || expectedRevision < 0) {
+    return res.status(400).json({ error: 'A valid expectedRevision is required.' });
+  }
+  if (!state || typeof state !== 'object' || Array.isArray(state)) {
+    return res.status(400).json({ error: 'Save state must be a JSON object.' });
+  }
+  let stateBytes;
+  try {
+    stateBytes = Buffer.byteLength(JSON.stringify(state), 'utf8');
+  } catch {
+    return res.status(400).json({ error: 'Save state is not valid JSON.' });
+  }
+  if (stateBytes > MAX_STATE_BYTES) return res.status(413).json({ error: 'Save is too large. Maximum size is 64 KiB.' });
+
+  try {
+    const where = { userId: req.user.id, gameKey, slotKey, archivedAt: null };
+    const existing = await prisma.gameSave.findFirst({ where });
+    if (!existing) {
+      if (expectedRevision !== 0) return res.status(409).json({ error: 'Save does not exist at the expected revision.', conflict: true, currentRevision: null });
+      const activeCount = await prisma.gameSave.count({ where: { userId: req.user.id, gameKey, archivedAt: null } });
+      if (activeCount >= MAX_ACTIVE_SAVES_PER_GAME) return res.status(409).json({ error: 'This game already has three active save slots. Archive one before creating another.' });
+      const created = await prisma.gameSave.create({
+        data: { userId: req.user.id, gameKey, slotKey, schemaVersion, revision: 1, state, stateBytes }
+      });
+      return res.status(201).json({ save: serializeSave(created) });
+    }
+
+    if (existing.revision !== expectedRevision) {
+      return res.status(409).json({ error: 'This save changed in another tab or device. Reload the latest save before continuing.', conflict: true, currentRevision: existing.revision });
+    }
+    const updated = await prisma.gameSave.updateMany({
+      where: { ...where, revision: expectedRevision },
+      data: { schemaVersion, revision: expectedRevision + 1, state, stateBytes }
+    });
+    if (updated.count !== 1) {
+      const current = await prisma.gameSave.findFirst({ where });
+      return res.status(409).json({ error: 'This save changed in another tab or device. Reload the latest save before continuing.', conflict: true, currentRevision: current?.revision ?? null });
+    }
+    const saved = await prisma.gameSave.findFirst({ where });
+    return res.json({ save: serializeSave(saved) });
+  } catch (error) {
+    if (error?.code === 'P2002') return res.status(409).json({ error: 'A save slot was created in another request. Reload your saves.', conflict: true });
+    console.error('Game save write failed:', safeErrorMetadata(error));
+    return res.status(500).json({ error: 'Unable to save game progress.' });
+  }
+});
+
+router.delete('/saves/:gameKey/:slotKey', async (req, res) => {
+  const { gameKey, slotKey } = req.params;
+  if (!GAME_KEYS.has(gameKey) || !validKey(slotKey)) return res.status(400).json({ error: 'Invalid game or save slot.' });
+  try {
+    const result = await prisma.gameSave.updateMany({
+      where: { userId: req.user.id, gameKey, slotKey, archivedAt: null },
+      data: { archivedAt: new Date() }
+    });
+    if (!result.count) return res.status(404).json({ error: 'Save not found.' });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Game save archive failed:', safeErrorMetadata(error));
+    return res.status(500).json({ error: 'Unable to archive game save.' });
+  }
+});
+
+module.exports = router;
