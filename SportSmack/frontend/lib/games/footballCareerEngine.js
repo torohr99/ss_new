@@ -156,7 +156,12 @@ function playPlayoffRound(career) {
 function startNextSeason(career) {
   if (!career || career.phase !== 'offseason') throw new TypeError('Complete the championship before starting the offseason.');
   const schedule = makeSchedule(career.teams.map(team => team.id), career.seed);
-  const rosters = Object.fromEntries(Object.entries(career.rosters).map(([teamId, players]) => [teamId, players.map(player => ({ ...player, rating: Math.min(99, player.rating + (player.development > 3 ? 2 : 1)), development: 0 }))]));
+  const rosters = Object.fromEntries(Object.entries(career.rosters).map(([teamId, players]) => [teamId, players.map(player => {
+    const growth = player.development > 3 ? 2 : 1;
+    const attributes = player.attributes ? Object.fromEntries(Object.entries(player.attributes).map(([key, value]) => [key, Math.min(99, value + growth)])) : player.attributes;
+    const rating = Math.min(99, player.rating + growth);
+    return { ...player, attributes, rating, level: Math.max(player.level || 1, Math.floor(rating / 10)), development: 0 };
+  })]));
   return { ...career, season: career.season + 1, phase: 'regular-season', week: 1, seed: schedule.seed, schedule: schedule.games, playoffs: [], championId: null, rosters, weeklyDecisions: [] };
 }
 
