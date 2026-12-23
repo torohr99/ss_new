@@ -129,9 +129,9 @@ export default function GridironRushGame() {
   const fieldPlayer = (player, defense = false) => {
     const selected = !defense && player.id === target && playType === 'pass';
     const isBlocker = !defense && BLOCKERS.some(item => item.id === player.id);
-    const moving = playAnimation && (defense || ['RB', 'WR1', 'WR2', 'TE'].includes(player.id));
-    const x = player.x + (moving ? (defense ? (player.x < 50 ? 3 : -3) : player.id === target ? 0 : (player.x < 50 ? -2 : 2)) : 0);
-    const y = player.y + (moving ? (defense ? 5 : player.role === 'RB' ? -11 : -17) : 0);
+    const moving = playAnimation && (defense || isBlocker || ['RB', 'WR1', 'WR2', 'TE'].includes(player.id));
+    const x = player.x + (moving ? (defense ? (player.x < 50 ? 3 : -3) : isBlocker ? (player.x < 50 ? -2 : 2) : player.id === target ? 0 : (player.x < 50 ? -2 : 2)) : 0);
+    const y = player.y + (moving ? (defense ? 7 : isBlocker ? -5 : player.role === 'RB' ? -11 : -17) : 0);
     return (
       <button key={player.id} type="button" onClick={() => {
         if (defense) return;
