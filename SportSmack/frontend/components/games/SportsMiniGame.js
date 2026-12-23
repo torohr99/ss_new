@@ -56,7 +56,7 @@ const shuffleTrivia = () => {
     const swapIndex = Math.floor(Math.random() * (index + 1));
     [questions[index], questions[swapIndex]] = [questions[swapIndex], questions[index]];
   }
-  return questions;
+  return questions.slice(0, 10);
 };
 
 const INITIAL = {
