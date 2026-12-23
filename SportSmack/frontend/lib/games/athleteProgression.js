@@ -29,7 +29,9 @@ function mergeAthleteRosters(localRoster, cloudRoster) {
       ...cloudPlayer,
       level: progressionSource.level,
       xp: progressionSource.xp,
-      skillPoints: progressionSource.skillPoints
+      skillPoints: localProgress > cloudProgress
+        ? Math.min(Number(localPlayer.skillPoints) || 0, (Number(cloudPlayer.skillPoints) || 0) + Math.max(0, (Number(localPlayer.level) || 1) - (Number(cloudPlayer.level) || 1)))
+        : cloudPlayer.skillPoints
     };
     for (const [key, value] of Object.entries(localPlayer)) {
       if (key === 'level' || key === 'xp' || key === 'skillPoints') continue;
