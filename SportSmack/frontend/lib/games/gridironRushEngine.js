@@ -18,7 +18,7 @@ function resolveRun(state, lane, randomValue = Math.random(), personnel = {}) {
   const laneBonus = lane === 'middle' ? -1 : 1;
   const gain = roll < Math.max(.035, .12 - ability(back, 'vision') * .22 - ability(back, 'strength') * .12)
     ? 0
-    : Math.max(1, Math.floor(roll * (12 + rating(back, 'speed') / 13)) + laneBonus + Math.round((blocking - 65) / 18) + Math.round((rating(back, 'vision') - 65) / 16));
+    : Math.max(1, Math.floor(roll * (13 + rating(back, 'speed') / 13)) + laneBonus + Math.round((blocking - 65) / 18) + Math.round((rating(back, 'vision') - 65) / 16));
   const nextYardLine = state.yardLine + gain;
   const plays = state.plays + 1;
   if (nextYardLine >= 100) return { ...state, yardLine: 100, score: state.score + 7, plays, status: 'touchdown', message: 'TOUCHDOWN! The back found daylight behind the line.' };
