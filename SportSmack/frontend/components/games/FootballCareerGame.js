@@ -1,13 +1,15 @@
 'use client';
 
-import { useState } from 'react';
-import { createCareer, standingsFor, advanceWeek, playPlayoffRound, startNextSeason } from '../../lib/games/footballCareerEngine';
+import { useEffect, useState } from 'react';
+import { createCareer, standingsFor, advanceWeek, playPlayoffRound, setPlayerStarter, startNextSeason, trainPlayerAttribute } from '../../lib/games/footballCareerEngine';
 
 export default function FootballCareerGame() {
-  const [career, setCareer] = useState(() => createCareer());
+  const [career, setCareer] = useState(() => { try { const saved = typeof window !== 'undefined' ? window.localStorage.getItem('sportsmack-football-career-v2') : null; const parsed = saved ? JSON.parse(saved) : null; if (parsed?.schemaVersion === 2 && parsed.rosters?.[parsed.userTeamId]?.some(player => player.attributes)) return parsed; } catch { /* recover with a fresh career */ } return createCareer(); });
+  const [trainingAttribute, setTrainingAttribute] = useState('');
   const [error, setError] = useState('');
   const [focus, setFocus] = useState('balanced');
   const [gamePlan, setGamePlan] = useState('balanced');
+  useEffect(() => { try { window.localStorage.setItem('sportsmack-football-career-v2', JSON.stringify(career)); } catch { setError('Career save unavailable in this browser.'); } }, [career]);
   const standings = standingsFor(career);
   const teamName = id => career.teams.find(team => team.id === id)?.name || 'Unknown team';
   const act = action => {
@@ -69,13 +71,13 @@ export default function FootballCareerGame() {
 
       <h3 style={{ marginTop: '1.5rem' }}>Your roster</h3>
       <p style={{ color: 'var(--text-secondary)' }}>Weekly focus improves the selected unit by one rating point (up to 99). Your game plan changes your team's scoring approach: air raid adds offensive upside, ground game adds a smaller boost, and defensive wall suppresses the CPU score. Development also boosts offseason progression.</p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '.5rem' }}>{(career.rosters?.[career.userTeamId] || []).map(player => <div key={player.id} style={{ padding: '.75rem', border: '1px solid var(--border-color, rgba(127,127,127,.2))', borderRadius: '8px' }}><strong>{player.position} · {player.name}</strong><div style={{ fontSize: '1.35rem', fontWeight: 800 }}>{player.rating} OVR</div><small style={{ color: 'var(--text-secondary)' }}>{player.development} development sessions</small></div>)}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '.5rem' }}>{userRoster.map(player => <div key={player.id} style={{ padding: '.75rem', border: '1px solid var(--border-color, rgba(127,127,127,.2))', borderRadius: '8px', background: player.starter ? 'rgba(34,197,94,.07)' : 'rgba(127,127,127,.05)' }}><div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}><strong>{player.position} · {player.name}</strong><span style={{fontSize:'.7rem',fontWeight:900,color:player.starter?'#16a34a':'var(--text-secondary)'}}>{player.starter?'STARTER':'BENCH'}</span></div><div style={{ fontSize: '1.35rem', fontWeight: 800 }}>{player.rating} OVR · LVL {player.level}</div><small style={{ color: 'var(--text-secondary)' }}>{player.xp || 0}/100 XP · {player.skillPoints || 0} skill points · {player.development} training sessions</small><div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}><select aria-label={'Train attribute for '+player.name} value={trainingAttribute} onChange={event=>setTrainingAttribute(event.target.value)} style={{padding:6,borderRadius:7,flex:'1 1 120px'}}><option value=''>Attribute</option>{Object.keys(player.attributes || {}).map(attribute=><option key={attribute} value={attribute}>{attribute}</option>)}</select><button type='button' className='btn-secondary' disabled={!trainingAttribute || !(player.skillPoints>0)} onClick={()=>act(current=>trainPlayerAttribute(current,player.id,trainingAttribute))}>Train +2</button><button type='button' className='btn-secondary' onClick={()=>act(current=>setPlayerStarter(current,player.id,!player.starter))}>{player.starter?'Bench':'Start'}</button></div><small style={{display:'block',marginTop:6,color:'var(--text-secondary)'}}>{Object.entries(player.attributes || {}).map(([attribute,value])=>attribute.toUpperCase()+' '+value).join(' · ')}</small></div>)}</div>
       <h3 style={{ marginTop: '1.5rem' }}>League standings</h3>
       <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}><thead><tr><th style={{ padding: '.5rem' }}>#</th><th>Team</th><th>W</th><th>L</th><th>PF</th><th>PA</th></tr></thead><tbody>{standings.map((team, index) => <tr key={team.id} style={{ borderTop: '1px solid var(--border-color, rgba(127,127,127,.2))', fontWeight: team.id === career.userTeamId ? 800 : 400 }}><td style={{ padding: '.55rem' }}>{index + 1}</td><td>{team.name}{team.id === career.userTeamId ? ' ★' : ''}</td><td>{team.wins}</td><td>{team.losses}</td><td>{team.pointsFor}</td><td>{team.pointsAgainst}</td></tr>)}</tbody></table></div>
       {career.phase === 'playoffs' && <><h3>Playoff bracket</h3>{career.playoffs.map(round => <div key={round.round} style={{ marginBottom: '.75rem' }}><strong>{round.round.toUpperCase()}</strong>{round.games.map(game => <p key={game.id} style={{ color: 'var(--text-secondary)', margin: '.35rem 0' }}>{teamName(game.home)} {game.played ? game.homeScore : '—'} · {game.played ? game.awayScore : '—'} {teamName(game.away)} {game.winner ? ` · Winner: ${teamName(game.winner)}` : ''}</p>)}</div>)}</>}
       <h3 style={{ marginTop: '1.5rem' }}>Career history</h3>
       {career.careerHistory.length === 0 ? <p style={{ color: 'var(--text-secondary)' }}>Your first championship is waiting.</p> : <ol>{career.careerHistory.map(item => <li key={item.season}>Season {item.season}: {teamName(item.championId)} won · your team finished #{item.userFinish}</li>)}</ol>}
-      <p style={{ color: 'var(--text-secondary)', fontSize: '.85rem', marginTop: '1rem' }}>This is an in-memory career prototype: seasons continue without reloading, but progress is not saved after leaving or refreshing the page.</p>
+      <p style={{ color: 'var(--text-secondary)', fontSize: '.85rem', marginTop: '1rem' }}>Career progress, player development, and depth-chart decisions are saved locally in this browser. Clearing browser storage or switching devices will reset this local career.</p>
       <button type="button" className="btn-secondary" style={{ marginTop: '.5rem' }} onClick={startFresh}>Start a new career</button>
     </section>
   );
