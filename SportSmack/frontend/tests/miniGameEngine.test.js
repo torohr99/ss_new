@@ -6,9 +6,11 @@ const {
   playBaseballPitch,
   playBasketballShot,
   resolveBaseballFielding,
+  resolveBasketballDefense,
   resolveBasketballDrive,
   resolveHockeyCheck,
   resolveHockeyPass,
+  resolveSoccerDefense,
   resolveSoccerPass,
   takeHockeyShot,
   takePenalty
@@ -221,4 +223,16 @@ test('hockey passing and checking actions produce possession advantages', () => 
   const check = resolveHockeyCheck({}, 'left', 0.1, { checking: 99 }, { balance: 60 });
   assert.ok(pass.checkAdvantage > 0);
   assert.ok(check.checkAdvantage > 0);
+});
+
+
+test('basketball defensive ratings help contest an opposing shooter', () => {
+  const result = resolveBasketballDefense({}, 'right', 0.1, { defense: 99, speed: 99 }, { shooting: 65 });
+  assert.equal(result.defensiveStops, 1);
+});
+
+test('soccer tackling and positioning can win possession', () => {
+  const result = resolveSoccerDefense({}, 'left', 0.1, { tackling: 99, composure: 99 }, { pace: 65 });
+  assert.equal(result.defensiveStops, 1);
+  assert.ok(result.passAdvantage > 0);
 });
