@@ -1,7 +1,7 @@
 const VALID_LANES = new Set(['left', 'middle', 'right']);
 
 function createInitialGameState() {
-  return { yardLine: 20, down: 1, yardsToGo: 10, score: 0, plays: 0, possession: 1, status: 'ready', message: 'Pick a play and start your drive.' };
+  return { yardLine: 20, down: 1, yardsToGo: 10, score: 0, plays: 0, possession: 1, status: 'ready', message: 'Pick a lane and start your drive.' };
 }
 
 const clamp = (value, min = 1, max = 99) => Math.max(min, Math.min(max, Number(value) || 1));
