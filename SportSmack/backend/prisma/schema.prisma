@@ -30,6 +30,7 @@ model User {
   reportsMade     Report[]             @relation("ReportsMade")
   reportsResolved Report[]             @relation("ReportsResolved")
   teams           UserTeam[]
+  gameSaves       GameSave[]
   posts           Post[]
   likes           Like[]
   comments        Comment[]
@@ -548,4 +549,23 @@ model Invitation {
   @@index([email, expiresAt])
   @@index([usedAt, revokedAt, expiresAt])
   @@index([createdById, createdAt])
+}
+
+
+model GameSave {
+  id            String    @id @default(uuid())
+  userId        Int
+  gameKey       String
+  slotKey       String    @default("main")
+  schemaVersion Int       @default(1)
+  revision      Int       @default(1)
+  state         Json
+  stateBytes    Int
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  archivedAt    DateTime?
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, gameKey, slotKey])
+  @@index([userId, gameKey, updatedAt])
+  @@index([archivedAt, updatedAt])
 }

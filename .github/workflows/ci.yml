@@ -170,6 +170,11 @@ jobs:
       - name: Check gamecast routes
         run: node --check routes/gamecast.js
 
+      - name: Check account-backed game save API
+        run: |
+          node --check routes/games.js
+          npm run test:game-saves
+
       - name: Check Socket.IO implementation and diagnostics
         run: |
           node --check server.js

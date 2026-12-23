@@ -1,0 +1,142 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const express = require('express');
+
+const rows = [];
+let nextId = 1;
+let requestUserId = 101;
+
+function matches(row, where = {}) {
+  return Object.entries(where).every(([key, value]) => {
+    if (value === null) return row[key] === null || row[key] === undefined;
+    return row[key] === value;
+  });
+}
+const prismaMock = {
+  gameSave: {
+    async findMany({ where, orderBy, take }) {
+      return rows.filter(row => matches(row, where)).sort((a,b) => b.updatedAt - a.updatedAt).slice(0, take);
+    },
+    async findFirst({ where }) { return rows.find(row => matches(row, where)) || null; },
+    async count({ where }) { return rows.filter(row => matches(row, where)).length; },
+    async create({ data }) {
+      if (rows.some(row => row.userId === data.userId && row.gameKey === data.gameKey && row.slotKey === data.slotKey)) {
+        const error = new Error('unique'); error.code = 'P2002'; throw error;
+      }
+      const now = new Date();
+      const row = { id: String(nextId++), createdAt: now, updatedAt: now, archivedAt: null, ...data };
+      rows.push(row);
+      return row;
+    },
+    async updateMany({ where, data }) {
+      const row = rows.find(candidate => matches(candidate, where));
+      if (!row) return { count: 0 };
+      Object.assign(row, data, { updatedAt: new Date() });
+      return { count: 1 };
+    }
+  }
+};
+const prismaPath = require.resolve('../lib/prisma');
+require.cache[prismaPath] = { id: prismaPath, filename: prismaPath, loaded: true, exports: prismaMock };
+const authPath = require.resolve('../middleware/auth');
+require.cache[authPath] = {
+  id: authPath, filename: authPath, loaded: true,
+  exports: (req, res, next) => { req.user = { id: requestUserId }; next(); }
+};
+const rateLimitsPath = require.resolve('../middleware/rateLimits');
+require.cache[rateLimitsPath] = {
+  id: rateLimitsPath, filename: rateLimitsPath, loaded: true,
+  exports: { writeLimiter: (req, res, next) => next() }
+};
+const router = require('../routes/games');
+const app = express();
+app.use(express.json({ limit: '1mb' }));
+app.use('/api/games', router);
+const server = http.createServer(app);
+let baseUrl;
+
+test.before(async () => {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  baseUrl = 'http://127.0.0.1:' + server.address().port;
+});
+test.after(async () => {
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+});
+test.beforeEach(() => { rows.length = 0; nextId = 1; requestUserId = 101; });
+
+async function request(path, method = 'GET', body) {
+  return fetch(baseUrl + path, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined
+  });
+}
+
+test('creates, reads, and updates a private save with monotonic revisions', async () => {
+  const created = await request('/api/games/saves/football-franchise/main', 'PUT', {
+    schemaVersion: 2, expectedRevision: 0, state: { season: 1, phase: 'regular-season' }
+  });
+  const first = await created.json();
+  assert.equal(created.status, 201);
+  assert.equal(first.save.revision, 1);
+
+  const fetched = await request('/api/games/saves/football-franchise/main');
+  assert.equal((await fetched.json()).save.state.season, 1);
+
+  const updated = await request('/api/games/saves/football-franchise/main', 'PUT', {
+    schemaVersion: 2, expectedRevision: 1, state: { season: 2, phase: 'regular-season' }
+  });
+  const second = await updated.json();
+  assert.equal(updated.status, 200);
+  assert.equal(second.save.revision, 2);
+  assert.equal(second.save.state.season, 2);
+});
+
+test('rejects stale writes instead of silently overwriting a newer save', async () => {
+  await request('/api/games/saves/gridiron-rush/main', 'PUT', { expectedRevision: 0, state: { score: 10 } });
+  const response = await request('/api/games/saves/gridiron-rush/main', 'PUT', { expectedRevision: 0, state: { score: 999 } });
+  const body = await response.json();
+  assert.equal(response.status, 409);
+  assert.equal(body.conflict, true);
+  assert.equal(body.currentRevision, 1);
+  assert.equal(rows[0].state.score, 10);
+});
+
+test('save ownership is enforced on list, read, update, and archive', async () => {
+  await request('/api/games/saves/basketball/main', 'PUT', { expectedRevision: 0, state: { wins: 3 } });
+  requestUserId = 202;
+  assert.equal((await request('/api/games/saves/basketball')).status, 200);
+  assert.equal((await (await request('/api/games/saves/basketball')).json()).saves.length, 0);
+  assert.equal((await request('/api/games/saves/basketball/main')).status, 404);
+  assert.equal((await request('/api/games/saves/basketball/main', 'PUT', { expectedRevision: 1, state: { wins: 99 } })).status, 409);
+  assert.equal((await request('/api/games/saves/basketball/main', 'DELETE')).status, 404);
+  assert.equal(rows[0].state.wins, 3);
+});
+
+test('rejects unsupported games, malformed state, invalid schema, and oversized saves', async () => {
+  assert.equal((await request('/api/games/saves/unknown/main', 'PUT', { expectedRevision: 0, state: {} })).status, 400);
+  assert.equal((await request('/api/games/saves/football-franchise/main', 'PUT', { expectedRevision: 0, schemaVersion: 0, state: {} })).status, 400);
+  assert.equal((await request('/api/games/saves/football-franchise/main', 'PUT', { expectedRevision: 0, state: [] })).status, 400);
+  assert.equal((await request('/api/games/saves/football-franchise/main', 'PUT', { expectedRevision: 0, state: { payload: 'x'.repeat(66 * 1024) } })).status, 413);
+  assert.equal(rows.length, 0);
+});
+
+test('limits active save slots and allows archived slots to be recreated', async () => {
+  for (const slot of ['main', 'career-2', 'career-3']) {
+    const response = await request('/api/games/saves/football-franchise/' + slot, 'PUT', { expectedRevision: 0, state: { slot } });
+    assert.equal(response.status, 201);
+  }
+  assert.equal((await request('/api/games/saves/football-franchise/extra', 'PUT', { expectedRevision: 0, state: {} })).status, 409);
+  assert.equal((await request('/api/games/saves/football-franchise/career-2', 'DELETE')).status, 200);
+  assert.equal((await request('/api/games/saves/football-franchise/extra', 'PUT', { expectedRevision: 0, state: {} })).status, 201);
+});
+
+test('lists only the authenticated user active saves', async () => {
+  await request('/api/games/saves/soccer/main', 'PUT', { expectedRevision: 0, state: { level: 4 } });
+  const response = await request('/api/games/saves/soccer');
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.saves.length, 1);
+  assert.equal(body.saves[0].state.level, 4);
+});

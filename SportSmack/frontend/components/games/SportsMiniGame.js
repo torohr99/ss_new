@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../../app/context/AuthContext';
+import { loadCloudGameSave, writeCloudGameSave } from '../../lib/games/cloudGameSaves';
 import { readArcadeBest, writeArcadeBest } from '../../lib/games/arcadeRecords';
 import { awardAthleteExperience, loadAthleteRoster, saveAthleteRoster, trainAthleteAttribute } from '../../lib/games/athleteProgression';
 import {
@@ -98,6 +100,11 @@ const ATHLETES = {
 const athleteAttributes = athlete => Object.entries(athlete || {}).filter(([key,value]) => !['id','name','role','level'].includes(key) && typeof value === 'number').map(([key,value]) => key.toUpperCase() + ' ' + value).join(' · ');
 
 export default function SportsMiniGame({ game }) {
+  const { user, loading: authLoading } = useAuth();
+  const [saveStatus, setSaveStatus] = useState('Progress saved on this device');
+  const cloudReady = useRef(false);
+  const cloudRevision = useRef(0);
+  const cloudQueue = useRef(Promise.resolve());
   const [state, setState] = useState(() => ({ ...INITIAL[game], ...(['baseball', 'soccer', 'hockey'].includes(game) ? { [game === 'baseball' ? 'pitchZone' : 'keeperDirection']: randomLane() } : {}) }));
   const [lastTrivia, setLastTrivia] = useState(null);
   const [questionSet, setQuestionSet] = useState(() => TRIVIA.slice(0, 10));
@@ -118,6 +125,55 @@ export default function SportsMiniGame({ game }) {
   const skillRoll = () => Math.max(0, Math.min(0.999999, Math.random() + (difficulty === 'rookie' ? -0.15 : difficulty === 'all-star' ? 0.12 : 0)));
   useEffect(() => { setBestResult(readArcadeBest(game)); const nextRoster = loadAthleteRoster(game, ATHLETES[game] || []); setRoster(nextRoster); setAthleteId(nextRoster[0]?.id || ''); setTrainingAttribute(''); }, [game]);
   useEffect(() => { if (roster.length) saveAthleteRoster(game, roster); }, [game, roster]);
+  useEffect(() => {
+    cloudReady.current = false;
+    if (authLoading) return undefined;
+    if (!user) {
+      setSaveStatus('Progress saved on this device · sign in to sync');
+      return undefined;
+    }
+    let active = true;
+    (async () => {
+      const localRoster = loadAthleteRoster(game, ATHLETES[game] || []);
+      const localBest = readArcadeBest(game);
+      try {
+        const saved = await loadCloudGameSave(game);
+        if (!active) return;
+        if (saved) {
+          if (saved.schemaVersion !== 1 || saved.state?.schemaVersion !== 1 || !Array.isArray(saved.state.roster)) {
+            setSaveStatus('Cloud progress version is newer · local progress preserved');
+            return;
+          }
+          cloudRevision.current = saved.revision;
+          setRoster(saved.state.roster);
+          setBestResult(Math.max(localBest, Number(saved.state.bestResult) || 0));
+          setSaveStatus('Account progress loaded');
+        } else {
+          const created = await writeCloudGameSave(game, { schemaVersion: 1, roster: localRoster, bestResult: localBest }, 0);
+          if (!active) return;
+          cloudRevision.current = created.revision;
+          setSaveStatus('Progress synced to your SportSmack account');
+        }
+        if (active) cloudReady.current = true;
+      } catch {
+        if (active) setSaveStatus('Cloud sync unavailable · local progress preserved');
+      }
+    })();
+    return () => { active = false; };
+  }, [game, user?.id, authLoading]);
+  useEffect(() => {
+    if (!user || !cloudReady.current) return undefined;
+    const timer = window.setTimeout(() => {
+      cloudQueue.current = cloudQueue.current.then(async () => {
+        const saved = await writeCloudGameSave(game, { schemaVersion: 1, roster, bestResult }, cloudRevision.current);
+        cloudRevision.current = saved.revision;
+        setSaveStatus('Athlete development saved to your account');
+      }).catch(error => setSaveStatus(error.conflict
+        ? 'Progress changed on another device · reload before continuing'
+        : 'Cloud sync paused · local progress remains saved'));
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [game, roster, bestResult, user?.id]);
   useEffect(() => { setPlayAnimating(true); const timer = window.setTimeout(() => setPlayAnimating(false), 900); return () => window.clearTimeout(timer); }, [state]);
   useEffect(() => { const onFullscreenChange = () => setFullscreen(Boolean(document.fullscreenElement)); document.addEventListener('fullscreenchange', onFullscreenChange); return () => document.removeEventListener('fullscreenchange', onFullscreenChange); }, []);
   const toggleFullscreen = async () => { if (!gameRef.current) return; try { if (document.fullscreenElement) await document.exitFullscreen(); else await gameRef.current.requestFullscreen(); } catch { setCpuMessage('Fullscreen is unavailable in this browser.'); } };
@@ -355,6 +411,7 @@ export default function SportsMiniGame({ game }) {
         </div>
       )}
 
+      <p role="status" aria-live="polite" style={{ margin: '.75rem 0', color: 'var(--text-secondary)', fontSize: '.82rem' }}>{saveStatus}</p>
       <p aria-live="polite" style={{ marginTop: '1.25rem', padding: '.9rem', borderRadius: '10px', background: 'rgba(127,127,127,.12)' }}>{state.message}</p>
       {state.finished && (
         <div style={{ textAlign: 'center', marginTop: '1rem' }}>

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '../../app/context/AuthContext';
+import { loadCloudGameSave, writeCloudGameSave } from '../../lib/games/cloudGameSaves';
 import { readArcadeBest, writeArcadeBest } from '../../lib/games/arcadeRecords';
 import { awardAthleteExperience, loadAthleteRoster, saveAthleteRoster, trainAthleteAttribute } from '../../lib/games/athleteProgression';
 import { calculatePassWindow, createInitialGameState, getFieldGoalSuccessChance, resolveDefensivePlay, resolveKick, resolvePass, resolveRun } from '../../lib/games/gridironRushEngine';
@@ -38,6 +40,11 @@ const attributeLabel = player => {
 };
 
 export default function GridironRushGame() {
+  const { user, loading: authLoading } = useAuth();
+  const [saveStatus, setSaveStatus] = useState('Progress saved on this device');
+  const cloudReady = useRef(false);
+  const cloudRevision = useRef(0);
+  const cloudQueue = useRef(Promise.resolve());
   const [game, setGame] = useState(createInitialGameState);
   const [offensePlayers, setOffensePlayers] = useState(() => loadAthleteRoster('gridiron-rush-offense', OFFENSE));
   const [defensePlayers, setDefensePlayers] = useState(() => loadAthleteRoster('gridiron-rush-defense', DEFENSE));
@@ -79,6 +86,57 @@ export default function GridironRushGame() {
   const selectedReceiver = { ...targetInfo, routeRunning: Math.min(99, (targetInfo.routeRunning || 70) + routeSkillBonus) };
 
   useEffect(() => { setBestScore(readArcadeBest('gridiron-rush')); }, []);
+  useEffect(() => {
+    cloudReady.current = false;
+    if (authLoading) return undefined;
+    if (!user) {
+      setSaveStatus('Player development saved on this device · sign in to sync');
+      return undefined;
+    }
+    let active = true;
+    (async () => {
+      const localOffense = loadAthleteRoster('gridiron-rush-offense', OFFENSE);
+      const localDefense = loadAthleteRoster('gridiron-rush-defense', DEFENSE);
+      const localBest = readArcadeBest('gridiron-rush');
+      try {
+        const saved = await loadCloudGameSave('gridiron-rush');
+        if (!active) return;
+        if (saved) {
+          if (saved.schemaVersion !== 1 || saved.state?.schemaVersion !== 1 || !Array.isArray(saved.state.offensePlayers) || !Array.isArray(saved.state.defensePlayers)) {
+            setSaveStatus('Cloud progress version is newer · local progress preserved');
+            return;
+          }
+          cloudRevision.current = saved.revision;
+          setOffensePlayers(saved.state.offensePlayers);
+          setDefensePlayers(saved.state.defensePlayers);
+          setBestScore(Math.max(localBest, Number(saved.state.bestScore) || 0));
+          setSaveStatus('Account progress loaded');
+        } else {
+          const created = await writeCloudGameSave('gridiron-rush', { schemaVersion: 1, offensePlayers: localOffense, defensePlayers: localDefense, bestScore: localBest }, 0);
+          if (!active) return;
+          cloudRevision.current = created.revision;
+          setSaveStatus('Progress synced to your SportSmack account');
+        }
+        if (active) cloudReady.current = true;
+      } catch {
+        if (active) setSaveStatus('Cloud sync unavailable · local progress preserved');
+      }
+    })();
+    return () => { active = false; };
+  }, [user?.id, authLoading]);
+  useEffect(() => {
+    if (!user || !cloudReady.current) return undefined;
+    const timer = window.setTimeout(() => {
+      cloudQueue.current = cloudQueue.current.then(async () => {
+        const saved = await writeCloudGameSave('gridiron-rush', { schemaVersion: 1, offensePlayers, defensePlayers, bestScore }, cloudRevision.current);
+        cloudRevision.current = saved.revision;
+        setSaveStatus('Player development saved to your account');
+      }).catch(error => setSaveStatus(error.conflict
+        ? 'Progress changed on another device · reload before continuing'
+        : 'Cloud sync paused · local progress remains saved'));
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [offensePlayers, defensePlayers, bestScore, user?.id]);
   useEffect(() => { saveAthleteRoster('gridiron-rush-offense', offensePlayers); }, [offensePlayers]);
   useEffect(() => { saveAthleteRoster('gridiron-rush-defense', defensePlayers); }, [defensePlayers]);
   useEffect(() => {
@@ -218,6 +276,7 @@ export default function GridironRushGame() {
   return (
     <section ref={fieldRef} className="post-card gridiron-fullscreen-root" style={{ padding: fullscreen ? 'clamp(12px,2vw,24px)' : 'clamp(1rem, 3vw, 2rem)', overflow: fullscreen ? 'auto' : 'hidden', background: fullscreen ? '#081b13' : undefined, color: fullscreen ? '#f8fafc' : undefined }}>
       <style>{`.gridiron-fullscreen-root:fullscreen { width:100vw; height:100dvh; max-width:none; margin:0; border-radius:0; box-sizing:border-box; overflow:auto; background:#071a12; color:#f8fafc; } .gridiron-fullscreen-root:fullscreen .gridiron-field { height:min(60vh,760px) !important; min-height:420px !important; } .gridiron-fullscreen-root:fullscreen button,.gridiron-fullscreen-root:fullscreen select { touch-action:manipulation; }`}</style>
+      <p role="status" aria-live="polite" style={{ margin: '0 0 8px', color: 'var(--text-secondary)', fontSize: '.82rem' }}>{saveStatus}</p>
       <header style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
         <div><p style={{ color: 'var(--text-secondary)', margin: 0, letterSpacing: '.12em', fontWeight: 800 }}>SPORTSMACK GRIDIRON · ARCADE SEASON</p><h2 style={{ margin: '.2rem 0' }}>Gridiron Rush</h2><p style={{ margin: 0, color: 'var(--text-secondary)' }}>Pick your playmakers. Player ratings affect separation, catches, pressure, and blocking.</p></div>
         <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700 }}>CPU DIFFICULTY<select value={difficulty} onChange={e => setDifficulty(e.target.value)} style={{ padding: 8, borderRadius: 8 }}><option value="rookie">Rookie</option><option value="pro">Pro</option><option value="all-pro">All-Pro</option></select></label>
