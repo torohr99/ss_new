@@ -87,3 +87,29 @@ test('turns the ball over after a failed fourth down', () => {
   assert.equal(next.yardLine, 20);
   assert.equal(next.possession, 2);
 });
+
+
+test('elite receiver and quarterback ratings improve a difficult pass', () => {
+  const state = createInitialGameState();
+  const low = resolvePass(state, 'left', 0.3, {
+    quarterback: { armStrength: 65, accuracy: 65 },
+    receiver: { speed: 65, routeRunning: 65, catching: 65 },
+    defender: { coverage: 65 },
+    passProtection: { blocking: 65 }
+  });
+  const elite = resolvePass(state, 'left', 0.3, {
+    quarterback: { armStrength: 99, accuracy: 99 },
+    receiver: { speed: 99, routeRunning: 99, catching: 99 },
+    defender: { coverage: 65 },
+    passProtection: { blocking: 99 }
+  });
+  assert.ok(elite.yardLine > low.yardLine || elite.message.includes('Complete'));
+  assert.notEqual(elite.message, low.message);
+});
+
+test('running back speed, vision, strength, and offensive-line blocking improve rushing', () => {
+  const state = createInitialGameState();
+  const low = resolveRun(state, 'left', 0.5, { runningBack: { speed: 55, vision: 55, strength: 55 }, blockers: [{ blocking: 55 }] });
+  const elite = resolveRun(state, 'left', 0.5, { runningBack: { speed: 99, vision: 99, strength: 99 }, blockers: [{ blocking: 99 }] });
+  assert.ok(elite.yardLine > low.yardLine);
+});
