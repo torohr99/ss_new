@@ -61,7 +61,7 @@ test('franchise roster develops through weekly choices and offseason progression
   assert.equal(career.weeklyDecisions.length, 0);
 });
 
-test('weekly tactical game plans affect the team's match result and are recorded', () => {
+test('weekly tactical game plans change the match result and are recorded', () => {
   const base = createCareer({ seed: 777 });
   const balanced = advanceWeek(base, 'balanced', 'balanced');
   const defensive = advanceWeek(base, 'balanced', 'defensive');
