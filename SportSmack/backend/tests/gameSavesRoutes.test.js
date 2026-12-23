@@ -162,12 +162,12 @@ test('rejects unsupported games, malformed state, invalid schema, and oversized 
 
 test('limits active save slots and allows archived slots to be recreated', async () => {
   for (const slot of ['main', 'career-2', 'career-3']) {
-    const response = await request('/api/games/saves/football-franchise/' + slot, 'PUT', { expectedRevision: 0, state: gameState('football-franchise', { slot }) });
+    const response = await request('/api/games/saves/football-franchise/' + slot, 'PUT', { schemaVersion: 2, expectedRevision: 0, state: gameState('football-franchise', { slot }) });
     assert.equal(response.status, 201);
   }
-  assert.equal((await request('/api/games/saves/football-franchise/extra', 'PUT', { expectedRevision: 0, state: gameState('football-franchise') })).status, 409);
+  assert.equal((await request('/api/games/saves/football-franchise/extra', 'PUT', { schemaVersion: 2, expectedRevision: 0, state: gameState('football-franchise') })).status, 409);
   assert.equal((await request('/api/games/saves/football-franchise/career-2', 'DELETE')).status, 200);
-  const reused = await request('/api/games/saves/football-franchise/career-2', 'PUT', { expectedRevision: 0, state: gameState('football-franchise', { fresh: true }) });
+  const reused = await request('/api/games/saves/football-franchise/career-2', 'PUT', { schemaVersion: 2, expectedRevision: 0, state: gameState('football-franchise', { fresh: true }) });
   assert.equal(reused.status, 200);
   const reusedBody = await reused.json();
   assert.equal(reusedBody.save.revision, 2);
