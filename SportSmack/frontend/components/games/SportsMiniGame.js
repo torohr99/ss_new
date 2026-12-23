@@ -53,7 +53,7 @@ export default function SportsMiniGame({ game }) {
   const [questionSet, setQuestionSet] = useState(shuffleTrivia);
   const [meter, setMeter] = useState(0);
   const resultValue = game === 'basketball' || game === 'trivia' ? state.score : game === 'baseball' ? state.runs : state.goals;
-  const [bestResult, setBestResult] = useState(0);
+  const [bestResult, setBestResult] = useState(0);\n  const [opponentScore, setOpponentScore] = useState(0);\n  const [cpuMessage, setCpuMessage] = useState('The computer is ready. Make your move.');
   useEffect(() => { setBestResult(readArcadeBest(game)); }, [game]);
   const progress = game === 'basketball' ? state.shots / 10 : game === 'baseball' ? state.pitches / 12 : game === 'trivia' ? state.index / questionSet.length : state.shots / 5;
   useEffect(() => {
@@ -72,13 +72,13 @@ export default function SportsMiniGame({ game }) {
   };
   const action = fn => setState(current => fn(current));
 
-  const shootBasketball = (distance, lane) => action(current => playBasketballShot(current, distance, lane, Math.random(), meter));
+  const shootBasketball = (distance, lane) => {\n    action(current => playBasketballShot(current, distance, lane, Math.random(), meter));\n    const made = Math.random() < (distance === 'three' ? 0.34 : 0.48);\n    if (made) setOpponentScore(score => score + (distance === 'three' ? 3 : 2));\n    setCpuMessage(made ? 'CPU answered with a bucket. You need to keep pace!' : 'CPU missed its response. Take advantage.');\n  };
   const swing = zone => setState(current => {
     const next = playBaseballPitch(current, zone, current.pitchZone, Math.random());
     return next.finished ? next : { ...next, pitchZone: randomLane() };
   });
-  const penalty = direction => action(current => ({ ...takePenalty(current, direction, current.keeperDirection), keeperDirection: randomLane() }));
-  const hockey = (direction, power) => action(current => ({ ...takeHockeyShot(current, direction, current.keeperDirection, power), keeperDirection: randomLane() }));
+  const penalty = direction => {\n    action(current => ({ ...takePenalty(current, direction, current.keeperDirection), keeperDirection: randomLane() }));\n    setCpuMessage('The computer goalkeeper read your shot. Change your target next time.');\n  };
+  const hockey = (direction, power) => {\n    action(current => ({ ...takeHockeyShot(current, direction, current.keeperDirection, power), keeperDirection: randomLane() }));\n    setCpuMessage(power === 'slap' ? 'The goalie tracked the heavy shot. Mix in a quick release.' : 'The goalie is adjusting. Change your release point.');\n  };
   const trivia = index => {
     const question = questionSet[state.index];
     const result = answerTrivia(state, index, questionSet);
@@ -100,6 +100,12 @@ export default function SportsMiniGame({ game }) {
         </div>
       </div>
 
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: '.5rem', alignItems: 'center', marginTop: '1rem', padding: '.85rem', borderRadius: '12px', background: '#111c2b', color: '#fff', textAlign: 'center' }}>
+        <div><div style={{ fontSize: '.7rem', color: '#9fb3c8', fontWeight: 800 }}>YOU</div><strong style={{ fontSize: '1.35rem' }}>{game === 'baseball' ? state.runs : game === 'soccer' || game === 'hockey' ? state.goals : state.score}</strong></div>
+        <div style={{ fontSize: '.72rem', color: '#a9bacb', fontWeight: 900 }}>VS</div>
+        <div><div style={{ fontSize: '.7rem', color: '#9fb3c8', fontWeight: 800 }}>{game === 'baseball' ? 'CPU PITCHER' : game === 'soccer' || game === 'hockey' ? 'CPU GOALIE SAVES' : 'CPU'}</div><strong style={{ fontSize: '1.35rem' }}>{game === 'baseball' ? state.strikes + state.outs : game === 'soccer' || game === 'hockey' ? state.shots - state.goals : opponentScore}</strong></div>
+      </div>
+      <p style={{ margin: '.5rem 0 0', color: 'var(--text-secondary)', fontSize: '.85rem', textAlign: 'center' }}>{cpuMessage}</p>
       <div style={{ marginTop: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '.75rem', color: 'var(--text-secondary)', marginBottom: '.35rem' }}>
           <span>ROUND PROGRESS</span>
@@ -225,7 +231,7 @@ export default function SportsMiniGame({ game }) {
       <p aria-live="polite" style={{ marginTop: '1.25rem', padding: '.9rem', borderRadius: '10px', background: 'rgba(127,127,127,.12)' }}>{state.message}</p>
       {state.finished && (
         <div style={{ textAlign: 'center', marginTop: '1rem' }}>
-          <h3>{game === 'trivia' ? `Final score: ${state.score}` : game === 'basketball' ? `Final score: ${state.score} points` : game === 'baseball' ? `Final score: ${state.runs} runs` : `Shootout result: ${state.goals}/5`}</h3>
+          <h3>{game === 'trivia' ? `Final score: ${state.score} · CPU: ${opponentScore}` : game === 'basketball' ? `Final score: ${state.score} points · CPU: ${opponentScore}` : game === 'baseball' ? `Final score: ${state.runs} runs` : `Shootout result: ${state.goals}/5 · CPU goalie saves: ${state.shots - state.goals}`}</h3>
           <p style={{ color: 'var(--text-secondary)', margin: '.5rem 0 1rem' }}>Play again and beat your last result.</p>
           <button type="button" className="btn-primary" onClick={reset}>Play again</button>
         </div>
