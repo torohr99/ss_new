@@ -96,7 +96,7 @@ export default function SportsMiniGame({ game }) {
   const progress = game === 'basketball' ? state.shots / 10 : game === 'baseball' ? state.pitches / 12 : game === 'trivia' ? state.index / questionSet.length : state.shots / 5;
   useEffect(() => {
     if (state.finished) setBestResult(best => { const next = Math.max(best, resultValue); writeArcadeBest(game, next); return next; });
-  }, [state.finished, resultValue]);
+  }, [game, state.finished, resultValue]);
   useEffect(() => {
     if (game !== 'basketball' || state.finished) return undefined;
     const timer = setInterval(() => setMeter(value => value >= 96 ? 0 : value + 4), 60);
