@@ -1,15 +1,75 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../../app/context/AuthContext';
+import { loadCloudGameSave, writeCloudGameSave } from '../../lib/games/cloudGameSaves';
 import { createCareer, standingsFor, advanceWeek, playPlayoffRound, setPlayerStarter, startNextSeason, trainPlayerAttribute } from '../../lib/games/footballCareerEngine';
 
 export default function FootballCareerGame() {
+  const { user, loading: authLoading } = useAuth();
+  const [cloudReady, setCloudReady] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('Local save');
+  const cloudRevision = useRef(0);
+  const cloudWriteQueue = useRef(Promise.resolve());
   const [career, setCareer] = useState(() => { try { const saved = typeof window !== 'undefined' ? window.localStorage.getItem('sportsmack-football-career-v2') : null; const parsed = saved ? JSON.parse(saved) : null; if (parsed?.schemaVersion === 2 && parsed.rosters?.[parsed.userTeamId]?.some(player => player.attributes)) return parsed; } catch { /* recover with a fresh career */ } return createCareer(); });
   const [trainingAttribute, setTrainingAttribute] = useState('');
   const [error, setError] = useState('');
   const [focus, setFocus] = useState('balanced');
   const [gamePlan, setGamePlan] = useState('balanced');
   useEffect(() => { try { window.localStorage.setItem('sportsmack-football-career-v2', JSON.stringify(career)); } catch { setError('Career save unavailable in this browser.'); } }, [career]);
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user) {
+      setCloudReady(true);
+      setSaveStatus('Saved on this device · sign in to sync across devices');
+      return;
+    }
+    let active = true;
+    (async () => {
+      try {
+        const cloudSave = await loadCloudGameSave('football-franchise');
+        if (!active) return;
+        if (cloudSave) {
+          if (cloudSave.schemaVersion !== 2 || cloudSave.state?.schemaVersion !== 2) {
+            setSaveStatus('Cloud save needs an update · local copy preserved');
+            setCloudReady(true);
+            return;
+          }
+          cloudRevision.current = cloudSave.revision;
+          setCareer(cloudSave.state);
+          setSaveStatus('Cloud save loaded');
+        } else {
+          const initialSave = await writeCloudGameSave('football-franchise', career, 0);
+          if (!active) return;
+          cloudRevision.current = initialSave.revision;
+          setSaveStatus('Progress synced to your SportSmack account');
+        }
+        if (active) setCloudReady(true);
+      } catch (loadError) {
+        if (active) {
+          setSaveStatus('Cloud sync unavailable · local progress preserved');
+          setCloudReady(true);
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, [authLoading, user?.id]);
+
+  useEffect(() => {
+    if (!user || !cloudReady) return undefined;
+    const timer = window.setTimeout(() => {
+      cloudWriteQueue.current = cloudWriteQueue.current.then(async () => {
+        const saved = await writeCloudGameSave('football-franchise', career, cloudRevision.current);
+        cloudRevision.current = saved.revision;
+        setSaveStatus('All progress saved to your SportSmack account');
+      }).catch(error => {
+        setSaveStatus(error.conflict
+          ? 'Save conflict · another tab/device has newer progress. Reload before continuing.'
+          : 'Cloud sync paused · your local progress is still saved');
+      });
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [career, cloudReady, user?.id]);
   const standings = standingsFor(career);
   const teamName = id => career.teams.find(team => team.id === id)?.name || 'Unknown team';
   const act = action => {
@@ -32,6 +92,7 @@ export default function FootballCareerGame() {
         <div><p style={{ color: 'var(--text-secondary)', margin: 0 }}>FRANCHISE MODE</p><h2 style={{ margin: '.25rem 0' }}>Season {career.season}</h2><p style={{ color: 'var(--text-secondary)', margin: 0 }}>Your team: {teamName(career.userTeamId)}</p></div>
         <div><strong>{career.phase.replace('-', ' ').toUpperCase()}</strong><p style={{ color: 'var(--text-secondary)', margin: '.3rem 0' }}>{career.phase === 'regular-season' ? `Week ${career.week} · ${played}/56 games played` : career.phase === 'playoffs' ? 'Postseason' : `Champion: ${teamName(career.championId)}`}</p></div>
       </div>
+      <p role="status" aria-live="polite" style={{ margin: '0 0 .75rem', color: 'var(--text-secondary)', fontSize: '.85rem' }}>{saveStatus}</p>
 
       {canChooseTeam && <div style={{ marginTop: '1rem' }}>
         <label htmlFor="franchise-team" style={{ display: 'block', fontWeight: 700, marginBottom: '.4rem' }}>Choose your franchise</label>
