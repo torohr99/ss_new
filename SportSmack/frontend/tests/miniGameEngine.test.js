@@ -236,3 +236,12 @@ test('soccer tackling and positioning can win possession', () => {
   assert.equal(result.defensiveStops, 1);
   assert.ok(result.passAdvantage > 0);
 });
+
+
+test('failed aggressive baserunning retires the lead runner first', () => {
+  const result = advanceBaseRunners({ runs: 0, outs: 0, bases: { first: true, second: true, third: true } }, 'aggressive', 0.01, { speed: 65 });
+  assert.equal(result.outs, 1);
+  assert.equal(result.bases.third, false);
+  assert.equal(result.bases.first, true);
+  assert.equal(result.bases.second, true);
+});
