@@ -26,8 +26,6 @@ const DEFENSE = [
   { id: 'S2', name: 'CPU S', role: 'S', number: 32, x: 70, y: 29, level: 81, coverage: 83, speed: 82, tackling: 80 },
   { id: 'EDGE', name: 'CPU EDGE', role: 'EDGE', number: 90, x: 50, y: 68, level: 87, coverage: 55, speed: 84, tackling: 91 }
 ];
-const RECEIVERS = OFFENSE.filter(player => ['WR1', 'WR2', 'TE'].includes(player.id));
-const BLOCKERS = OFFENSE.filter(player => ['LT', 'LG', 'C', 'RG', 'RT'].includes(player.id));
 const buttonStyle = { minHeight: 52, borderRadius: 10, fontWeight: 800 };
 const avg = values => Math.round(values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length));
 const playerLevel = player => player.level || avg(Object.values(player).filter(value => typeof value === 'number' && value <= 99));
