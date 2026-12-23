@@ -64,7 +64,7 @@ const INITIAL = {
   baseball: { pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, bases: { first: false, second: false, third: false }, pitchZone: 'middle', finished: false, message: 'Read the pitch and pick a batting zone.' },
   soccer: { shots: 0, goals: 0, history: [], keeperDirection: 'middle', finished: false, message: 'Read the keeper, pick your corner, and finish.' },
   hockey: { shots: 0, goals: 0, history: [], keeperDirection: 'middle', finished: false, message: 'Read the goalie and pick your release.' },
-  trivia: { index: 0, score: 0, finished: false, message: 'Ten questions. 100 points for each correct answer.' }
+  trivia: { index: 0, score: 0, finished: false, message: 'Ten random questions from a 30-question sports bank. 100 points for each correct answer.' }
 };
 
 export default function SportsMiniGame({ game }) {
@@ -119,6 +119,9 @@ export default function SportsMiniGame({ game }) {
     const result = answerTrivia(state, index, questionSet);
     setLastTrivia({ question: question.question, correct: index === question.correct, correctAnswer: question.answers[question.correct], explanation: question.explanation });
     setState(result);
+    const cpuCorrect = Math.random() < 0.68;
+    if (cpuCorrect) setOpponentScore(score => score + 100);
+    setCpuMessage(cpuCorrect ? 'CPU got that one right too. Can you build a streak?' : 'CPU missed that question. You have the edge.');
   };
 
   return (
