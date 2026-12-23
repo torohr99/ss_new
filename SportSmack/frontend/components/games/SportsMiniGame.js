@@ -9,9 +9,11 @@ import {
   playBaseballPitch,
   playBasketballShot,
   resolveBaseballFielding,
+  resolveBasketballDefense,
   resolveBasketballDrive,
   resolveHockeyCheck,
   resolveHockeyPass,
+  resolveSoccerDefense,
   resolveSoccerPass,
   takeHockeyShot,
   takePenalty
@@ -140,7 +142,9 @@ export default function SportsMiniGame({ game }) {
   const cycleAthlete = () => { const index = roster.findIndex(player => player.id === athlete?.id); setAthleteId(roster[(index + 1) % roster.length]?.id || ''); };
   const trainSelectedAthlete = () => { if (!trainingAttribute || !athlete) return; setRoster(current => trainAthleteAttribute(current, athlete.id, trainingAttribute)); };
   const driveBasketball = lane => { setState(current => resolveBasketballDrive(current, lane, skillRoll(), athlete, { defense: 82 })); rewardAthlete(12); };
+  const defendBasketball = lane => { setState(current => resolveBasketballDefense(current, lane, skillRoll(), athlete, { shooting: 82 })); rewardAthlete(12); };
   const soccerPass = lane => { setState(current => resolveSoccerPass(current, lane, skillRoll(), athlete, { pace: 84 }, { tackling: 82 })); rewardAthlete(12); };
+  const soccerDefend = lane => { setState(current => resolveSoccerDefense(current, lane, skillRoll(), athlete, { pace: 84 })); rewardAthlete(12); };
   const hockeyPass = lane => { setState(current => resolveHockeyPass(current, lane, skillRoll(), athlete, { hands: 86 }, { stickChecking: 82 })); rewardAthlete(12); };
   const hockeyCheck = lane => { setState(current => resolveHockeyCheck(current, lane, skillRoll(), athlete, { balance: 78 })); rewardAthlete(12); };
   const baseballField = lane => { setState(current => resolveBaseballFielding(current, lane, skillRoll(), athlete, { speed: 82 })); rewardAthlete(12); };
@@ -268,7 +272,7 @@ export default function SportsMiniGame({ game }) {
             <div style={{ position: 'absolute', right: '18%', top: '50%', width: '34px', height: '5px', borderRadius: '5px', background: '#f97316', transform: 'translate(50%, -50%)' }} />
             <span aria-hidden="true" style={{ position: 'absolute', left: '50%', top: '50%', fontSize: '2.5rem', transform: 'translate(-50%, -50%)', filter: 'drop-shadow(0 3px 2px rgba(0,0,0,.3))' }}>🏀</span>
           </div>
-          <h3 style={{ textAlign: 'center' }}>Beat the defender, then shoot</h3><p style={{textAlign:'center',color:'var(--text-secondary)'}}>Create separation with a dribble move before releasing. Your speed and ball handling are tested against the defender.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>driveBasketball(d.id)}>DRIVE {d.label}</button>)}</div>
+          <h3 style={{ textAlign: 'center' }}>Beat the defender, then shoot</h3><p style={{textAlign:'center',color:'var(--text-secondary)'}}>Create separation with a dribble move before releasing. Your speed and ball handling are tested against the defender.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:8}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>driveBasketball(d.id)}>DRIVE {d.label}</button>)}</div><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>defendBasketball(d.id)}>CONTEST {d.label}</button>)}</div>
           <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Time your shot when the marker enters the green zone. Two-pointers are safer; threes are worth more. The center lane adds a small accuracy bonus.</p>
           <div aria-label={`Shot timing: ${meter} percent`} style={{ position: 'relative', height: '18px', borderRadius: '999px', background: 'linear-gradient(90deg, #b45309 0%, #b45309 30%, #16a34a 42%, #16a34a 58%, #b45309 70%, #b45309 100%)', margin: '0 auto 1rem', maxWidth: '520px', overflow: 'hidden' }}>
             <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${meter}%`, width: '4px', background: '#fff', boxShadow: '0 0 8px #fff', transform: 'translateX(-50%)' }} />
@@ -301,7 +305,7 @@ export default function SportsMiniGame({ game }) {
       {game === 'soccer' && !state.finished && (
         <div style={{ marginTop: '1.5rem' }}>
           <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">🥅</div>
-          <h3 style={{ textAlign: 'center' }}>Build the attack · then finish</h3><p style={{textAlign:'center',color:'var(--text-secondary)'}}>Move the ball with a pass into space before choosing your penalty finish.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>soccerPass(d.id)}>PASS {d.label}</button>)}</div>
+          <h3 style={{ textAlign: 'center' }}>Build the attack · then finish</h3><p style={{textAlign:'center',color:'var(--text-secondary)'}}>Move the ball with a pass into space before choosing your penalty finish.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:8}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>soccerPass(d.id)}>PASS {d.label}</button>)}</div><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>soccerDefend(d.id)}>TACKLE {d.label}</button>)}</div>
           <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Five kicks. Read the keeper's early commitment and shoot for the opposite side.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
             {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => penalty(d.id)} aria-label={`Shoot ${d.label.toLowerCase()}`} style={{ minHeight: '72px' }}>{d.label}<br />SHOOT</button>)}
