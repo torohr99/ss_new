@@ -6,7 +6,7 @@ function playBasketballShot(state, distance, lane, roll = Math.random(), timing 
   }
   if (state.finished) return state;
   const timingBonus = timing >= 42 && timing <= 58 ? 0.22 : timing >= 30 && timing <= 70 ? 0 : -0.18;
-  const skillBonus = ((Number(skills.shooting) || 65) - 65) / 220 + ((Number(skills.release) || 65) - 65) / 350;
+  const skillBonus = ((Number(skills.shooting) || 65) - 65) / 220 + ((Number(skills.release) || 65) - 65) / 350 + (Number(state.driveAdvantage) || 0);
   const successChance = Math.max(0.05, Math.min(0.98, (distance === 'two' ? 0.72 : 0.42) + (lane === 'middle' ? 0.05 : 0) + timingBonus + skillBonus));
   const made = roll < successChance;
   const shots = state.shots + 1;
@@ -20,6 +20,7 @@ function playBasketballShot(state, distance, lane, roll = Math.random(), timing 
     history: [...(state.history || []), made],
     made,
     finished: shots >= 10,
+    driveAdvantage: 0,
     message: made ? `BUCKET! +${distance === 'three' ? 3 : 2} points.` : 'Off the rim. Reset and get the next one.'
   };
 }
@@ -87,6 +88,7 @@ function takePenalty(state, direction, keeperDirection, roll = Math.random(), sk
     goals,
     history: [...(state.history || []), goal],
     finished: shots >= 5,
+    passAdvantage: 0,
     message: goal ? 'GOAL! Pick your spot and bury it.' : 'SAVED! The keeper guessed correctly.'
   };
 }
@@ -99,7 +101,8 @@ function takeHockeyShot(state, direction, goalieDirection, power = 'wrist', roll
   if (!Number.isFinite(roll) || roll < 0 || roll > 1) throw new TypeError('Choose a valid shot.');
   const accuracy = ((Number(skills.accuracy) || 65) - 65) / 260;
   const powerBonus = power === 'slap' ? ((Number(skills.power) || 65) - 65) / 320 : 0;
-  const goal = roll < Math.max(.04, Math.min(.96, (direction === goalieDirection ? (power === 'slap' ? 0.28 : 0.1) : (power === 'slap' ? 0.72 : 0.84)) + accuracy + powerBonus));
+  const checkBonus = Number(state.checkAdvantage) || 0;
+  const goal = roll < Math.max(.04, Math.min(.96, (direction === goalieDirection ? (power === 'slap' ? 0.28 : 0.1) : (power === 'slap' ? 0.72 : 0.84)) + accuracy + powerBonus + checkBonus));
   const shots = state.shots + 1;
   const goals = state.goals + (goal ? 1 : 0);
   return {
@@ -107,6 +110,7 @@ function takeHockeyShot(state, direction, goalieDirection, power = 'wrist', roll
     goals,
     history: [...(state.history || []), goal],
     finished: shots >= 5,
+    checkAdvantage: 0,
     message: goal ? 'LIGHT THE LAMP! What a finish.' : 'Glove save! The goalie shuts the door.'
   };
 }
@@ -128,4 +132,39 @@ function answerTrivia(state, answerIndex, questions) {
   };
 }
 
-module.exports = { answerTrivia, playBaseballPitch, playBasketballShot, takeHockeyShot, takePenalty };
+function resolveBasketballDrive(state, lane, roll = Math.random(), athlete = {}, defender = {}) {
+  if (!LANES.includes(lane)) throw new TypeError('Choose a valid driving lane.');
+  const speed = Number(athlete.speed) || 65; const handle = Number(athlete.handling) || 65; const defense = Number(defender.defense) || 75;
+  const advantage = Math.max(-.12, Math.min(.18, (speed - 65) / 260 + (handle - 65) / 300 - (defense - 70) / 380 + (roll < .5 ? .02 : -.02)));
+  return { ...state, driveAdvantage: advantage, message: advantage > .06 ? 'You beat the on-ball defender off the dribble. A clean shooting window is developing.' : advantage < -.04 ? 'The defender cuts off the lane. Reset your feet or move the ball.' : 'You create a small driving angle. The help defender is rotating.' };
+}
+
+function advanceBaseRunners(state, aggressiveness = 'safe', roll = Math.random(), athlete = {}) {
+  if (!['safe', 'aggressive'].includes(aggressiveness)) throw new TypeError('Choose safe or aggressive baserunning.');
+  const bases = state.bases || { first: false, second: false, third: false };
+  const occupied = ['first','second','third'].filter(base => bases[base]);
+  if (!occupied.length) return { ...state, message: 'No runners on base to advance.' };
+  const speed = Number(athlete.speed) || 65; const risk = aggressiveness === 'aggressive' ? .28 - (speed - 65) / 400 : .06 - (speed - 65) / 700;
+  if (roll < Math.max(.02, risk)) return { ...state, outs: Math.min(3, state.outs + 1), bases: { ...bases, [occupied[0]]: false }, finished: state.outs + 1 >= 3, message: 'The defense throws out your lead runner trying to take the extra base.' };
+  const next = { first: false, second: false, third: false }; let runs = 0;
+  occupied.forEach(base => { const destination = base === 'first' ? 'second' : base === 'second' ? 'third' : 'home'; if (destination === 'home') runs += 1; else next[destination] = true; });
+  return { ...state, runs: state.runs + runs, bases: next, message: aggressiveness === 'aggressive' ? 'Aggressive baserunning! Your runners take the extra base.' : 'Runners advance safely on the read.' };
+}
+
+function resolveSoccerPass(state, lane, roll = Math.random(), passer = {}, receiver = {}, defender = {}) {
+  if (!LANES.includes(lane)) throw new TypeError('Choose a passing lane.');
+  const passing = Number(passer.passing) || 65; const pace = Number(receiver.pace) || 65; const tackling = Number(defender.tackling) || 70;
+  const successChance = Math.max(.2, Math.min(.95, .64 + (passing - 65) / 220 + (pace - 65) / 400 - (tackling - 65) / 280));
+  const success = roll < successChance;
+  return { ...state, passAdvantage: success ? .1 : -.08, message: success ? 'Sharp pass into the ' + lane + ' channel. Your attacker receives in stride.' : 'The defender reads the passing lane and intercepts. Recover your shape.' };
+}
+
+function resolveHockeyCheck(state, lane, roll = Math.random(), skater = {}, opponent = {}) {
+  if (!LANES.includes(lane)) throw new TypeError('Choose a checking lane.');
+  const strength = Number(skater.checking) || 65; const balance = Number(opponent.balance) || 70;
+  const successChance = Math.max(.15, Math.min(.92, .58 + (strength - 65) / 220 - (balance - 70) / 260));
+  const success = roll < successChance;
+  return { ...state, checkAdvantage: success ? .12 : -.05, message: success ? 'Clean body check in the ' + lane + ' lane. You recover possession and create a shooting chance.' : 'The opponent absorbs the check and keeps the puck. Stay disciplined.' };
+}
+
+module.exports = { advanceBaseRunners, answerTrivia, playBaseballPitch, playBasketballShot, resolveBasketballDrive, resolveHockeyCheck, resolveSoccerPass, takeHockeyShot, takePenalty };
