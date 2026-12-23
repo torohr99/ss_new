@@ -82,6 +82,11 @@ jobs:
       - name: Check users routes
         run: node --check routes/users.js
 
+      - name: Check team league resolution and saved-team fallback
+        run: |
+          node --check services/teamLeagueResolver.js
+          npm run test:team-league-resolver
+
       - name: Check posts routes
         run: node --check routes/posts.js
 

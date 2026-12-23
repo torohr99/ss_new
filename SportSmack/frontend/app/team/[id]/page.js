@@ -14,20 +14,29 @@ export default function TeamPage({ params }) {
   const [error, setError] = useState('');
   const [isFollowing, setIsFollowing] = useState(false);
   
-  const initialCollegeSport = searchParams.get('collegeSport') || 'ncaam';
+  const initialCollegeSport = searchParams.get('collegeSport') || '';
   const [collegeSport, setCollegeSport] = useState(initialCollegeSport);
 
   useEffect(() => {
     const fetchTeam = async () => {
       setLoading(true);
       try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/teams/${id}?collegeSport=${collegeSport}`, {
+        const collegeSportQuery = collegeSport
+          ? `?collegeSport=${encodeURIComponent(collegeSport)}`
+          : '';
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/teams/${id}${collegeSportQuery}`, {
           credentials: 'include'
         });
         if (res.ok) {
           const data = await res.json();
           setTeam(data);
           setIsFollowing(data.isFollowing);
+          // When a generic college team is opened without an explicit
+          // competition, let the API resolve the correct ESPN league first,
+          // then synchronize the tabs to the resolved competition.
+          if (data.sport === 'College' && !collegeSport && data.leagueKey) {
+            setCollegeSport(data.leagueKey);
+          }
         } else {
           setError('Team not found');
         }
@@ -47,7 +56,10 @@ export default function TeamPage({ params }) {
 
     try {
       const method = originalState ? 'DELETE' : 'POST';
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/teams/${id}/follow?collegeSport=${collegeSport}`, {
+      const collegeSportQuery = collegeSport
+        ? `?collegeSport=${encodeURIComponent(collegeSport)}`
+        : '';
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/teams/${id}/follow${collegeSportQuery}`, {
         method,
         credentials: 'include'
       });
@@ -192,7 +204,7 @@ export default function TeamPage({ params }) {
             {renderGameCard("Next Game", team.schedule.nextGame)}
           </div>
           
-          <TeamCalendar allGames={team.schedule.allGames} />
+          <TeamCalendar allGames={team.schedule.allGames} league={team.leagueKey} />
         </>
       )}
 
