@@ -30,6 +30,7 @@ model User {
   reportsMade     Report[]             @relation("ReportsMade")
   reportsResolved Report[]             @relation("ReportsResolved")
   teams           UserTeam[]
+  gameSaves       GameSave[]
   posts           Post[]
   likes           Like[]
   comments        Comment[]
