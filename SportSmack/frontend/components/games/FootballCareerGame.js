@@ -6,6 +6,10 @@ import { loadCloudGameSave, writeCloudGameSave } from '../../lib/games/cloudGame
 import { createCareer, standingsFor, advanceWeek, playPlayoffRound, setPlayerStarter, startNextSeason, trainPlayerAttribute } from '../../lib/games/footballCareerEngine';
 
 export default function FootballCareerGame() {
+  const [fullscreen, setFullscreen] = useState(false);
+  const careerRootRef = useRef(null);
+  const toggleFullscreen = async () => { if (!careerRootRef.current) return; try { if (document.fullscreenElement) await document.exitFullscreen(); else await careerRootRef.current.requestFullscreen(); } catch { /* Keep regular layout available. */ } };
+  useEffect(() => { const update = () => setFullscreen(Boolean(document.fullscreenElement)); document.addEventListener('fullscreenchange', update); return () => document.removeEventListener('fullscreenchange', update); }, []);
   const { user, loading: authLoading } = useAuth();
   const [cloudReady, setCloudReady] = useState(false);
   const [cloudWritable, setCloudWritable] = useState(false);
@@ -93,7 +97,8 @@ export default function FootballCareerGame() {
   const startFresh = () => setCareer(createCareer({ seed: Date.now() >>> 0, teamId: career.userTeamId }));
 
   return (
-    <section className="post-card" style={{ padding: 'clamp(1rem, 3vw, 2rem)' }}>
+    <section ref={careerRootRef} className="post-card" style={{ padding: 'clamp(1rem, 3vw, 2rem)', ...(fullscreen ? { width:'100vw',height:'100dvh',overflow:'auto',boxSizing:'border-box',borderRadius:0 } : {}) }}>
+      <div style={{display:'flex',justifyContent:'flex-end',marginBottom:8}}><button type="button" className="btn-secondary" onClick={toggleFullscreen}>{fullscreen?'Exit fullscreen':'⛶ Franchise fullscreen'}</button></div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
         <div><p style={{ color: 'var(--text-secondary)', margin: 0 }}>FRANCHISE MODE</p><h2 style={{ margin: '.25rem 0' }}>Season {career.season}</h2><p style={{ color: 'var(--text-secondary)', margin: 0 }}>Your team: {teamName(career.userTeamId)}</p></div>
         <div><strong>{career.phase.replace('-', ' ').toUpperCase()}</strong><p style={{ color: 'var(--text-secondary)', margin: '.3rem 0' }}>{career.phase === 'regular-season' ? `Week ${career.week} · ${played}/56 games played` : career.phase === 'playoffs' ? 'Postseason' : `Champion: ${teamName(career.championId)}`}</p></div>
