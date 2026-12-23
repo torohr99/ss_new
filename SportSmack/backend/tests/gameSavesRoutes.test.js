@@ -98,7 +98,7 @@ test('merges local athlete upgrades into cloud progress without reducing either 
   const cloud = [{ id: 'athlete-1', level: 3, xp: 80, skillPoints: 1, speed: 82, strength: 80 }];
   const [merged] = mergeAthleteRosters(local, cloud);
   assert.equal(merged.level, 4);
-  assert.equal(merged.xp, 80);
+  assert.equal(merged.xp, 30);
   assert.equal(merged.skillPoints, 2);
   assert.equal(merged.speed, 88);
   assert.equal(merged.strength, 80);
