@@ -95,12 +95,32 @@ router.put('/saves/:gameKey/:slotKey', writeLimiter, async (req, res) => {
     const existing = await prisma.gameSave.findFirst({ where });
     if (!existing) {
       if (expectedRevision !== 0) return res.status(409).json({ error: 'Save does not exist at the expected revision.', conflict: true, currentRevision: null });
-      const activeCount = await prisma.gameSave.count({ where: { userId: req.user.id, gameKey, archivedAt: null } });
-      if (activeCount >= MAX_ACTIVE_SAVES_PER_GAME) return res.status(409).json({ error: 'This game already has three active save slots. Archive one before creating another.' });
-      const created = await prisma.gameSave.create({
-        data: { userId: req.user.id, gameKey, slotKey, schemaVersion, revision: 1, state, stateBytes }
-      });
-      return res.status(201).json({ save: serializeSave(created) });
+      const creation = await prisma.$transaction(async tx => {
+        const concurrentActive = await tx.gameSave.findFirst({ where });
+        if (concurrentActive) return { conflict: true, currentRevision: concurrentActive.revision };
+        const archived = await tx.gameSave.findFirst({
+          where: { userId: req.user.id, gameKey, slotKey, archivedAt: { not: null } }
+        });
+        const activeCount = await tx.gameSave.count({ where: { userId: req.user.id, gameKey, archivedAt: null } });
+        if (activeCount >= MAX_ACTIVE_SAVES_PER_GAME) return { limit: true };
+        if (archived) {
+          const reactivated = await tx.gameSave.updateMany({
+            where: { id: archived.id, archivedAt: { not: null } },
+            data: { schemaVersion, revision: archived.revision + 1, state, stateBytes, archivedAt: null }
+          });
+          if (reactivated.count !== 1) return { conflict: true, currentRevision: archived.revision };
+          return { save: await tx.gameSave.findFirst({ where }), reactivated: true };
+        }
+        return {
+          save: await tx.gameSave.create({
+            data: { userId: req.user.id, gameKey, slotKey, schemaVersion, revision: 1, state, stateBytes }
+          }),
+          reactivated: false
+        };
+      }, { isolationLevel: 'Serializable' });
+      if (creation.conflict) return res.status(409).json({ error: 'This save changed in another request. Reload before continuing.', conflict: true, currentRevision: creation.currentRevision ?? null });
+      if (creation.limit) return res.status(409).json({ error: 'This game already has three active save slots. Archive one before creating another.' });
+      return res.status(creation.reactivated ? 200 : 201).json({ save: serializeSave(creation.save) });
     }
 
     if (existing.revision !== expectedRevision) {
@@ -117,7 +137,7 @@ router.put('/saves/:gameKey/:slotKey', writeLimiter, async (req, res) => {
     const saved = await prisma.gameSave.findFirst({ where });
     return res.json({ save: serializeSave(saved) });
   } catch (error) {
-    if (error?.code === 'P2002') return res.status(409).json({ error: 'A save slot was created in another request. Reload your saves.', conflict: true });
+    if (error?.code === 'P2002' || error?.code === 'P2034') return res.status(409).json({ error: 'A save changed in another request. Reload your saves.', conflict: true });
     console.error('Game save write failed:', safeErrorMetadata(error));
     return res.status(500).json({ error: 'Unable to save game progress.' });
   }
