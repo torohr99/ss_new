@@ -172,7 +172,7 @@ test('limits active save slots and allows archived slots to be recreated', async
   const reusedBody = await reused.json();
   assert.equal(reusedBody.save.revision, 2);
   assert.equal(reusedBody.save.state.fresh, true);
-  assert.equal((await request('/api/games/saves/football-franchise/extra', 'PUT', { expectedRevision: 0, state: gameState('football-franchise') })).status, 409);
+  assert.equal((await request('/api/games/saves/football-franchise/extra', 'PUT', { schemaVersion: 2, expectedRevision: 0, state: gameState('football-franchise') })).status, 409);
 });
 
 test('lists only the authenticated user active saves', async () => {
