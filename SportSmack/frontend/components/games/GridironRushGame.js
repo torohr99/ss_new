@@ -50,6 +50,12 @@ export default function GridironRushGame() {
   const receivers = offenseRoster.filter(player => ['WR1','WR2','TE'].includes(player.id));
   const blockers = offenseRoster.filter(player => ['LT','LG','C','RG','RT'].includes(player.id));
   const [playType, setPlayType] = useState('pass');
+  const [routes, setRoutes] = useState({ WR1: 'slant', WR2: 'go', TE: 'out' });
+  const [formation, setFormation] = useState('spread');
+  const [runConcept, setRunConcept] = useState('inside');
+  const [animationType, setAnimationType] = useState('pass');
+  const [animationTarget, setAnimationTarget] = useState('WR1');
+  const [animationRoutes, setAnimationRoutes] = useState({ WR1: 'slant', WR2: 'go', TE: 'out' });
   const [target, setTarget] = useState('WR1');
   const [opponentScore, setOpponentScore] = useState(0);
   const [lastPlay, setLastPlay] = useState('Choose a play. Select a receiver directly on the field.');
@@ -69,7 +75,8 @@ export default function GridironRushGame() {
   const downLabel = ['1ST', '2ND', '3RD', '4TH'][game.down - 1];
   const coverage = useMemo(() => ['Cover 2', 'Man coverage', 'Blitz', 'Zone shell'][(game.plays + driveNumber * 3) % 4], [game.plays, driveNumber]);
   const selectedDefender = defenseMode ? (defenseRoster.find(player => player.id === selectedDefenderId) || defenseRoster[2]) : coverage === 'Blitz' ? defenseRoster[6] : target === 'WR1' ? defenseRoster[0] : target === 'WR2' ? defenseRoster[1] : defenseRoster[3];
-  const selectedReceiver = targetInfo;
+  const routeSkillBonus = ({ slant: 6, go: 4, out: 5, post: 2, curl: 3, drag: 5 })[routes[target]] || 0;
+  const selectedReceiver = { ...targetInfo, routeRunning: Math.min(99, (targetInfo.routeRunning || 70) + routeSkillBonus) };
 
   useEffect(() => { setBestScore(readArcadeBest('gridiron-rush')); }, []);
   useEffect(() => { saveAthleteRoster('gridiron-rush-offense', offensePlayers); }, [offensePlayers]);
@@ -109,8 +116,10 @@ export default function GridironRushGame() {
     const roll = Math.max(0, Math.min(.999, Math.random() - (coverage === 'Blitz' ? .08 : 0)));
     const quarterback = offenseRoster.find(player => player.id === 'QB');
     const runningBack = offenseRoster.find(player => player.id === 'RB');
+    const selectedRunLane = runConcept === 'outside-left' ? 'left' : runConcept === 'outside-right' ? 'right' : runConcept === 'counter' ? (lane === 'left' ? 'right' : lane === 'right' ? 'left' : 'middle') : runConcept === 'power' ? 'middle' : lane;
+    setAnimationType(playType); setAnimationTarget(target); setAnimationRoutes({ ...routes });
     const next = playType === 'run'
-      ? resolveRun(game, lane, roll, { runningBack, blockers, defenders: defenseRoster })
+      ? resolveRun(game, selectedRunLane, roll, { runningBack, blockers, defenders: defenseRoster })
       : resolvePass(game, lane, Math.max(0, Math.min(.999, roll - defenseRead)), {
         quarterback, receiver: selectedReceiver, defender: selectedDefender,
         blockers, passProtection: blockers[Math.floor(Math.random() * blockers.length)], throwDepth,
@@ -122,9 +131,10 @@ export default function GridironRushGame() {
     setOffensePlayers(current => current.map(player => ['LT','LG','C','RG','RT'].includes(player.id) ? awardAthleteExperience([player], player.id, 5)[0] : player));
   };
 
-  const kick = () => finishPlay(resolveKick(game, Math.random(), { kickAccuracy: 82 }));
+  const kick = () => { setAnimationType('kick'); finishPlay(resolveKick(game, Math.random(), { kickAccuracy: 82 })); };
   const runDefensiveRep = lane => {
     const defender = DEFENSE.find(player => player.id === selectedDefenderId) || DEFENSE[2];
+    setAnimationType('defense');
     const result = resolveDefensivePlay(defenseStats, lane, Math.random(), { defender, runner: { name: 'CPU tailback', speed: 84, strength: 82 }, blockers });
     setDefensePlayers(current => awardAthleteExperience(current, defender.id, 24));
     setDefenseStats(result);
@@ -145,7 +155,7 @@ export default function GridironRushGame() {
     setOpponentScore(0);
     setDriveNumber(1);
     setPlayType('pass');
-    setTarget('WR1');
+    setTarget('WR1'); setRoutes({ WR1:'slant', WR2:'go', TE:'out' }); setFormation('spread'); setRunConcept('inside'); setAnimationType('pass'); setAnimationTarget('WR1');
     setThrowDepth('standard'); setDefenseMode(false); setDefenseStats({ defensiveStops: 0, defensiveYardsAllowed: 0 });
     setGameOver(false);
     setLastPlay('Kickoff! You control the offense. The computer controls the defense.');
@@ -160,16 +170,29 @@ export default function GridironRushGame() {
     }
   };
 
+  const routeDestination = (player, routeSet = routes) => {
+    const route = routeSet[player.id] || (player.id === 'TE' ? 'out' : 'go');
+    const side = player.id === 'WR1' ? -1 : 1;
+    const startX = formation === 'bunch' ? ({ WR1: 27, WR2: 36, TE: 64 }[player.id] || player.x) : formation === 'trips' ? ({ WR1: 72, WR2: 82, TE: 90 }[player.id] || player.x) : player.x;
+    if (route === 'go') return { x: startX, y: 12 };
+    if (route === 'slant') return { x: Math.max(7, Math.min(93, startX + side * 24)), y: 31 };
+    if (route === 'out') return { x: player.id === 'WR1' ? 5 : 95, y: 44 };
+    if (route === 'post') return { x: player.id === 'WR1' ? 64 : 36, y: 23 };
+    if (route === 'curl') return { x: startX + side * 5, y: 49 };
+    return { x: player.id === 'WR1' ? 60 : 40, y: 63 };
+  };
   const fieldPlayer = (player, defense = false) => {
     const selected = defense ? (defenseMode && player.id === selectedDefenderId) : (!defenseMode && player.id === target && playType === 'pass');
     const isBlocker = !defense && blockers.some(item => item.id === player.id);
     const progress = playAnimation ? playFrame / 12 : 0;
-    const pursuitX = defenseMode || playType === 'run' ? 50 : targetInfo.x;
-    const pursuitY = defenseMode || playType === 'run' ? 59 : 39;
+    const selectedRouteEnd = routeDestination(targetInfo, animationRoutes);
+    const pursuitX = defenseMode || animationType === 'run' || playType === 'run' ? 50 : selectedRouteEnd.x;
+    const pursuitY = defenseMode || animationType === 'run' || playType === 'run' ? 59 : selectedRouteEnd.y;
     const moving = progress > 0 && (defense || isBlocker || ['RB', 'WR1', 'WR2', 'TE'].includes(player.id));
-    const routeX = player.id === 'WR1' ? 18 : player.id === 'WR2' ? 82 : player.id === 'TE' ? 74 : 50;
-    const x = defense ? player.x + (pursuitX - player.x) * progress * (player.role === 'EDGE' ? .62 : .42) : isBlocker ? player.x + (player.x < 50 ? 2 : -2) * progress : player.id === 'RB' ? player.x + (progress * (target === 'WR1' ? -4 : 4)) : ['WR1','WR2','TE'].includes(player.id) ? player.x + (routeX - player.x) * progress : player.x;
-    const y = defense ? player.y + (pursuitY - player.y) * progress * (player.role === 'EDGE' ? .8 : .55) : isBlocker ? player.y - progress * 8 : player.id === 'RB' ? player.y - progress * 31 : ['WR1','WR2','TE'].includes(player.id) ? player.y - progress * (player.id === 'TE' ? 25 : 38) : player.y;
+    const routeEnd = routeDestination(player, animationRoutes);
+    const formationX = formation === 'bunch' ? ({ WR1: 27, WR2: 36, TE: 64 }[player.id] || player.x) : formation === 'trips' ? ({ WR1: 72, WR2: 82, TE: 90 }[player.id] || player.x) : player.x;
+    const x = defense ? player.x + (pursuitX - player.x) * progress * (player.role === 'EDGE' ? .82 : .68) : isBlocker ? player.x + (player.x < 50 ? 3 : -3) * progress : player.id === 'RB' ? player.x + (progress * (target === 'WR1' ? -4 : 4)) : ['WR1','WR2','TE'].includes(player.id) ? formationX + (routeEnd.x - formationX) * progress : player.x;
+    const y = defense ? player.y + (pursuitY - player.y) * progress * (player.role === 'EDGE' ? .9 : .72) : isBlocker ? player.y - progress * 9 : player.id === 'RB' ? player.y - progress * 31 : ['WR1','WR2','TE'].includes(player.id) ? player.y + (routeEnd.y - player.y) * progress : player.y;
     return (
       <button key={player.id} type="button" onClick={() => {
         if (defense) { if (defenseMode) setSelectedDefenderId(player.id); return; }
@@ -178,21 +201,22 @@ export default function GridironRushGame() {
         else if (receivers.some(receiver => receiver.id === player.id)) { setPlayType('pass'); setTarget(player.id); }
       }} aria-label={`${player.name}, ${player.role}, level ${playerLevel(player)}`} aria-pressed={selected} title={`${player.name} · Level ${playerLevel(player)} · ${attributeLabel(player)}`} style={{
         position: 'absolute', left: `${x}%`, top: `${y}%`, transform: 'translate(-50%,-50%)',
-        width: (defenseMode ? !defense : defense) ? 38 : isBlocker ? 42 : 54, minHeight: (defenseMode ? !defense : defense) ? 38 : isBlocker ? 42 : 54,
-        borderRadius: (defenseMode ? !defense : defense) ? '50%' : 12, display: 'grid', placeItems: 'center', gap: 0,
-        color: (defenseMode ? !defense : defense) ? '#fff' : '#10251a', background: (defenseMode ? !defense : defense) ? '#dc4c4c' : selected ? '#fde047' : defense ? '#16a34a' : '#f8fafc',
-        border: selected ? '3px solid #facc15' : (defenseMode ? !defense : defense) ? '2px solid #7f1d1d' : '2px solid #d6a63a',
-        boxShadow: selected ? '0 0 0 5px rgba(250,204,21,.28),0 3px 8px #0008' : '0 2px 6px #0008',
-        zIndex: moving ? 8 : 3, cursor: (defenseMode ? defense : !defense) && !isBlocker ? 'pointer' : 'default',
-        fontWeight: 900, fontSize: defense ? 10 : 11, padding: 2, lineHeight: 1.05,
-        animation: moving ? 'gridironMove .85s ease-out' : 'none'
-      }}>{(defenseMode ? !defense : defense) ? <><span>{player.number}</span><small>{player.role} · L{playerLevel(player)}</small>{selected && <small>USER</small>}</> : <><span style={{ fontSize: 11 }}>{player.number} · {player.role}</span><strong style={{ fontSize: 12 }}>L{playerLevel(player)}</strong><small>{player.name.split(' ').slice(-1)[0]}</small></>}</button>
+        width: 42, height: 58, minHeight: 58, padding: 0, border: 0, background: 'transparent', display: 'grid', placeItems: 'center', zIndex: moving ? 8 : 3,
+        cursor: (defenseMode ? defense : !defense) && !isBlocker ? 'pointer' : 'default', filter: selected ? 'drop-shadow(0 0 7px #fde047)' : 'drop-shadow(0 2px 3px #0009)',
+        transition: 'left 75ms linear, top 75ms linear, filter 150ms ease', animation: moving ? 'gridironRun .45s ease-in-out infinite alternate' : 'none'
+      }}>
+        <svg viewBox="0 0 48 64" width="46" height="60" role="img" aria-label={`${player.role} number ${player.number}`}>
+          <ellipse cx="24" cy="59" rx="13" ry="3" fill="#06140d" opacity=".45"/><path d="M17 43L13 56L19 58L24 47L29 58L35 56L31 43Z" fill="#18202b" stroke="#d1d5db" strokeWidth="1"/><path d="M15 54L10 59L20 60L23 57L27 60L38 59L33 54" fill="#111827" stroke="#e5e7eb" strokeWidth="1"/>
+          <path d="M12 23Q24 16 36 23L34 44Q24 50 14 44Z" fill={defense ? '#c92f3d' : '#f4f7fb'} stroke={selected ? '#facc15' : '#172033'} strokeWidth="2"/><path d="M12 25L5 37L10 40L18 31M36 25L43 37L38 40L30 31" fill="none" stroke={defense ? '#a91f30' : '#d8a77e'} strokeWidth="5" strokeLinecap="round"/>
+          <path d="M15 23Q24 13 33 23L32 28L16 28Z" fill={defense ? '#991b2b' : '#1d4ed8'} stroke="#111827" strokeWidth="1.5"/><circle cx="24" cy="15" r="8" fill="#e8b994" stroke="#172033" strokeWidth="1.5"/><path d="M16 13Q16 4 24 4Q33 4 32 14L29 12L19 12Z" fill={defense ? '#991b2b' : '#1d4ed8'} stroke="#111827" strokeWidth="1.5"/><path d="M17 15Q24 18 31 15" stroke="#f8fafc" strokeWidth="2.5" fill="none"/><text x="24" y="39" textAnchor="middle" fontSize="10" fontWeight="900" fill={defense ? '#fff' : '#14213d'}>{player.number}</text>{selected && <circle cx="24" cy="31" r="22" fill="none" stroke="#fde047" strokeWidth="2" strokeDasharray="3 2"/>}
+        </svg><span style={{ position: 'absolute', top: -5, left: '50%', transform: 'translateX(-50%)', fontSize: 9, fontWeight: 900, color: '#fff', whiteSpace: 'nowrap', textShadow: '0 1px 3px #000,0 0 3px #000' }}>{player.role} · L{playerLevel(player)}</span>
+      </button>
     );
   };
 
   return (
-    <section className="post-card" style={{ padding: 'clamp(1rem, 3vw, 2rem)', overflow: 'hidden' }}>
-      <style>{`@keyframes gridironMove { 0% { transform: translate(-50%,-50%) scale(1); } 45% { filter: brightness(1.35); } 100% { transform: translate(-50%,-50%) scale(1.02); } }`}</style>
+    <section ref={fieldRef} className="post-card gridiron-fullscreen-root" style={{ padding: fullscreen ? 'clamp(12px,2vw,24px)' : 'clamp(1rem, 3vw, 2rem)', overflow: fullscreen ? 'auto' : 'hidden', background: fullscreen ? '#081b13' : undefined, color: fullscreen ? '#f8fafc' : undefined }}>
+      <style>{`.gridiron-fullscreen-root:fullscreen { width:100vw; height:100dvh; max-width:none; margin:0; border-radius:0; box-sizing:border-box; overflow:auto; background:#071a12; color:#f8fafc; } .gridiron-fullscreen-root:fullscreen .gridiron-field { height:min(60vh,760px) !important; min-height:420px !important; } .gridiron-fullscreen-root:fullscreen button,.gridiron-fullscreen-root:fullscreen select { touch-action:manipulation; }`}</style>
       <header style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
         <div><p style={{ color: 'var(--text-secondary)', margin: 0, letterSpacing: '.12em', fontWeight: 800 }}>SPORTSMACK GRIDIRON · ARCADE SEASON</p><h2 style={{ margin: '.2rem 0' }}>Gridiron Rush</h2><p style={{ margin: 0, color: 'var(--text-secondary)' }}>Pick your playmakers. Player ratings affect separation, catches, pressure, and blocking.</p></div>
         <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700 }}>CPU DIFFICULTY<select value={difficulty} onChange={e => setDifficulty(e.target.value)} style={{ padding: 8, borderRadius: 8 }}><option value="rookie">Rookie</option><option value="pro">Pro</option><option value="all-pro">All-Pro</option></select></label>
@@ -204,9 +228,9 @@ export default function GridironRushGame() {
         <div><small style={{ color: '#9fb3c8' }}>CPU</small><div style={{ fontSize: 27, fontWeight: 900 }}>{opponentScore}</div></div>
       </div>
 
-      <div ref={fieldRef} style={{ background: '#0d281b', padding: fullscreen ? 18 : 0, borderRadius: 16, marginTop: 14 }}>
+      <div style={{ background: '#0d281b', padding: fullscreen ? 8 : 0, borderRadius: 16, marginTop: 14 }}>
         {fullscreen && <div style={{ color: '#fff', padding: '0 0 10px', fontWeight: 900 }}>GRIDIRON RUSH · FULL FIELD VIEW</div>}
-        <div aria-label="Interactive football field with clickable offensive players and visible computer defenders" style={{
+        <div className="gridiron-field" aria-label="Interactive football field with clickable offensive players and visible computer defenders" style={{
           position: 'relative', width: '100%', minHeight: fullscreen ? '78vh' : 'min(68vw, 570px)', height: fullscreen ? '78vh' : 'min(68vw, 570px)',
           borderRadius: 14, overflow: 'hidden', border: '3px solid #d8e6d7', backgroundColor: '#176b3c',
           backgroundImage: 'repeating-linear-gradient(0deg, transparent 0, transparent 9.3%, rgba(255,255,255,.16) 9.3%, rgba(255,255,255,.16) 9.8%), repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0, rgba(255,255,255,.06) 9.5%, transparent 9.5%, transparent 19%)'
@@ -218,13 +242,13 @@ export default function GridironRushGame() {
           <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${Math.min(99, game.yardLine + game.yardsToGo)}%`, borderLeft: '3px solid #facc15' }} />
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
             <path d="M50 83 Q50 65 50 50" stroke="#facc15" strokeWidth="1.2" strokeDasharray="2 2" fill="none"/>
-            <path d="M14 75 Q12 47 31 35" stroke="#dbeafe" strokeWidth="1" strokeDasharray="2 2" fill="none"/>
-            <path d="M86 75 Q88 47 69 35" stroke="#dbeafe" strokeWidth="1" strokeDasharray="2 2" fill="none"/>
-            <path d="M68 80 Q72 60 79 55" stroke="#dbeafe" strokeWidth="1" strokeDasharray="2 2" fill="none"/>
+            {receivers.map(receiver => { const end = routeDestination(receiver, animationRoutes); const sx = formation === 'bunch' ? ({ WR1: 27, WR2: 36, TE: 64 }[receiver.id] || receiver.x) : formation === 'trips' ? ({ WR1: 72, WR2: 82, TE: 90 }[receiver.id] || receiver.x) : receiver.x; return <path key={receiver.id} d={`M${sx} 75 Q${(sx + end.x) / 2} ${Math.max(8,end.y - 8)} ${end.x} ${end.y}`} stroke={receiver.id === target ? '#fde047' : '#dbeafe'} strokeWidth={receiver.id === target ? '1.5' : '1'} strokeDasharray="2 2" fill="none" opacity=".9"/>; })}
+            <path d="M14 48 Q30 43 39 55 M86 48 Q70 43 61 55" stroke="#fecaca" strokeWidth="1.4" strokeDasharray="2 2" fill="none"/>
             <path d="M14 48 Q30 43 39 55 M86 48 Q70 43 61 55" stroke="#fecaca" strokeWidth="1.4" strokeDasharray="2 2" fill="none"/>
           </svg>
           {offenseRoster.map(player => fieldPlayer(player))}
           {defenseRoster.map(player => fieldPlayer(player, true))}
+          {(() => { const p = playAnimation ? playFrame / 12 : 0; const from = animationType === 'run' ? { x: 50, y: 91 } : animationType === 'defense' ? { x: 50, y: 60 } : { x: 50, y: 79 }; const end = routeDestination(receivers.find(item => item.id === animationTarget) || receivers[0], animationRoutes); const to = animationType === 'run' || animationType === 'defense' ? { x: 50, y: 34 } : end; const x = from.x + (to.x - from.x) * p; const y = from.y + (to.y - from.y) * p - (animationType === 'pass' ? Math.sin(p * Math.PI) * 19 : 0); return <div aria-label="Football in play" style={{ position:'absolute',left:`${x}%`,top:`${y}%`,transform:'translate(-50%,-50%) rotate(-25deg)',width:25,height:15,borderRadius:'50%',background:'#9a4b20',border:'2px solid #f6d4a4',boxShadow:'0 2px 5px #0009',zIndex:12,transition:'left 75ms linear,top 75ms linear' }}><span style={{ position:'absolute',left:8,top:5,width:8,borderTop:'2px dashed #fff' }}/></div>; })()}
           <div style={{ position: 'absolute', left: 8, bottom: 8, color: 'white', fontSize: 11, fontWeight: 900, textShadow: '0 1px 3px #000' }}>WHITE = OFFENSE · CLICK RB OR RECEIVER</div>
           <div style={{ position: 'absolute', right: 8, bottom: 8, color: '#fee2e2', fontSize: 11, fontWeight: 900, textShadow: '0 1px 3px #000' }}>RED = CPU DEFENSE</div>
         </div>
@@ -250,10 +274,14 @@ export default function GridironRushGame() {
       </div>
 
       {defenseMode && <div style={{ padding: 12, borderRadius: 12, background: 'rgba(34,197,94,.1)', marginBottom: 12 }}><strong>DEFENSIVE DRIVE · CONTROL {selectedDefender.name}</strong><p style={{ margin: '.3rem 0', color: 'var(--text-secondary)' }}>Stops: {defenseStats.defensiveStops} · Yards allowed: {defenseStats.defensiveYardsAllowed} · Selected defender: L{selectedDefender.level} · SPD {selectedDefender.speed} · TKL {selectedDefender.tackling}</p><div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8 }}>{['left','middle','right'].map(lane => <button type="button" key={lane} className="btn-primary" onClick={() => runDefensiveRep(lane)} style={buttonStyle}>READ {lane.toUpperCase()}<small style={{display:'block'}}>RUN FIT</small></button>)}</div></div>}
-      {!defenseMode && playType === 'pass' && game.status !== 'touchdown' && !gameOver && <div style={{ padding: 12, borderRadius: 12, background: 'rgba(127,127,127,.1)', marginBottom: 12 }}>
-        <strong>Choose your receiver · click a player above or on the field</strong><div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8, marginTop: 8 }}>
+      {!defenseMode && game.status !== 'touchdown' && !gameOver && <div style={{ padding: 12, borderRadius: 12, background: 'rgba(127,127,127,.1)', marginBottom: 12 }}>
+        <strong>CALL THE PLAY · customize before every snap</strong><div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:8,marginTop:8 }}>
+          <label style={{display:'grid',gap:4,fontWeight:800,fontSize:12}}>FORMATION<select value={formation} onChange={event=>setFormation(event.target.value)} style={{padding:8,borderRadius:8}}><option value="spread">Spread · balanced</option><option value="bunch">Bunch · tight receivers</option><option value="trips">Trips · overload right</option></select></label>
+          {playType === 'run' ? <label style={{display:'grid',gap:4,fontWeight:800,fontSize:12}}>RUN CONCEPT<select value={runConcept} onChange={event=>setRunConcept(event.target.value)} style={{padding:8,borderRadius:8}}><option value="inside">Inside zone</option><option value="power">Power · downhill</option><option value="outside-left">Outside zone left</option><option value="outside-right">Outside zone right</option><option value="counter">Counter · misdirection</option></select></label> : receivers.map(receiver=><label key={receiver.id} style={{display:'grid',gap:4,fontWeight:800,fontSize:12}}>{receiver.role} ROUTE<select value={routes[receiver.id]||'go'} onChange={event=>setRoutes(current=>({...current,[receiver.id]:event.target.value}))} style={{padding:8,borderRadius:8}}><option value="slant">Slant</option><option value="go">Go / streak</option><option value="out">Out</option><option value="post">Post</option><option value="curl">Curl</option><option value="drag">Drag / cross</option></select></label>)}
+        </div>
+        {playType === 'pass' && <strong style={{display:'block',marginTop:10}}>Choose your receiver · click a player above or on the field</strong>}{playType === 'pass' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8, marginTop: 8 }}>
           {receivers.map(receiver => <button type="button" key={receiver.id} onClick={() => setTarget(receiver.id)} aria-pressed={target === receiver.id} className={target === receiver.id ? 'btn-primary' : 'btn-secondary'} style={{ minHeight: 66, padding: 6 }}><strong>{receiver.name}</strong><small style={{ display: 'block' }}>L{playerLevel(receiver)} · {receiver.routeRunning} route · {receiver.catching} catch</small></button>)}
-        </div><label style={{display:'inline-grid',gap:4,marginTop:8,fontWeight:700}}>THROW DEPTH<select value={throwDepth} onChange={event => setThrowDepth(event.target.value)} style={{padding:6,borderRadius:8}}><option value="quick">Quick · safer, shorter</option><option value="standard">Standard · balanced</option><option value="deep">Deep · longer, riskier</option></select></label><small style={{ color: 'var(--text-secondary)', display:'block', marginTop:6 }}>Coverage: {coverage}. Matchup: {targetInfo.name} vs {selectedDefender.role} (L{selectedDefender.level}). Pass window: {calculatePassWindow({receiver:selectedReceiver,defender:selectedDefender,passProtection:BLOCKERS[2]},coverage).window}; protection: {calculatePassWindow({receiver:selectedReceiver,defender:selectedDefender,passProtection:BLOCKERS[2]},coverage).pressure}.</small>
+        </div><label style={{display:'inline-grid',gap:4,marginTop:8,fontWeight:700}}>THROW DEPTH<select value={throwDepth} onChange={event => setThrowDepth(event.target.value)} style={{padding:6,borderRadius:8}}><option value="quick">Quick · safer, shorter</option><option value="standard">Standard · balanced</option><option value="deep">Deep · longer, riskier</option></select></label><small style={{ color: 'var(--text-secondary)', display:'block', marginTop:6 }}>Coverage: {coverage}. Matchup: {targetInfo.name} vs {selectedDefender.role} (L{selectedDefender.level}). Pass window: {calculatePassWindow({receiver:selectedReceiver,defender:selectedDefender,passProtection:blockers[2]},coverage).window}; protection: {calculatePassWindow({receiver:selectedReceiver,defender:selectedDefender,passProtection:blockers[2]},coverage).pressure}.</small>
       </div>}
 
       {!defenseMode && playType === 'kick' && game.down === 4 && game.status !== 'touchdown' && !gameOver ? <button type="button" className="btn-primary" onClick={kick} style={{ width: '100%', ...buttonStyle }}>Attempt {117 - game.yardLine}-yard field goal · {Math.round(getFieldGoalSuccessChance(game.yardLine, { kickAccuracy: 82 }) * 100)}% estimated chance</button> : (
