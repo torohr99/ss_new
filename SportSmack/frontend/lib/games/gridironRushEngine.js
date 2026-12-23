@@ -14,11 +14,16 @@ function resolveRun(state, lane, randomValue = Math.random(), personnel = {}) {
   const roll = Math.max(0, Math.min(0.999999, Number(randomValue)));
   const back = personnel.runningBack || {};
   const blockers = Array.isArray(personnel.blockers) ? personnel.blockers : [];
+  const defenders = Array.isArray(personnel.defenders) ? personnel.defenders : [];
   const blocking = blockers.length ? blockers.reduce((sum, p) => sum + rating(p, 'blocking'), 0) / blockers.length : 65;
+  const defensiveSpeed = defenders.length ? defenders.reduce((sum, p) => sum + rating(p, 'speed'), 0) / defenders.length : 65;
+  const defensiveTackling = defenders.length ? defenders.reduce((sum, p) => sum + rating(p, 'tackling'), 0) / defenders.length : 65;
+  const pursuitPenalty = Math.round((defensiveSpeed - 65) / 24) + Math.round((defensiveTackling - 65) / 26);
   const laneBonus = lane === 'middle' ? -1 : 1;
-  const gain = roll < Math.max(.035, .12 - ability(back, 'vision') * .22 - ability(back, 'strength') * .12)
+  const stuffedChance = Math.max(.025, Math.min(.55, .12 - ability(back, 'vision') * .22 - ability(back, 'strength') * .12 + (defensiveTackling - 65) / 300 + (defensiveSpeed - 65) / 360 - (blocking - 65) / 320));
+  const gain = roll < stuffedChance
     ? 0
-    : Math.max(1, Math.floor(roll * (13 + rating(back, 'speed') / 13)) + laneBonus + Math.round((blocking - 65) / 18) + Math.round((rating(back, 'vision') - 65) / 16));
+    : Math.max(1, Math.floor(roll * (13 + rating(back, 'speed') / 13)) + laneBonus + Math.round((blocking - 65) / 18) + Math.round((rating(back, 'vision') - 65) / 16) + Math.round((rating(back, 'strength') - 65) / 30) - pursuitPenalty);
   const nextYardLine = state.yardLine + gain;
   const plays = state.plays + 1;
   if (nextYardLine >= 100) return { ...state, yardLine: 100, score: state.score + 7, plays, status: 'touchdown', message: 'TOUCHDOWN! The back found daylight behind the line.' };
@@ -35,10 +40,12 @@ function resolvePass(state, lane, randomValue = Math.random(), personnel = {}) {
   const receiver = personnel.receiver || {};
   const defender = personnel.defender || {};
   const blocker = personnel.passProtection || {};
+  const blockers = Array.isArray(personnel.blockers) ? personnel.blockers : [];
+  const lineProtection = blockers.length ? blockers.reduce((sum, player) => sum + rating(player, 'blocking'), 0) / blockers.length : rating(blocker, 'blocking', 65);
   const throwDepth = personnel.throwDepth || 'standard';
   const depthFactor = throwDepth === 'quick' ? .9 : throwDepth === 'deep' ? 1.2 : 1;
   const windowBonus = personnel.receiverWindow === true ? .08 : 0;
-  const protection = rating(blocker, 'blocking', 65);
+  const protection = lineProtection;
   const pressure = Math.max(0, (72 - protection) / 180);
   const blockerHelp = Math.max(0, (protection - 65) / 260);
   const arm = ability(qb, 'armStrength');
