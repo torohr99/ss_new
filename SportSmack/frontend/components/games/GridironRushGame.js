@@ -147,10 +147,12 @@ export default function GridironRushGame() {
     const selected = defense ? (defenseMode && player.id === selectedDefenderId) : (!defenseMode && player.id === target && playType === 'pass');
     const isBlocker = !defense && BLOCKERS.some(item => item.id === player.id);
     const progress = playAnimation ? playFrame / 12 : 0;
+    const pursuitX = playType === 'run' ? 50 : targetInfo.x;
+    const pursuitY = playType === 'run' ? 59 : 39;
     const moving = progress > 0 && (defense || isBlocker || ['RB', 'WR1', 'WR2', 'TE'].includes(player.id));
     const routeX = player.id === 'WR1' ? 18 : player.id === 'WR2' ? 82 : player.id === 'TE' ? 74 : 50;
-    const x = defense ? player.x + (player.x < 50 ? 1 : -1) * progress * (player.role === 'EDGE' ? 10 : 5) : isBlocker ? player.x + (player.x < 50 ? 2 : -2) * progress : player.id === 'RB' ? player.x + (progress * (target === 'WR1' ? -4 : 4)) : ['WR1','WR2','TE'].includes(player.id) ? player.x + (routeX - player.x) * progress : player.x;
-    const y = defense ? player.y + progress * (player.role === 'EDGE' ? 10 : 18) : isBlocker ? player.y - progress * 2 : player.id === 'RB' ? player.y - progress * 31 : ['WR1','WR2','TE'].includes(player.id) ? player.y - progress * (player.id === 'TE' ? 25 : 38) : player.y;
+    const x = defense ? player.x + (pursuitX - player.x) * progress * (player.role === 'EDGE' ? .62 : .42) : isBlocker ? player.x + (player.x < 50 ? 2 : -2) * progress : player.id === 'RB' ? player.x + (progress * (target === 'WR1' ? -4 : 4)) : ['WR1','WR2','TE'].includes(player.id) ? player.x + (routeX - player.x) * progress : player.x;
+    const y = defense ? player.y + (pursuitY - player.y) * progress * (player.role === 'EDGE' ? .8 : .55) : isBlocker ? player.y - progress * 8 : player.id === 'RB' ? player.y - progress * 31 : ['WR1','WR2','TE'].includes(player.id) ? player.y - progress * (player.id === 'TE' ? 25 : 38) : player.y;
     return (
       <button key={player.id} type="button" onClick={() => {
         if (defense) { if (defenseMode) setSelectedDefenderId(player.id); return; }
@@ -164,7 +166,7 @@ export default function GridironRushGame() {
         color: (defenseMode ? !defense : defense) ? '#fff' : '#10251a', background: (defenseMode ? !defense : defense) ? '#dc4c4c' : selected ? '#fde047' : defense ? '#16a34a' : '#f8fafc',
         border: selected ? '3px solid #facc15' : (defenseMode ? !defense : defense) ? '2px solid #7f1d1d' : '2px solid #d6a63a',
         boxShadow: selected ? '0 0 0 5px rgba(250,204,21,.28),0 3px 8px #0008' : '0 2px 6px #0008',
-        zIndex: moving ? 8 : 3, cursor: defense ? 'default' : isBlocker ? 'default' : 'pointer',
+        zIndex: moving ? 8 : 3, cursor: (defenseMode ? defense : !defense) && !isBlocker ? 'pointer' : 'default',
         fontWeight: 900, fontSize: defense ? 10 : 11, padding: 2, lineHeight: 1.05,
         animation: moving ? 'gridironMove .85s ease-out' : 'none'
       }}>{(defenseMode ? !defense : defense) ? <><span>{player.number}</span><small>{player.role}</small>{selected && <small>USER</small>}</> : <><span style={{ fontSize: 11 }}>{player.number} · {player.role}</span><strong style={{ fontSize: 12 }}>L{playerLevel(player)}</strong><small>{player.name.split(' ').slice(-1)[0]}</small></>}</button>
@@ -221,9 +223,9 @@ export default function GridironRushGame() {
       </div>
       <div style={{ display: 'flex', gap: 8, margin: '12px 0', flexWrap: 'wrap' }}>
         <button type="button" className={defenseMode ? 'btn-primary' : 'btn-secondary'} onClick={() => setDefenseMode(value => !value)} style={{ ...buttonStyle, flex: '1 1 160px' }}>{defenseMode ? '🛡️ DEFENSE CONTROL ON' : '🛡️ PLAY DEFENSE'}</button>
-        <button type="button" className={playType === 'pass' ? 'btn-primary' : 'btn-secondary'} onClick={() => setPlayType('pass')} style={{ ...buttonStyle, flex: 1 }}>🏈 PASS PLAY</button>
-        <button type="button" className={playType === 'run' ? 'btn-primary' : 'btn-secondary'} onClick={() => setPlayType('run')} style={{ ...buttonStyle, flex: 1 }}>💨 RUN PLAY</button>
-        {game.down === 4 && <button type="button" className="btn-secondary" onClick={() => setPlayType('kick')} style={{ ...buttonStyle, flex: 1 }}>🦵 KICK</button>}
+        <button type="button" disabled={defenseMode} className={playType === 'pass' ? 'btn-primary' : 'btn-secondary'} onClick={() => setPlayType('pass')} style={{ ...buttonStyle, flex: 1 }}>🏈 PASS PLAY</button>
+        <button type="button" disabled={defenseMode} className={playType === 'run' ? 'btn-primary' : 'btn-secondary'} onClick={() => setPlayType('run')} style={{ ...buttonStyle, flex: 1 }}>💨 RUN PLAY</button>
+        {game.down === 4 && !defenseMode && <button type="button" className="btn-secondary" onClick={() => setPlayType('kick')} style={{ ...buttonStyle, flex: 1 }}>🦵 KICK</button>}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 8, margin: '12px 0' }}>
@@ -234,7 +236,7 @@ export default function GridironRushGame() {
       {!defenseMode && playType === 'pass' && game.status !== 'touchdown' && !gameOver && <div style={{ padding: 12, borderRadius: 12, background: 'rgba(127,127,127,.1)', marginBottom: 12 }}>
         <strong>Choose your receiver · click a player above or on the field</strong><div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8, marginTop: 8 }}>
           {RECEIVERS.map(receiver => <button type="button" key={receiver.id} onClick={() => setTarget(receiver.id)} aria-pressed={target === receiver.id} className={target === receiver.id ? 'btn-primary' : 'btn-secondary'} style={{ minHeight: 66, padding: 6 }}><strong>{receiver.name}</strong><small style={{ display: 'block' }}>L{playerLevel(receiver)} · {receiver.routeRunning} route · {receiver.catching} catch</small></button>)}
-        </div><label style={{display:'inline-grid',gap:4,marginTop:8,fontWeight:700}}>THROW DEPTH<select value={throwDepth} onChange={event => setThrowDepth(event.target.value)} style={{padding:6,borderRadius:8}}><option value="quick">Quick · safer, shorter</option><option value="standard">Standard · balanced</option><option value="deep">Deep · longer, riskier</option></select></label><small style={{ color: 'var(--text-secondary)', display:'block', marginTop:6 }}>Coverage: {coverage}. Matchup: {targetInfo.name} vs {selectedDefender.role} (L{selectedDefender.level}).</small>
+        </div><label style={{display:'inline-grid',gap:4,marginTop:8,fontWeight:700}}>THROW DEPTH<select value={throwDepth} onChange={event => setThrowDepth(event.target.value)} style={{padding:6,borderRadius:8}}><option value="quick">Quick · safer, shorter</option><option value="standard">Standard · balanced</option><option value="deep">Deep · longer, riskier</option></select></label><small style={{ color: 'var(--text-secondary)', display:'block', marginTop:6 }}>Coverage: {coverage}. Matchup: {targetInfo.name} vs {selectedDefender.role} (L{selectedDefender.level}). Pass window: {calculatePassWindow({receiver:selectedReceiver,defender:selectedDefender,passProtection:BLOCKERS[2]},coverage).window}; protection: {calculatePassWindow({receiver:selectedReceiver,defender:selectedDefender,passProtection:BLOCKERS[2]},coverage).pressure}.</small>
       </div>}
 
       {!defenseMode && playType === 'kick' && game.down === 4 && game.status !== 'touchdown' && !gameOver ? <button type="button" className="btn-primary" onClick={kick} style={{ width: '100%', ...buttonStyle }}>Attempt {117 - game.yardLine}-yard field goal · {Math.round(getFieldGoalSuccessChance(game.yardLine, { kickAccuracy: 82 }) * 100)}% estimated chance</button> : (
