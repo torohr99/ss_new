@@ -138,7 +138,7 @@ test('rejects stale writes instead of silently overwriting a newer save', async 
   assert.equal(response.status, 409);
   assert.equal(body.conflict, true);
   assert.equal(body.currentRevision, 1);
-  assert.equal(rows[0].state.score, 10);
+  assert.equal(rows[0].state.bestScore, 10);
 });
 
 test('save ownership is enforced on list, read, update, and archive', async () => {
@@ -149,14 +149,14 @@ test('save ownership is enforced on list, read, update, and archive', async () =
   assert.equal((await request('/api/games/saves/basketball/main')).status, 404);
   assert.equal((await request('/api/games/saves/basketball/main', 'PUT', { expectedRevision: 1, state: gameState('basketball', { bestResult: 99 }) })).status, 409);
   assert.equal((await request('/api/games/saves/basketball/main', 'DELETE')).status, 404);
-  assert.equal(rows[0].state.wins, 3);
+  assert.equal(rows[0].state.bestResult, 3);
 });
 
 test('rejects unsupported games, malformed state, invalid schema, and oversized saves', async () => {
   assert.equal((await request('/api/games/saves/unknown/main', 'PUT', { expectedRevision: 0, state: {} })).status, 400);
   assert.equal((await request('/api/games/saves/football-franchise/main', 'PUT', { expectedRevision: 0, schemaVersion: 0, state: {} })).status, 400);
   assert.equal((await request('/api/games/saves/football-franchise/main', 'PUT', { expectedRevision: 0, state: [] })).status, 400);
-  assert.equal((await request('/api/games/saves/football-franchise/main', 'PUT', { expectedRevision: 0, state: gameState('football-franchise', { payload: 'x'.repeat(66 * 1024) }) })).status, 413);
+  assert.equal((await request('/api/games/saves/football-franchise/main', 'PUT', { schemaVersion: 2, expectedRevision: 0, state: gameState('football-franchise', { payload: 'x'.repeat(66 * 1024) }) })).status, 413);
   assert.equal(rows.length, 0);
 });
 
@@ -172,7 +172,7 @@ test('limits active save slots and allows archived slots to be recreated', async
   const reusedBody = await reused.json();
   assert.equal(reusedBody.save.revision, 2);
   assert.equal(reusedBody.save.state.fresh, true);
-  assert.equal((await request('/api/games/saves/football-franchise/extra', 'PUT', { expectedRevision: 0, state: {} })).status, 409);
+  assert.equal((await request('/api/games/saves/football-franchise/extra', 'PUT', { expectedRevision: 0, state: gameState('football-franchise') })).status, 409);
 });
 
 test('lists only the authenticated user active saves', async () => {
@@ -181,5 +181,5 @@ test('lists only the authenticated user active saves', async () => {
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.saves.length, 1);
-  assert.equal(body.saves[0].state.level, 4);
+  assert.equal(body.saves[0].state.bestResult, 4);
 });
