@@ -76,6 +76,8 @@ export default function SportsMiniGame({ game }) {
   const [bestResult, setBestResult] = useState(0);
   const [opponentScore, setOpponentScore] = useState(0);
   const [cpuMessage, setCpuMessage] = useState('The computer is ready. Make your move.');
+  const [difficulty, setDifficulty] = useState('pro');
+  const skillRoll = () => Math.max(0, Math.min(0.999999, Math.random() + (difficulty === 'rookie' ? -0.15 : difficulty === 'all-star' ? 0.12 : 0)));
   useEffect(() => { setBestResult(readArcadeBest(game)); }, [game]);
   const progress = game === 'basketball' ? state.shots / 10 : game === 'baseball' ? state.pitches / 12 : game === 'trivia' ? state.index / questionSet.length : state.shots / 5;
   useEffect(() => {
@@ -97,21 +99,21 @@ export default function SportsMiniGame({ game }) {
   const action = fn => setState(current => fn(current));
 
   const shootBasketball = (distance, lane) => {
-    action(current => playBasketballShot(current, distance, lane, Math.random(), meter));
-    const made = Math.random() < (distance === 'three' ? 0.34 : 0.48);
+    action(current => playBasketballShot(current, distance, lane, skillRoll(), meter));
+    const made = Math.random() < (difficulty === 'rookie' ? 0.32 : difficulty === 'all-star' ? 0.58 : 0.45);
     if (made) setOpponentScore(score => score + (distance === 'three' ? 3 : 2));
     setCpuMessage(made ? 'CPU answered with a bucket. You need to keep pace!' : 'CPU missed its response. Take advantage.');
   };
   const swing = zone => setState(current => {
-    const next = playBaseballPitch(current, zone, current.pitchZone, Math.random());
+    const next = playBaseballPitch(current, zone, current.pitchZone, skillRoll());
     return next.finished ? next : { ...next, pitchZone: randomLane() };
   });
   const penalty = direction => {
-    action(current => ({ ...takePenalty(current, direction, current.keeperDirection), keeperDirection: randomLane() }));
+    action(current => ({ ...takePenalty(current, direction, current.keeperDirection, skillRoll()), keeperDirection: randomLane() }));
     setCpuMessage('The computer goalkeeper read your shot. Change your target next time.');
   };
   const hockey = (direction, power) => {
-    action(current => ({ ...takeHockeyShot(current, direction, current.keeperDirection, power), keeperDirection: randomLane() }));
+    action(current => ({ ...takeHockeyShot(current, direction, current.keeperDirection, power, skillRoll()), keeperDirection: randomLane() }));
     setCpuMessage(power === 'slap' ? 'The goalie tracked the heavy shot. Mix in a quick release.' : 'The goalie is adjusting. Change your release point.');
   };
   const trivia = index => {
@@ -119,7 +121,7 @@ export default function SportsMiniGame({ game }) {
     const result = answerTrivia(state, index, questionSet);
     setLastTrivia({ question: question.question, correct: index === question.correct, correctAnswer: question.answers[question.correct], explanation: question.explanation });
     setState(result);
-    const cpuCorrect = Math.random() < 0.68;
+    const cpuCorrect = Math.random() < (difficulty === 'rookie' ? 0.48 : difficulty === 'all-star' ? 0.86 : 0.68);
     if (cpuCorrect) setOpponentScore(score => score + 100);
     setCpuMessage(cpuCorrect ? 'CPU got that one right too. Can you build a streak?' : 'CPU missed that question. You have the edge.');
   };
@@ -131,10 +133,13 @@ export default function SportsMiniGame({ game }) {
           <p style={{ color: 'var(--text-secondary)', margin: 0 }}>SPORTSMACK ARCADE</p>
           <h2 style={{ margin: '.2rem 0' }}>{({ basketball: 'Court Kings', baseball: 'Diamond Duel', soccer: 'Matchday Mayhem', hockey: 'Breakaway Blitz', trivia: 'Sports IQ' })[game]}</h2>
         </div>
-        <div style={{ textAlign: 'right' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
+          <label style={{ display: 'grid', gap: '.2rem', fontSize: '.7rem', color: 'var(--text-secondary)', fontWeight: 800 }}>CPU LEVEL<select value={difficulty} onChange={event => setDifficulty(event.target.value)} style={{ padding: '.45rem', borderRadius: 8 }}><option value="rookie">Rookie</option><option value="pro">Pro</option><option value="all-star">All-Star</option></select></label>
+          <div style={{ textAlign: 'right' }}>
           <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/${questionSet.length}` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
           <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '.2rem' }}>BEST THIS VISIT: {bestResult}{game === 'basketball' || game === 'trivia' ? ' PTS' : game === 'baseball' ? ' RUNS' : ' GOALS'}</div>
           {game === 'basketball' && <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem' }}>ROUND BEST STREAK: {state.bestStreak || 0}</div>}
+          </div>
         </div>
       </div>
 
