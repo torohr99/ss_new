@@ -154,3 +154,36 @@ test('mini games reject invalid choices', () => {
   assert.throws(() => playBasketballShot({ shots: 0, score: 0, finished: false }, 'four', 'left'), TypeError);
   assert.throws(() => takePenalty({ shots: 0, goals: 0, finished: false }, 'up', 'left'), TypeError);
 });
+
+
+test('higher-rated basketball shooters gain a measurable accuracy advantage', () => {
+  const state = { shots: 0, score: 0, finished: false };
+  const ordinary = playBasketballShot(state, 'three', 'left', 0.9, 50, { shooting: 65, release: 65 });
+  const elite = playBasketballShot(state, 'three', 'left', 0.9, 50, { shooting: 99, release: 99 });
+  assert.equal(ordinary.score, 0);
+  assert.equal(elite.score, 3);
+});
+
+test('higher contact ratings improve baseball swing outcomes', () => {
+  const state = { pitches: 0, strikes: 0, hits: 0, runs: 0, outs: 0, bases: { first: false, second: false, third: false }, finished: false };
+  const ordinary = playBaseballPitch(state, 'middle', 'middle', 0.8, { contact: 65, power: 65 });
+  const elite = playBaseballPitch(state, 'middle', 'middle', 0.8, { contact: 99, power: 99 });
+  assert.equal(ordinary.hits, 0);
+  assert.equal(elite.hits, 1);
+});
+
+test('higher finishing ratings improve a soccer penalty against the same keeper read', () => {
+  const state = { shots: 0, goals: 0, finished: false };
+  const ordinary = takePenalty(state, 'left', 'left', 0.2, { finishing: 65 });
+  const elite = takePenalty(state, 'left', 'left', 0.2, { finishing: 99 });
+  assert.equal(ordinary.goals, 0);
+  assert.equal(elite.goals, 1);
+});
+
+test('higher shot accuracy improves hockey outcomes against the same goalie', () => {
+  const state = { shots: 0, goals: 0, finished: false };
+  const ordinary = takeHockeyShot(state, 'right', 'left', 'wrist', 0.9, { accuracy: 65 });
+  const elite = takeHockeyShot(state, 'right', 'left', 'wrist', 0.9, { accuracy: 99 });
+  assert.equal(ordinary.goals, 0);
+  assert.equal(elite.goals, 1);
+});
