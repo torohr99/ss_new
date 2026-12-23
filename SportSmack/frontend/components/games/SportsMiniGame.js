@@ -83,7 +83,7 @@ const INITIAL = {
 export default function SportsMiniGame({ game }) {
   const [state, setState] = useState(() => ({ ...INITIAL[game], ...(['baseball', 'soccer', 'hockey'].includes(game) ? { [game === 'baseball' ? 'pitchZone' : 'keeperDirection']: randomLane() } : {}) }));
   const [lastTrivia, setLastTrivia] = useState(null);
-  const [questionSet, setQuestionSet] = useState(shuffleTrivia);
+  const [questionSet, setQuestionSet] = useState(() => TRIVIA.slice(0, 10));
   const [meter, setMeter] = useState(0);
   const resultValue = game === 'basketball' || game === 'trivia' ? state.score : game === 'baseball' ? state.runs : state.goals;
   const [bestResult, setBestResult] = useState(0);
@@ -92,6 +92,7 @@ export default function SportsMiniGame({ game }) {
   const [difficulty, setDifficulty] = useState('pro');
   const skillRoll = () => Math.max(0, Math.min(0.999999, Math.random() + (difficulty === 'rookie' ? -0.15 : difficulty === 'all-star' ? 0.12 : 0)));
   useEffect(() => { setBestResult(readArcadeBest(game)); }, [game]);
+  useEffect(() => { if (game === 'trivia') setQuestionSet(shuffleTrivia()); }, [game]);
   const progress = game === 'basketball' ? state.shots / 10 : game === 'baseball' ? state.pitches / 12 : game === 'trivia' ? state.index / questionSet.length : state.shots / 5;
   useEffect(() => {
     if (state.finished) setBestResult(best => { const next = Math.max(best, resultValue); writeArcadeBest(game, next); return next; });
@@ -153,7 +154,7 @@ export default function SportsMiniGame({ game }) {
           <label style={{ display: 'grid', gap: '.2rem', fontSize: '.7rem', color: 'var(--text-secondary)', fontWeight: 800 }}>CPU LEVEL<select value={difficulty} onChange={event => setDifficulty(event.target.value)} style={{ padding: '.45rem', borderRadius: 8 }}><option value="rookie">Rookie</option><option value="pro">Pro</option><option value="all-star">All-Star</option></select></label>
           <div style={{ textAlign: 'right' }}>
           <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/${questionSet.length}` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
-          <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '.2rem' }}>BEST THIS VISIT: {bestResult}{game === 'basketball' || game === 'trivia' ? ' PTS' : game === 'baseball' ? ' RUNS' : ' GOALS'}</div>
+          <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '.2rem' }}>LOCAL BEST: {bestResult}{game === 'basketball' || game === 'trivia' ? ' PTS' : game === 'baseball' ? ' RUNS' : ' GOALS'}</div>
           {game === 'basketball' && <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem' }}>ROUND BEST STREAK: {state.bestStreak || 0}</div>}
           </div>
         </div>
