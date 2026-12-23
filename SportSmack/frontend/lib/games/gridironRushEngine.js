@@ -97,7 +97,7 @@ function resolveDefensivePlay(state, lane, randomValue = Math.random(), personne
 
 function calculatePassWindow(personnel = {}, coverageType = 'zone') {
   const receiver = personnel.receiver || {}; const defender = personnel.defender || {}; const blocker = personnel.passProtection || {};
-  const separation = rating(receiver, 'routeRunning') * .4 + rating(receiver, 'speed') * .25 + rating(receiver, 'catching') * .1 + rating(blocker, 'blocking') * .08 - rating(defender, 'coverage') * .38;
+  const separation = (rating(receiver, 'routeRunning') - 65) * .4 + (rating(receiver, 'speed') - 65) * .25 + (rating(receiver, 'catching') - 65) * .1 + (rating(blocker, 'blocking') - 65) * .08 - (rating(defender, 'coverage') - 65) * .38;
   return { separation: Math.round(separation * 10) / 10, window: separation >= 23 ? 'wide open' : separation >= 12 ? 'good' : separation >= 3 ? 'tight' : 'covered', pressure: rating(blocker, 'blocking') < 70 ? 'heavy' : rating(blocker, 'blocking') < 84 ? 'moderate' : 'clean', coverageType };
 }
 
