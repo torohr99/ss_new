@@ -153,7 +153,8 @@ export default function SportsMiniGame({ game }) {
   const shootBasketball = (distance, lane) => {
     action(current => playBasketballShot(current, distance, lane, skillRoll(), meter, athlete));
     rewardAthlete(24);
-    const made = Math.random() < (difficulty === 'rookie' ? 0.32 : difficulty === 'all-star' ? 0.58 : 0.45);
+    const cpuChance = difficulty === 'rookie' ? 0.32 : difficulty === 'all-star' ? 0.58 : 0.45;
+    const made = Math.random() < Math.max(.08, cpuChance - (state.defenseBoost || 0));
     if (made) setOpponentScore(score => score + (distance === 'three' ? 3 : 2));
     setCpuMessage(made ? 'CPU answered with a bucket. You need to keep pace!' : 'CPU missed its response. Take advantage.');
   };
