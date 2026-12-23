@@ -158,8 +158,8 @@ test('mini games reject invalid choices', () => {
 
 test('higher-rated basketball shooters gain a measurable accuracy advantage', () => {
   const state = { shots: 0, score: 0, finished: false };
-  const ordinary = playBasketballShot(state, 'three', 'left', 0.9, 50, { shooting: 65, release: 65 });
-  const elite = playBasketballShot(state, 'three', 'left', 0.9, 50, { shooting: 99, release: 99 });
+  const ordinary = playBasketballShot(state, 'three', 'left', 0.85, 50, { shooting: 65, release: 65 });
+  const elite = playBasketballShot(state, 'three', 'left', 0.85, 50, { shooting: 99, release: 99 });
   assert.equal(ordinary.score, 0);
   assert.equal(elite.score, 3);
 });
