@@ -17,7 +17,7 @@ export default function SportsIQPage() {
         <p style={{ color: 'var(--text-secondary)' }}>Test your knowledge across the world of sports.</p>
       </header>
       <SportsMiniGame game="trivia" />
-      <p style={{ color: 'var(--text-secondary)', marginTop: '1rem', fontSize: '.9rem' }}>Quick-play game · No account or saved progress required.</p>
+      <p style={{ color: 'var(--text-secondary)', marginTop: '1rem', fontSize: '.9rem' }}>Guest play is available locally. Sign in to sync athlete development and personal bests across devices.</p>
     </main>
   );
 }
