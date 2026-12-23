@@ -297,6 +297,7 @@ const fantasyRoute = require('./routes/fantasy');
 const bracketsRoute = require('./routes/brackets');
 const aiRoute = require('./routes/ai');
 const gamecastRoute = require('./routes/gamecast');
+const gamesRoute = require('./routes/games');
 app.use('/api', indexRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoute);
@@ -322,6 +323,7 @@ app.use('/api/fantasy', fantasyRoute);
 app.use('/api/brackets', bracketsRoute);
 app.use('/api/ai', aiRoute);
 app.use('/api/gamecast', gamecastRoute);
+app.use('/api/games', gamesRoute);
 
 // Staging-only proxy-chain diagnostic. The handler is inert unless the
 // exact staging project, explicit enable flag, and a separate secret are set.
