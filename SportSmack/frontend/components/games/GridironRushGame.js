@@ -35,6 +35,7 @@ const attributeLabel = player => {
   if (player.role === 'QB') return `ARM ${player.armStrength} · ACC ${player.accuracy}`;
   if (player.role === 'RB') return `SPD ${player.speed} · VIS ${player.vision} · STR ${player.strength}`;
   if (player.role === 'WR' || player.role === 'TE') return `SPD ${player.speed} · RTE ${player.routeRunning} · CAT ${player.catching}`;
+  if (['CB','LB','S','EDGE'].includes(player.role)) return `SPD ${player.speed} · COV ${player.coverage} · TKL ${player.tackling}`;
   return `BLK ${player.blocking}`;
 };
 
@@ -162,8 +163,8 @@ export default function GridironRushGame() {
     const selected = defense ? (defenseMode && player.id === selectedDefenderId) : (!defenseMode && player.id === target && playType === 'pass');
     const isBlocker = !defense && blockers.some(item => item.id === player.id);
     const progress = playAnimation ? playFrame / 12 : 0;
-    const pursuitX = playType === 'run' ? 50 : targetInfo.x;
-    const pursuitY = playType === 'run' ? 59 : 39;
+    const pursuitX = defenseMode || playType === 'run' ? 50 : targetInfo.x;
+    const pursuitY = defenseMode || playType === 'run' ? 59 : 39;
     const moving = progress > 0 && (defense || isBlocker || ['RB', 'WR1', 'WR2', 'TE'].includes(player.id));
     const routeX = player.id === 'WR1' ? 18 : player.id === 'WR2' ? 82 : player.id === 'TE' ? 74 : 50;
     const x = defense ? player.x + (pursuitX - player.x) * progress * (player.role === 'EDGE' ? .62 : .42) : isBlocker ? player.x + (player.x < 50 ? 2 : -2) * progress : player.id === 'RB' ? player.x + (progress * (target === 'WR1' ? -4 : 4)) : ['WR1','WR2','TE'].includes(player.id) ? player.x + (routeX - player.x) * progress : player.x;
@@ -184,7 +185,7 @@ export default function GridironRushGame() {
         zIndex: moving ? 8 : 3, cursor: (defenseMode ? defense : !defense) && !isBlocker ? 'pointer' : 'default',
         fontWeight: 900, fontSize: defense ? 10 : 11, padding: 2, lineHeight: 1.05,
         animation: moving ? 'gridironMove .85s ease-out' : 'none'
-      }}>{(defenseMode ? !defense : defense) ? <><span>{player.number}</span><small>{player.role}</small>{selected && <small>USER</small>}</> : <><span style={{ fontSize: 11 }}>{player.number} · {player.role}</span><strong style={{ fontSize: 12 }}>L{playerLevel(player)}</strong><small>{player.name.split(' ').slice(-1)[0]}</small></>}</button>
+      }}>{(defenseMode ? !defense : defense) ? <><span>{player.number}</span><small>{player.role} · L{playerLevel(player)}</small>{selected && <small>USER</small>}</> : <><span style={{ fontSize: 11 }}>{player.number} · {player.role}</span><strong style={{ fontSize: 12 }}>L{playerLevel(player)}</strong><small>{player.name.split(' ').slice(-1)[0]}</small></>}</button>
     );
   };
 
