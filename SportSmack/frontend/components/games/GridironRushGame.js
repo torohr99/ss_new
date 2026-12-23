@@ -320,6 +320,7 @@ export default function GridironRushGame() {
           </div>
         </div>
         {!fullscreen && <div style={{display:'flex',justifyContent:'space-between',gap:8,padding:'10px 2px 0',color:'var(--text-secondary)',fontSize:12}}><span>Click a receiver, choose a route, then snap the ball.</span><button type="button" className="btn-secondary" onClick={toggleFullscreen}>⛶ Expand field / Fullscreen</button></div>}
+        </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
         <strong>{downLabel || 'DRIVE COMPLETE'} · {game.yardsToGo} yards to first</strong>
