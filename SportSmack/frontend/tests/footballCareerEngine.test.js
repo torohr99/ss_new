@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createCareer, standingsFor, advanceWeek, playPlayoffRound, startNextSeason } = require('../lib/games/footballCareerEngine');
+const { createCareer, standingsFor, advanceWeek, playPlayoffRound, setPlayerStarter, startNextSeason, trainPlayerAttribute } = require('../lib/games/footballCareerEngine');
 
 function finishSeason(career) {
   while (career.phase === 'regular-season') career = advanceWeek(career);
@@ -72,4 +72,26 @@ test('weekly tactical game plans change the match result and are recorded', () =
   assert.ok(defensiveOpponentScore <= balancedOpponentScore);
   assert.equal(defensive.weeklyDecisions[0].gamePlan, 'defensive');
   assert.throws(() => advanceWeek(base, 'balanced', 'invalid'), /valid game plan/);
+});
+
+
+test('franchise roster includes position-specific attributes, levels, and development points', () => {
+  const career = createCareer();
+  const roster = career.rosters[career.userTeamId];
+  assert.ok(roster.some(player => player.position === 'QB' && player.attributes.armStrength));
+  assert.ok(roster.some(player => player.position === 'WR' && player.attributes.routeRunning));
+  assert.ok(roster.every(player => Number.isInteger(player.level) && Number.isInteger(player.skillPoints)));
+});
+
+test('players can train a position attribute and change the depth chart', () => {
+  const career = createCareer();
+  const roster = career.rosters[career.userTeamId];
+  const qb = roster.find(player => player.position === 'QB');
+  const upgraded = trainPlayerAttribute(career, qb.id, 'accuracy');
+  assert.equal(upgraded.rosters[career.userTeamId].find(player => player.id === qb.id).attributes.accuracy, qb.attributes.accuracy + 2);
+  assert.equal(upgraded.rosters[career.userTeamId].find(player => player.id === qb.id).skillPoints, qb.skillPoints - 1);
+  const receivers = roster.filter(player => player.position === 'WR');
+  const depth = setPlayerStarter(career, receivers[1].id, true);
+  assert.equal(depth.rosters[career.userTeamId].find(player => player.id === receivers[1].id).starter, true);
+  assert.equal(depth.rosters[career.userTeamId].find(player => player.id === receivers[0].id).starter, false);
 });
