@@ -6,14 +6,17 @@ const express = require('express');
 const rows = [];
 let nextId = 1;
 let requestUserId = 101;
+let authenticated = true;
 
 function matches(row, where = {}) {
   return Object.entries(where).every(([key, value]) => {
     if (value === null) return row[key] === null || row[key] === undefined;
+    if (value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'not')) return row[key] !== value.not;
     return row[key] === value;
   });
 }
 const prismaMock = {
+  async $transaction(callback) { return callback(this); },
   gameSave: {
     async findMany({ where, orderBy, take }) {
       return rows.filter(row => matches(row, where)).sort((a,b) => b.updatedAt - a.updatedAt).slice(0, take);
@@ -42,7 +45,7 @@ require.cache[prismaPath] = { id: prismaPath, filename: prismaPath, loaded: true
 const authPath = require.resolve('../middleware/auth');
 require.cache[authPath] = {
   id: authPath, filename: authPath, loaded: true,
-  exports: (req, res, next) => { req.user = { id: requestUserId }; next(); }
+  exports: (req, res, next) => { if (!authenticated) return res.status(401).json({ error: 'Unauthorized' }); req.user = { id: requestUserId }; next(); }
 };
 const rateLimitsPath = require.resolve('../middleware/rateLimits');
 require.cache[rateLimitsPath] = {
@@ -63,7 +66,7 @@ test.before(async () => {
 test.after(async () => {
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
 });
-test.beforeEach(() => { rows.length = 0; nextId = 1; requestUserId = 101; });
+test.beforeEach(() => { rows.length = 0; nextId = 1; requestUserId = 101; authenticated = true; });
 
 async function request(path, method = 'GET', body) {
   return fetch(baseUrl + path, {
@@ -72,6 +75,14 @@ async function request(path, method = 'GET', body) {
     body: body ? JSON.stringify(body) : undefined
   });
 }
+
+
+test('requires authentication before any save can be read or changed', async () => {
+  authenticated = false;
+  assert.equal((await request('/api/games/saves/football-franchise')).status, 401);
+  assert.equal((await request('/api/games/saves/football-franchise/main', 'PUT', { expectedRevision: 0, state: {} })).status, 401);
+  assert.equal(rows.length, 0);
+});
 
 test('creates, reads, and updates a private save with monotonic revisions', async () => {
   const created = await request('/api/games/saves/football-franchise/main', 'PUT', {
@@ -129,7 +140,12 @@ test('limits active save slots and allows archived slots to be recreated', async
   }
   assert.equal((await request('/api/games/saves/football-franchise/extra', 'PUT', { expectedRevision: 0, state: {} })).status, 409);
   assert.equal((await request('/api/games/saves/football-franchise/career-2', 'DELETE')).status, 200);
-  assert.equal((await request('/api/games/saves/football-franchise/extra', 'PUT', { expectedRevision: 0, state: {} })).status, 201);
+  const reused = await request('/api/games/saves/football-franchise/career-2', 'PUT', { expectedRevision: 0, state: { fresh: true } });
+  assert.equal(reused.status, 200);
+  const reusedBody = await reused.json();
+  assert.equal(reusedBody.save.revision, 2);
+  assert.equal(reusedBody.save.state.fresh, true);
+  assert.equal((await request('/api/games/saves/football-franchise/extra', 'PUT', { expectedRevision: 0, state: {} })).status, 409);
 });
 
 test('lists only the authenticated user active saves', async () => {
