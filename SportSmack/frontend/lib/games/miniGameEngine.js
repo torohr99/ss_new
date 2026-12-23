@@ -146,7 +146,7 @@ function advanceBaseRunners(state, aggressiveness = 'safe', roll = Math.random()
   const occupied = ['first','second','third'].filter(base => bases[base]);
   if (!occupied.length) return { ...state, message: 'No runners on base to advance.' };
   const speed = Number(athlete.speed) || 65; const risk = aggressiveness === 'aggressive' ? .28 - (speed - 65) / 400 : .06 - (speed - 65) / 700;
-  if (roll < Math.max(.02, risk)) return { ...state, outs: Math.min(3, state.outs + 1), bases: { ...bases, [occupied[0]]: false }, finished: state.outs + 1 >= 3, message: 'The defense throws out your lead runner trying to take the extra base.' };
+  if (roll < Math.max(.02, risk)) { const leadBase = bases.third ? 'third' : bases.second ? 'second' : 'first'; const outs = Math.min(3, state.outs + 1); return { ...state, outs, bases: { ...bases, [leadBase]: false }, finished: outs >= 3, message: 'The defense throws out your lead runner trying to take the extra base.' }; }
   const next = { first: false, second: false, third: false }; let runs = 0;
   occupied.forEach(base => { const destination = base === 'first' ? 'second' : base === 'second' ? 'third' : 'home'; if (destination === 'home') runs += 1; else next[destination] = true; });
   return { ...state, runs: state.runs + runs, bases: next, message: aggressiveness === 'aggressive' ? 'Aggressive baserunning! Your runners take the extra base.' : 'Runners advance safely on the read.' };
