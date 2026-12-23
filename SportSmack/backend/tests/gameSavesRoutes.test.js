@@ -104,6 +104,15 @@ test('merges local athlete upgrades into cloud progress without reducing either 
   assert.equal(merged.strength, 80);
 });
 
+test('does not restore already-spent skill points from an older local copy', () => {
+  const local = [{ id: 'athlete-1', level: 3, xp: 20, skillPoints: 0, speed: 88 }];
+  const cloud = [{ id: 'athlete-1', level: 3, xp: 40, skillPoints: 1, speed: 82 }];
+  const [merged] = mergeAthleteRosters(local, cloud);
+  assert.equal(merged.skillPoints, 1);
+  assert.equal(merged.xp, 40);
+  assert.equal(merged.speed, 88);
+});
+
 test('requires authentication before any save can be read or changed', async () => {
   authenticated = false;
   assert.equal((await request('/api/games/saves/football-franchise')).status, 401);
