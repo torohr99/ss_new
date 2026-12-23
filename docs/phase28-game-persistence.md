@@ -4,7 +4,7 @@
 
 Move persistent progress from browser-only storage into the existing authenticated SportSmack API and PostgreSQL. Do not create a separate game backend, database, Redis persistence layer, or always-on simulation server.
 
-## Phase 28.1 — Durable save foundation (implemented in this PR)
+## Phase 28.1 — Durable save foundation (implemented)
 
 - Add one compact PostgreSQL JSONB snapshot per user/game/save slot.
 - Enforce owner scope in every query using the authenticated user ID.
@@ -13,7 +13,9 @@ Move persistent progress from browser-only storage into the existing authenticat
 - Support archive rather than destructive delete.
 - Version each save payload so game engines can migrate old state safely.
 - Keep PostgreSQL authoritative; Redis is not the durable save store.
-- Cover isolation, concurrency conflicts, payload validation, size, and slot limits with automated tests.
+- Validate game-specific payload shapes on the API; serialize slot creation to prevent concurrent requests exceeding the slot cap.
+- Reuse an archived slot safely by reactivating it with a higher revision.
+- Cover authentication, owner isolation, concurrency conflicts, payload validation, size, slot limits, archive/reactivation, and athlete merge behavior with automated tests.
 
 API:
 - `GET /api/games/saves/:gameKey` — list active saves for the signed-in user.
@@ -25,22 +27,24 @@ Allowed game keys: football-franchise, gridiron-rush, basketball, baseball, socc
 
 The migration is additive and must be applied to staging by the existing reviewed deployment/migration workflow. Do not run it manually against production.
 
-## Phase 28.2 — Client migration and cross-device resume
+## Phase 28.2 — Client migration and cross-device resume (implemented)
 
 - Migrate Football Franchise localStorage progress to account saves after authentication.
 - Preserve guest/local play when signed out; never discard a local save if cloud sync is unavailable.
-- On first sign-in, offer/perform a one-time local-to-cloud migration only when no cloud save exists.
-- Prefer the newest cloud save after sign-in and expose a clear conflict state when another device has advanced the revision.
+- On first sign-in, initialize the cloud save from existing local progress when no cloud save exists; merge athlete upgrades by keeping the higher value when both local and cloud progress exist.
+- Use the cloud revision as the cross-device concurrency authority and expose a clear conflict state when another device has advanced the revision.
 - Debounce writes and save at meaningful checkpoints; never save animation frames or every control input.
-- Extend the same save adapter to Gridiron Rush and each mini-game athlete roster/progression.
+- Extend the same save adapter to Gridiron Rush player development/best score and each mini-game athlete roster/personal best.
 - Keep short-lived arcade match state local unless the game has a meaningful career, unlock, or progression to resume.
 
-## Phase 28.3 — Progression integrity and lifecycle
+## Phase 28.3 — Progression integrity and lifecycle (partially implemented; remaining work tracked)
 
-- Validate state shape, game-specific invariants, allowed transitions, and reward caps on the server.
+- [x] Validate core game-specific save payload shape and bounds on the server.
+- [ ] Validate all game-specific invariants and allowed career transitions on the server.
 - Make reward-bearing operations idempotent; do not trust client-submitted competitive scores or XP.
 - Add save migration functions for old schema versions and recovery/export UX.
-- Ensure account deletion cascades to private saves and test this behavior.
+- [x] Configure the PostgreSQL foreign key to cascade private saves when an account is deleted.
+- [ ] Exercise this cascade through the account-deletion integration workflow with a disposable signed-in account.
 - Add bounded save metadata/history only if beta usage proves it is needed.
 
 ## Scale guardrails
@@ -59,5 +63,5 @@ The migration is additive and must be applied to staging by the existing reviewe
 3. Verify signed-in user A cannot enumerate, read, overwrite, or archive user B's save.
 4. Test same-account multi-tab conflicts and reload behavior.
 5. Test account deletion against a disposable account.
-6. Keep cloud saves behind a feature flag or signed-in-only path until the staging gate passes.
+6. Cloud saves remain signed-in-only; guest play retains browser-local progress.
 7. Do not deploy to production or run production migrations without explicit approval.

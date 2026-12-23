@@ -15,6 +15,41 @@ function saveAthleteRoster(game, roster) {
   try { const all = safeRead(); all[game] = roster; window.localStorage.setItem(STORAGE_KEY, JSON.stringify(all)); } catch { /* local progress is best effort */ }
 }
 
+
+function mergeAthleteRosters(localRoster, cloudRoster) {
+  if (!Array.isArray(localRoster) || !Array.isArray(cloudRoster)) return cloudRoster;
+  const localById = new Map(localRoster.map(player => [player.id, player]));
+  return cloudRoster.map(cloudPlayer => {
+    const localPlayer = localById.get(cloudPlayer.id);
+    if (!localPlayer) return cloudPlayer;
+    const localProgress = (Number(localPlayer.level) || 1) * 100 + (Number(localPlayer.xp) || 0);
+    const cloudProgress = (Number(cloudPlayer.level) || 1) * 100 + (Number(cloudPlayer.xp) || 0);
+    const progressionSource = localProgress > cloudProgress ? localPlayer : cloudPlayer;
+    const merged = {
+      ...cloudPlayer,
+      level: progressionSource.level,
+      xp: progressionSource.xp,
+      skillPoints: localProgress > cloudProgress
+        ? Math.min(Number(localPlayer.skillPoints) || 0, (Number(cloudPlayer.skillPoints) || 0) + Math.max(0, (Number(localPlayer.level) || 1) - (Number(cloudPlayer.level) || 1)))
+        : cloudPlayer.skillPoints
+    };
+    for (const [key, value] of Object.entries(localPlayer)) {
+      if (key === 'level' || key === 'xp' || key === 'skillPoints') continue;
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        merged[key] = Math.max(Number(merged[key]) || 0, value);
+      } else if (key === 'attributes' && value && typeof value === 'object') {
+        merged.attributes = { ...(merged.attributes || {}) };
+        for (const [attribute, score] of Object.entries(value)) {
+          if (Number.isFinite(score)) merged.attributes[attribute] = Math.max(Number(merged.attributes[attribute]) || 0, score);
+        }
+      } else if (merged[key] === undefined) {
+        merged[key] = value;
+      }
+    }
+    return merged;
+  });
+}
+
 function awardAthleteExperience(roster, playerId, amount = 20) {
   return roster.map(player => {
     if (player.id !== playerId) return player;
@@ -30,4 +65,4 @@ function trainAthleteAttribute(roster, playerId, attribute) {
   return roster.map(item => item.id === playerId ? { ...item, [attribute]: Math.min(99, item[attribute] + 2), skillPoints: item.skillPoints - 1 } : item);
 }
 
-module.exports = { awardAthleteExperience, loadAthleteRoster, saveAthleteRoster, trainAthleteAttribute };
+module.exports = { awardAthleteExperience, loadAthleteRoster, mergeAthleteRosters, saveAthleteRoster, trainAthleteAttribute };

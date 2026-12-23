@@ -17,7 +17,7 @@ export default function CourtKingsPage() {
         <p style={{ color: 'var(--text-secondary)' }}>Sink jumpers and threes in a ten-shot arcade shooting contest.</p>
       </header>
       <SportsMiniGame game="basketball" />
-      <p style={{ color: 'var(--text-secondary)', marginTop: '1rem', fontSize: '.9rem' }}>Quick-play game · No account or saved progress required.</p>
+      <p style={{ color: 'var(--text-secondary)', marginTop: '1rem', fontSize: '.9rem' }}>Guest play is available locally. Sign in to sync athlete development and personal bests across devices.</p>
     </main>
   );
 }

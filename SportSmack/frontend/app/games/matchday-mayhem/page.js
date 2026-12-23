@@ -17,7 +17,7 @@ export default function MatchdayMayhemPage() {
         <p style={{ color: 'var(--text-secondary)' }}>Take five penalties and try to outsmart the goalkeeper.</p>
       </header>
       <SportsMiniGame game="soccer" />
-      <p style={{ color: 'var(--text-secondary)', marginTop: '1rem', fontSize: '.9rem' }}>Quick-play game · No account or saved progress required.</p>
+      <p style={{ color: 'var(--text-secondary)', marginTop: '1rem', fontSize: '.9rem' }}>Guest play is available locally. Sign in to sync athlete development and personal bests across devices.</p>
     </main>
   );
 }

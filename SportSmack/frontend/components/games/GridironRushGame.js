@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../app/context/AuthContext';
 import { loadCloudGameSave, writeCloudGameSave } from '../../lib/games/cloudGameSaves';
 import { readArcadeBest, writeArcadeBest } from '../../lib/games/arcadeRecords';
-import { awardAthleteExperience, loadAthleteRoster, saveAthleteRoster, trainAthleteAttribute } from '../../lib/games/athleteProgression';
+import { awardAthleteExperience, loadAthleteRoster, mergeAthleteRosters, saveAthleteRoster, trainAthleteAttribute } from '../../lib/games/athleteProgression';
 import { calculatePassWindow, createInitialGameState, getFieldGoalSuccessChance, resolveDefensivePlay, resolveKick, resolvePass, resolveRun } from '../../lib/games/gridironRushEngine';
 
 const OFFENSE = [
@@ -107,8 +107,8 @@ export default function GridironRushGame() {
             return;
           }
           cloudRevision.current = saved.revision;
-          setOffensePlayers(saved.state.offensePlayers);
-          setDefensePlayers(saved.state.defensePlayers);
+          setOffensePlayers(mergeAthleteRosters(localOffense, saved.state.offensePlayers));
+          setDefensePlayers(mergeAthleteRosters(localDefense, saved.state.defensePlayers));
           setBestScore(Math.max(localBest, Number(saved.state.bestScore) || 0));
           setSaveStatus('Account progress loaded');
         } else {
