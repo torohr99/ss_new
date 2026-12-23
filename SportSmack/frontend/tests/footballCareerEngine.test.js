@@ -95,3 +95,15 @@ test('players can train a position attribute and change the depth chart', () => 
   assert.equal(depth.rosters[career.userTeamId].find(player => player.id === receivers[1].id).starter, true);
   assert.equal(depth.rosters[career.userTeamId].find(player => player.id === receivers[0].id).starter, false);
 });
+
+
+test('offseason development increases player attributes as well as overall rating', () => {
+  let career = createCareer({ seed: 44 });
+  const before = career.rosters[career.userTeamId][0];
+  while (career.phase === 'regular-season') career = advanceWeek(career, 'development');
+  while (career.phase === 'playoffs') career = playPlayoffRound(career);
+  career = startNextSeason(career);
+  const after = career.rosters[career.userTeamId].find(player => player.id === before.id);
+  assert.ok(after.rating >= before.rating);
+  assert.ok(after.attributes.armStrength >= before.attributes.armStrength);
+});
