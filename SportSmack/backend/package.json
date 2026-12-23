@@ -35,7 +35,8 @@
     "test:fantasy": "node --test services/fantasyPlayoffs.test.js",
     "test:team-league-resolver": "node --test services/teamLeagueResolver.test.js",
     "test:brackets": "node --test services/bracketTournament.test.js",
-    "test:game-saves": "node --test tests/gameSavesRoutes.test.js"
+    "test:game-saves": "node --test tests/gameSavesRoutes.test.js",
+    "test:game-save-cascade": "node tests/gameSaveCascade.integration.js"
   },
   "engines": {
     "node": ">=22 <25"
