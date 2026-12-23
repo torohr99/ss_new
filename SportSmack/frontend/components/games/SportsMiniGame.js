@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../app/context/AuthContext';
 import { loadCloudGameSave, writeCloudGameSave } from '../../lib/games/cloudGameSaves';
 import { readArcadeBest, writeArcadeBest } from '../../lib/games/arcadeRecords';
-import { awardAthleteExperience, loadAthleteRoster, saveAthleteRoster, trainAthleteAttribute } from '../../lib/games/athleteProgression';
+import { awardAthleteExperience, loadAthleteRoster, mergeAthleteRosters, saveAthleteRoster, trainAthleteAttribute } from '../../lib/games/athleteProgression';
 import {
   advanceBaseRunners,
   answerTrivia,
@@ -145,7 +145,7 @@ export default function SportsMiniGame({ game }) {
             return;
           }
           cloudRevision.current = saved.revision;
-          setRoster(saved.state.roster);
+          setRoster(mergeAthleteRosters(localRoster, saved.state.roster));
           setBestResult(Math.max(localBest, Number(saved.state.bestResult) || 0));
           setSaveStatus('Account progress loaded');
         } else {
