@@ -44,6 +44,11 @@ require.cache[authPath] = {
   id: authPath, filename: authPath, loaded: true,
   exports: (req, res, next) => { req.user = { id: requestUserId }; next(); }
 };
+const rateLimitsPath = require.resolve('../middleware/rateLimits');
+require.cache[rateLimitsPath] = {
+  id: rateLimitsPath, filename: rateLimitsPath, loaded: true,
+  exports: { writeLimiter: (req, res, next) => next() }
+};
 const router = require('../routes/games');
 const app = express();
 app.use(express.json({ limit: '1mb' }));
