@@ -74,11 +74,12 @@ function createCareer({ teamId = 'team-1', seed = 20261222 } = {}) {
   };
 }
 
-function advanceWeek(career, focus = 'balanced') {
+function advanceWeek(career, focus = 'balanced', gamePlan = 'balanced') {
   if (!career || career.phase !== 'regular-season') throw new TypeError('The regular season is not active.');
   const weekGames = career.schedule.filter(game => game.week === career.week);
   if (!weekGames.length) throw new Error('No games found for this week.');
   if (!['balanced', 'offense', 'defense', 'development'].includes(focus)) throw new TypeError('Choose a valid weekly focus.');
+  if (!['balanced', 'aerial', 'ground', 'defensive'].includes(gamePlan)) throw new TypeError('Choose a valid game plan.');
   let seed = career.seed;
   const userRoster = career.rosters[career.userTeamId] || [];
   const trained = userRoster.map(player => {
@@ -92,14 +93,21 @@ function advanceWeek(career, focus = 'balanced') {
     const userGame = game.home === career.userTeamId || game.away === career.userTeamId;
     if (userGame) {
       const avg = trained.reduce((sum, player) => sum + player.rating, 0) / Math.max(1, trained.length);
-      const bonus = Math.round((avg - 80) / 8);
-      if (game.home === career.userTeamId) result.homeScore = Math.max(0, result.homeScore + bonus);
-      else result.awayScore = Math.max(0, result.awayScore + bonus);
+      const rosterBonus = Math.round((avg - 80) / 8);
+      const offenseBonus = gamePlan === 'aerial' ? 5 : gamePlan === 'ground' ? 3 : 0;
+      const defenseBonus = gamePlan === 'defensive' ? 4 : 0;
+      if (game.home === career.userTeamId) {
+        result.homeScore = Math.max(0, result.homeScore + rosterBonus + offenseBonus);
+        result.awayScore = Math.max(0, result.awayScore - defenseBonus);
+      } else {
+        result.awayScore = Math.max(0, result.awayScore + rosterBonus + offenseBonus);
+        result.homeScore = Math.max(0, result.homeScore - defenseBonus);
+      }
       if (result.homeScore === result.awayScore) result.homeScore += 3;
     }
     return { ...game, ...result, played: true };
   });
-  const next = { ...career, seed, schedule: updated, rosters: { ...career.rosters, [career.userTeamId]: trained }, trainingFocus: focus, weeklyDecisions: [...career.weeklyDecisions, { season: career.season, week: career.week, focus }] };
+  const next = { ...career, seed, schedule: updated, rosters: { ...career.rosters, [career.userTeamId]: trained }, trainingFocus: focus, weeklyDecisions: [...career.weeklyDecisions, { season: career.season, week: career.week, focus, gamePlan }] };
   const finalWeek = Math.max(...updated.map(game => game.week));
   if (career.week >= finalWeek) {
     const standings = standingsFor(next);
