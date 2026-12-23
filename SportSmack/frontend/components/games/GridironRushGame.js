@@ -112,12 +112,12 @@ export default function GridironRushGame() {
   const fieldPlayer = (player, defense = false) => (
     <div key={player.id} title={player.name || 'Computer defender'} style={{
       position: 'absolute', left: `${player.x}%`, top: `${player.y}%`, transform: 'translate(-50%,-50%)',
-      width: defense ? 27 : 31, height: defense ? 27 : 31, borderRadius: '50%',
+      width: defense ? 28 : 46, height: defense ? 28 : 38, borderRadius: defense ? '50%' : 9,
       display: 'grid', placeItems: 'center', fontSize: defense ? 9 : 10, fontWeight: 900,
       color: defense ? '#fff' : '#10251a', background: defense ? '#e85d5d' : '#f8fafc',
       border: defense ? '2px solid #7f1d1d' : '2px solid #d6a63a',
       boxShadow: '0 2px 5px rgba(0,0,0,.45)', zIndex: 2
-    }}>{player.role || player.id}</div>
+    }}>{defense ? 'CPU' : <span style={{ lineHeight: 1.05, textAlign: 'center' }}>{player.role}<br/><small style={{ fontSize: 8 }}>{player.name.split(' ').slice(-1)[0]}</small></span>}</div>
   );
 
   return (
@@ -148,8 +148,8 @@ export default function GridironRushGame() {
           <path d="M88 72 Q88 45 68 40" stroke="#dbeafe" strokeWidth="1" strokeDasharray="2 2" fill="none"/>
           <path d="M69 78 Q70 60 78 56" stroke="#dbeafe" strokeWidth="1" strokeDasharray="2 2" fill="none"/>
         </svg>
-        {PLAYERS.map(player => fieldPlayer(player))}
-        {DEFENDERS.map(player => fieldPlayer(player, true))}
+        {PLAYERS.map((player, index) => fieldPlayer({ ...player, x: Math.max(6, Math.min(94, player.x + (game.plays % 3 - 1) * (index % 2 ? 2 : -2))), y: Math.max(10, player.y - (game.plays % 3) * (index === 0 ? 2 : 5)) }))}
+        {DEFENDERS.map((player, index) => fieldPlayer({ ...player, x: Math.max(5, Math.min(95, player.x + (game.plays % 2 ? 3 : -3))), y: player.y + (game.plays % 3) * 3 }, true))}
         <div style={{ position: 'absolute', left: 8, bottom: 8, color: 'white', fontSize: 11, fontWeight: 900, textShadow: '0 1px 3px #000' }}>WHITE = YOUR TEAM</div>
         <div style={{ position: 'absolute', right: 8, bottom: 8, color: '#fee2e2', fontSize: 11, fontWeight: 900, textShadow: '0 1px 3px #000' }}>RED = CPU DEFENSE</div>
       </div>
