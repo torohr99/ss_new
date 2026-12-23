@@ -183,4 +183,18 @@ function resolveHockeyPass(state, lane, roll = Math.random(), passer = {}, recei
   return { ...state, checkAdvantage: success ? .1 : -.06, message: success ? 'Tape-to-tape pass through the ' + lane + ' lane. One-timer chance created.' : 'The defender breaks up the pass and disrupts the cycle.' };
 }
 
-module.exports = { advanceBaseRunners, answerTrivia, playBaseballPitch, playBasketballShot, resolveBaseballFielding, resolveBasketballDrive, resolveHockeyCheck, resolveHockeyPass, resolveSoccerPass, takeHockeyShot, takePenalty };
+function resolveBasketballDefense(state, lane, roll = Math.random(), defender = {}, attacker = {}) {
+  if (!LANES.includes(lane)) throw new TypeError('Choose a defensive lane.');
+  const defense = Number(defender.defense) || 70; const speed = Number(defender.speed) || 70; const shooting = Number(attacker.shooting) || 75;
+  const stop = roll < Math.max(.12, Math.min(.88, .48 + (defense - 70) / 180 + (speed - 70) / 300 - (shooting - 75) / 280));
+  return { ...state, defensiveStops: Number(state.defensiveStops || 0) + (stop ? 1 : 0), driveAdvantage: stop ? .08 : -.08, message: stop ? 'You cut off the ' + lane + ' lane and force a pickup. Defensive stop!' : 'The CPU beats your stance to the ' + lane + ' side. Recover and contest.' };
+}
+
+function resolveSoccerDefense(state, lane, roll = Math.random(), defender = {}, attacker = {}) {
+  if (!LANES.includes(lane)) throw new TypeError('Choose a defensive lane.');
+  const tackling = Number(defender.tackling) || 70; const pace = Number(attacker.pace) || 78; const positioning = Number(defender.composure) || 70;
+  const won = roll < Math.max(.12, Math.min(.9, .52 + (tackling - 70) / 180 + (positioning - 70) / 350 - (pace - 78) / 260));
+  return { ...state, defensiveStops: Number(state.defensiveStops || 0) + (won ? 1 : 0), passAdvantage: won ? .1 : -.1, message: won ? 'You step across the ' + lane + ' channel, win the tackle, and launch a counterattack.' : 'The attacker slips past your challenge. Track back and protect the box.' };
+}
+
+module.exports = { advanceBaseRunners, answerTrivia, playBaseballPitch, playBasketballShot, resolveBaseballFielding, resolveBasketballDefense, resolveBasketballDrive, resolveHockeyCheck, resolveHockeyPass, resolveSoccerDefense, resolveSoccerPass, takeHockeyShot, takePenalty };
