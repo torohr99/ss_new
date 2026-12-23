@@ -13,7 +13,7 @@ export default function GamesPage() {
         <p style={{ color: 'var(--accent-color)', fontWeight: 700, letterSpacing: '.08em' }}>SPORTSMACK ARCADE</p>
         <h1>Games</h1>
         <p style={{ color: 'var(--text-secondary)' }}>
-          Quick sports challenges and multi-season career experiences, built right into SportSmack.
+          Compete against computer-controlled opponents, call plays, read defenses, build streaks, and manage a multi-season football franchise.
         </p>
       </header>
 
@@ -39,7 +39,7 @@ export default function GamesPage() {
         ))}
       </section>
       <p style={{ color: 'var(--text-secondary)', marginTop: '1.5rem', fontSize: '.9rem' }}>
-        Quick-play challenges and the Football Franchise career currently run locally in your browser. Career progress is session-only and is not saved after a refresh.
+        Arcade records stay on this device. Football Franchise career progress is currently session-only and resets if you leave or refresh. No online multiplayer or cloud saves are enabled in these arcade modes yet.
       </p>
     </main>
   );
