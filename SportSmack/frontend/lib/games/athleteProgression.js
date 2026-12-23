@@ -22,8 +22,17 @@ function mergeAthleteRosters(localRoster, cloudRoster) {
   return cloudRoster.map(cloudPlayer => {
     const localPlayer = localById.get(cloudPlayer.id);
     if (!localPlayer) return cloudPlayer;
-    const merged = { ...cloudPlayer };
+    const localProgress = (Number(localPlayer.level) || 1) * 100 + (Number(localPlayer.xp) || 0);
+    const cloudProgress = (Number(cloudPlayer.level) || 1) * 100 + (Number(cloudPlayer.xp) || 0);
+    const progressionSource = localProgress > cloudProgress ? localPlayer : cloudPlayer;
+    const merged = {
+      ...cloudPlayer,
+      level: progressionSource.level,
+      xp: progressionSource.xp,
+      skillPoints: progressionSource.skillPoints
+    };
     for (const [key, value] of Object.entries(localPlayer)) {
+      if (key === 'level' || key === 'xp' || key === 'skillPoints') continue;
       if (typeof value === 'number' && Number.isFinite(value)) {
         merged[key] = Math.max(Number(merged[key]) || 0, value);
       } else if (key === 'attributes' && value && typeof value === 'object') {
