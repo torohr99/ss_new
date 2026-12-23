@@ -53,7 +53,9 @@ export default function SportsMiniGame({ game }) {
   const [questionSet, setQuestionSet] = useState(shuffleTrivia);
   const [meter, setMeter] = useState(0);
   const resultValue = game === 'basketball' || game === 'trivia' ? state.score : game === 'baseball' ? state.runs : state.goals;
-  const [bestResult, setBestResult] = useState(0);\n  const [opponentScore, setOpponentScore] = useState(0);\n  const [cpuMessage, setCpuMessage] = useState('The computer is ready. Make your move.');
+  const [bestResult, setBestResult] = useState(0);
+  const [opponentScore, setOpponentScore] = useState(0);
+  const [cpuMessage, setCpuMessage] = useState('The computer is ready. Make your move.');
   useEffect(() => { setBestResult(readArcadeBest(game)); }, [game]);
   const progress = game === 'basketball' ? state.shots / 10 : game === 'baseball' ? state.pitches / 12 : game === 'trivia' ? state.index / questionSet.length : state.shots / 5;
   useEffect(() => {
@@ -72,13 +74,24 @@ export default function SportsMiniGame({ game }) {
   };
   const action = fn => setState(current => fn(current));
 
-  const shootBasketball = (distance, lane) => {\n    action(current => playBasketballShot(current, distance, lane, Math.random(), meter));\n    const made = Math.random() < (distance === 'three' ? 0.34 : 0.48);\n    if (made) setOpponentScore(score => score + (distance === 'three' ? 3 : 2));\n    setCpuMessage(made ? 'CPU answered with a bucket. You need to keep pace!' : 'CPU missed its response. Take advantage.');\n  };
+  const shootBasketball = (distance, lane) => {
+    action(current => playBasketballShot(current, distance, lane, Math.random(), meter));
+    const made = Math.random() < (distance === 'three' ? 0.34 : 0.48);
+    if (made) setOpponentScore(score => score + (distance === 'three' ? 3 : 2));
+    setCpuMessage(made ? 'CPU answered with a bucket. You need to keep pace!' : 'CPU missed its response. Take advantage.');
+  };
   const swing = zone => setState(current => {
     const next = playBaseballPitch(current, zone, current.pitchZone, Math.random());
     return next.finished ? next : { ...next, pitchZone: randomLane() };
   });
-  const penalty = direction => {\n    action(current => ({ ...takePenalty(current, direction, current.keeperDirection), keeperDirection: randomLane() }));\n    setCpuMessage('The computer goalkeeper read your shot. Change your target next time.');\n  };
-  const hockey = (direction, power) => {\n    action(current => ({ ...takeHockeyShot(current, direction, current.keeperDirection, power), keeperDirection: randomLane() }));\n    setCpuMessage(power === 'slap' ? 'The goalie tracked the heavy shot. Mix in a quick release.' : 'The goalie is adjusting. Change your release point.');\n  };
+  const penalty = direction => {
+    action(current => ({ ...takePenalty(current, direction, current.keeperDirection), keeperDirection: randomLane() }));
+    setCpuMessage('The computer goalkeeper read your shot. Change your target next time.');
+  };
+  const hockey = (direction, power) => {
+    action(current => ({ ...takeHockeyShot(current, direction, current.keeperDirection, power), keeperDirection: randomLane() }));
+    setCpuMessage(power === 'slap' ? 'The goalie tracked the heavy shot. Mix in a quick release.' : 'The goalie is adjusting. Change your release point.');
+  };
   const trivia = index => {
     const question = questionSet[state.index];
     const result = answerTrivia(state, index, questionSet);
