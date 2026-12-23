@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { readArcadeBest, writeArcadeBest } from '../../lib/games/arcadeRecords';
 import {
   answerTrivia,
@@ -49,13 +49,13 @@ const TRIVIA = [
   { question: 'In American football, what is a pick-six?', answers: ['Six rushing yards', 'Interception returned for touchdown', 'A six-point field goal', 'A two-point conversion'], correct: 1, explanation: 'A pick-six is an interception returned for a touchdown.' }
 ];
 
-function PlayerSprite({ x, y, color = '#2563eb', number = '10', dark = false }) {
+function PlayerSprite({ x, y, color = '#2563eb', number = '10', dark = false, level, selected = false, onClick }) {
   return (
-    <g transform={`translate(${x} ${y})`}>
+    <g transform={`translate(${x} ${y})`} onClick={onClick} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') onClick?.(); }} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined} aria-label={onClick ? `Select player level ${level}` : undefined} style={onClick ? { cursor: 'pointer' } : undefined}>
       <ellipse cx="0" cy="23" rx="15" ry="4" fill="rgba(0,0,0,.22)" />
       <circle cx="0" cy="-13" r="8" fill={dark ? '#f3c7a5' : '#e9b994'} stroke="#243247" strokeWidth="1.5" />
-      <rect x="-10" y="-5" width="20" height="26" rx="5" fill={color} stroke="#fff" strokeWidth="1.5" />
-      <text x="0" y="12" textAnchor="middle" fontSize="10" fontWeight="900" fill="#fff">{number}</text>
+      <rect x="-11" y="-6" width="22" height="28" rx="5" fill={color} stroke={selected ? "#facc15" : "#fff"} strokeWidth={selected ? "3" : "1.5"} />
+      <text x="0" y="12" textAnchor="middle" fontSize="10" fontWeight="900" fill="#fff">{number}</text>{level && <text x="0" y="-25" textAnchor="middle" fontSize="11" fontWeight="900" fill="#fff" stroke="#111827" strokeWidth="2" paintOrder="stroke">L{level}</text>}{selected && <circle cx="0" cy="7" r="20" fill="none" stroke="#facc15" strokeWidth="2" /> }
       <path d="M-8 20 L-11 29 M8 20 L11 29" stroke="#243247" strokeWidth="4" strokeLinecap="round" />
       <path d="M-10 0 L-18 10 M10 0 L18 10" stroke={dark ? '#f3c7a5' : '#e9b994'} strokeWidth="4" strokeLinecap="round" />
     </g>
@@ -80,6 +80,15 @@ const INITIAL = {
   trivia: { index: 0, score: 0, finished: false, message: 'Ten random questions from a 30-question sports bank. 100 points for each correct answer.' }
 };
 
+const ATHLETES = {
+  basketball: [{id:'ace',name:'J. Ace',role:'Point Guard',level:86,shooting:89,release:91,speed:88},{id:'knox',name:'M. Knox',role:'Wing Scorer',level:82,shooting:85,release:78,speed:84},{id:'tower',name:'D. Tower',role:'Big',level:79,shooting:72,release:70,speed:68}],
+  baseball: [{id:'slugger',name:'B. Slugger',role:'Power Hitter',level:87,contact:82,power:96,speed:70},{id:'sprinter',name:'T. Swift',role:'Contact Hitter',level:83,contact:94,power:74,speed:90},{id:'rookie',name:'C. Rookie',role:'Utility',level:76,contact:78,power:78,speed:82}],
+  soccer: [{id:'finisher',name:'A. Finley',role:'Striker',level:89,finishing:94,pace:90,composure:86},{id:'winger',name:'R. Cruz',role:'Winger',level:84,finishing:85,pace:96,composure:78},{id:'rookie',name:'S. Young',role:'Forward',level:77,finishing:78,pace:82,composure:74}],
+  hockey: [{id:'sniper',name:'L. Sharp',role:'Sniper',level:90,accuracy:94,power:86,speed:88},{id:'cannon',name:'P. Cannon',role:'Power Forward',level:86,accuracy:82,power:97,speed:78},{id:'rookie',name:'N. Frost',role:'Rookie',level:77,accuracy:78,power:79,speed:83}],
+  trivia: [{id:'analyst',name:'K. Analyst',role:'Sports Analyst',level:88,iq:94,focus:86},{id:'historian',name:'R. History',role:'Sports Historian',level:84,iq:89,focus:82},{id:'rookie',name:'P. Rookie',role:'Rookie',level:75,iq:76,focus:72}]
+};
+const athleteAttributes = athlete => Object.entries(athlete || {}).filter(([key,value]) => !['id','name','role','level'].includes(key) && typeof value === 'number').map(([key,value]) => key.toUpperCase() + ' ' + value).join(' · ');
+
 export default function SportsMiniGame({ game }) {
   const [state, setState] = useState(() => ({ ...INITIAL[game], ...(['baseball', 'soccer', 'hockey'].includes(game) ? { [game === 'baseball' ? 'pitchZone' : 'keeperDirection']: randomLane() } : {}) }));
   const [lastTrivia, setLastTrivia] = useState(null);
@@ -90,8 +99,14 @@ export default function SportsMiniGame({ game }) {
   const [opponentScore, setOpponentScore] = useState(0);
   const [cpuMessage, setCpuMessage] = useState('The computer is ready. Make your move.');
   const [difficulty, setDifficulty] = useState('pro');
+  const [athleteId, setAthleteId] = useState('');
+  const [fullscreen, setFullscreen] = useState(false);
+  const gameRef = useRef(null);
+  const athlete = ATHLETES[game]?.find(player => player.id === athleteId) || ATHLETES[game]?.[0];
   const skillRoll = () => Math.max(0, Math.min(0.999999, Math.random() + (difficulty === 'rookie' ? -0.15 : difficulty === 'all-star' ? 0.12 : 0)));
-  useEffect(() => { setBestResult(readArcadeBest(game)); }, [game]);
+  useEffect(() => { setBestResult(readArcadeBest(game)); setAthleteId(ATHLETES[game]?.[0]?.id || ''); }, [game]);
+  useEffect(() => { const onFullscreenChange = () => setFullscreen(Boolean(document.fullscreenElement)); document.addEventListener('fullscreenchange', onFullscreenChange); return () => document.removeEventListener('fullscreenchange', onFullscreenChange); }, []);
+  const toggleFullscreen = async () => { if (!gameRef.current) return; try { if (document.fullscreenElement) await document.exitFullscreen(); else await gameRef.current.requestFullscreen(); } catch { setCpuMessage('Fullscreen is unavailable in this browser.'); } };
   useEffect(() => { if (game === 'trivia') setQuestionSet(shuffleTrivia()); }, [game]);
   const progress = game === 'basketball' ? state.shots / 10 : game === 'baseball' ? state.pitches / 12 : game === 'trivia' ? state.index / questionSet.length : state.shots / 5;
   useEffect(() => {
@@ -111,46 +126,49 @@ export default function SportsMiniGame({ game }) {
     if (game === 'trivia') setQuestionSet(shuffleTrivia());
   };
   const action = fn => setState(current => fn(current));
+  const cycleAthlete = () => { const roster = ATHLETES[game] || []; const index = roster.findIndex(player => player.id === athlete?.id); setAthleteId(roster[(index + 1) % roster.length]?.id || ''); };
 
   const shootBasketball = (distance, lane) => {
-    action(current => playBasketballShot(current, distance, lane, skillRoll(), meter));
+    action(current => playBasketballShot(current, distance, lane, skillRoll(), meter, athlete));
     const made = Math.random() < (difficulty === 'rookie' ? 0.32 : difficulty === 'all-star' ? 0.58 : 0.45);
     if (made) setOpponentScore(score => score + (distance === 'three' ? 3 : 2));
     setCpuMessage(made ? 'CPU answered with a bucket. You need to keep pace!' : 'CPU missed its response. Take advantage.');
   };
   const swing = zone => {
     setState(current => {
-      const next = playBaseballPitch(current, zone, current.pitchZone, skillRoll());
+      const next = playBaseballPitch(current, zone, current.pitchZone, skillRoll(), athlete);
       return next.finished ? next : { ...next, pitchZone: randomLane() };
     });
     setCpuMessage('CPU pitcher changed speeds and location. Watch the next pitch and adjust your swing.');
   };
   const penalty = direction => {
-    action(current => ({ ...takePenalty(current, direction, current.keeperDirection, skillRoll()), keeperDirection: randomLane() }));
+    action(current => ({ ...takePenalty(current, direction, current.keeperDirection, skillRoll(), athlete), keeperDirection: randomLane() }));
     setCpuMessage('The computer goalkeeper read your shot. Change your target next time.');
   };
   const hockey = (direction, power) => {
-    action(current => ({ ...takeHockeyShot(current, direction, current.keeperDirection, power, skillRoll()), keeperDirection: randomLane() }));
+    action(current => ({ ...takeHockeyShot(current, direction, current.keeperDirection, power, skillRoll(), athlete), keeperDirection: randomLane() }));
     setCpuMessage(power === 'slap' ? 'The goalie tracked the heavy shot. Mix in a quick release.' : 'The goalie is adjusting. Change your release point.');
   };
   const trivia = index => {
     const question = questionSet[state.index];
     const result = answerTrivia(state, index, questionSet);
     setLastTrivia({ question: question.question, correct: index === question.correct, correctAnswer: question.answers[question.correct], explanation: question.explanation });
-    setState(result);
+    const bonus = index === question.correct ? Math.max(0, Math.round(((athlete.iq || 65) - 65) / 4)) : 0;
+    setState({ ...result, score: result.score + bonus, message: bonus ? result.message + ' Athlete IQ bonus: +' + bonus + '.' : result.message });
     const cpuCorrect = Math.random() < (difficulty === 'rookie' ? 0.48 : difficulty === 'all-star' ? 0.86 : 0.68);
     if (cpuCorrect) setOpponentScore(score => score + 100);
     setCpuMessage(cpuCorrect ? 'CPU got that one right too. Can you build a streak?' : 'CPU missed that question. You have the edge.');
   };
 
   return (
-    <section className="post-card" style={{ padding: 'clamp(1rem, 3vw, 2rem)' }}>
+    <section ref={gameRef} className="post-card" style={{ padding: fullscreen ? '1.5rem' : 'clamp(1rem, 3vw, 2rem)', overflowY: fullscreen ? 'auto' : 'visible' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
         <div>
           <p style={{ color: 'var(--text-secondary)', margin: 0 }}>SPORTSMACK ARCADE</p>
           <h2 style={{ margin: '.2rem 0' }}>{({ basketball: 'Court Kings', baseball: 'Diamond Duel', soccer: 'Matchday Mayhem', hockey: 'Breakaway Blitz', trivia: 'Sports IQ' })[game]}</h2>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
+          <button type="button" className="btn-secondary" onClick={toggleFullscreen}>{fullscreen ? 'Exit fullscreen' : '⛶ Fullscreen'}</button>
           <label style={{ display: 'grid', gap: '.2rem', fontSize: '.7rem', color: 'var(--text-secondary)', fontWeight: 800 }}>CPU LEVEL<select value={difficulty} onChange={event => setDifficulty(event.target.value)} style={{ padding: '.45rem', borderRadius: 8 }}><option value="rookie">Rookie</option><option value="pro">Pro</option><option value="all-star">All-Star</option></select></label>
           <div style={{ textAlign: 'right' }}>
           <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/${questionSet.length}` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
@@ -166,15 +184,20 @@ export default function SportsMiniGame({ game }) {
         <div><div style={{ fontSize: '.7rem', color: '#9fb3c8', fontWeight: 800 }}>{game === 'baseball' ? 'CPU PITCHER' : game === 'soccer' || game === 'hockey' ? 'CPU GOALIE SAVES' : 'CPU'}</div><strong style={{ fontSize: '1.35rem' }}>{game === 'baseball' ? state.strikes + state.outs : game === 'soccer' || game === 'hockey' ? state.shots - state.goals : opponentScore}</strong></div>
       </div>
       <p style={{ margin: '.5rem 0 0', color: 'var(--text-secondary)', fontSize: '.85rem', textAlign: 'center' }}>{cpuMessage}</p>
-      <svg role="img" aria-label={`${game} arena with your player and computer opponent`} viewBox="0 0 600 180" style={{ display: 'block', width: '100%', height: 166, marginTop: '1rem', borderRadius: 14, overflow: 'hidden', border: '2px solid rgba(255,255,255,.3)' }}>
+      <div style={{ marginTop: '1rem', padding: '.85rem', borderRadius: 12, border: '1px solid var(--border-color,rgba(127,127,127,.25))' }}>
+        <strong>CHOOSE YOUR PLAYER</strong><small style={{ color: 'var(--text-secondary)', marginLeft: 8 }}>Click your on-field player to cycle through the roster</small><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, marginTop: 8 }}>
+          {(ATHLETES[game] || []).map(player => <button key={player.id} type="button" onClick={() => setAthleteId(player.id)} aria-pressed={athlete?.id === player.id} className={athlete?.id === player.id ? 'btn-primary' : 'btn-secondary'} style={{ textAlign: 'left', padding: 10, minHeight: 76 }}><strong>{player.name}</strong><small style={{ display: 'block' }}>{player.role}</small><b style={{ display: 'block', fontSize: 18 }}>LEVEL {player.level}</b></button>)}
+        </div>{athlete && <small style={{ display: 'block', marginTop: 8, color: 'var(--text-secondary)' }}>Active: {athlete.name} · {athleteAttributes(athlete)}</small>}
+      </div>
+      <svg role="img" aria-label={`${game} arena with your player and computer opponent`} viewBox="0 0 600 180" style={{ display: 'block', width: '100%', height: fullscreen ? 'min(38vh,340px)' : 230, marginTop: '1rem', borderRadius: 14, overflow: 'hidden', border: '2px solid rgba(255,255,255,.3)' }}>
         {game === 'basketball' ? <>
-          <rect width="600" height="180" fill="#b86d3d"/><rect x="12" y="10" width="576" height="160" rx="5" fill="none" stroke="#fff" strokeWidth="3"/><path d="M300 10V170 M300 90m-55 0a55 55 0 1 0 110 0a55 55 0 1 0-110 0 M12 45H105V135H12 M588 45H495V135H588" fill="none" stroke="#fff" strokeWidth="2" opacity=".8"/><path d="M90 90H110 M490 90H510" stroke="#f97316" strokeWidth="6"/><PlayerSprite x={210} y={105} color="#1d4ed8" number="23"/><PlayerSprite x={390} y={105} color="#b91c1c" number="8" dark/><circle cx="260" cy="82" r="10" fill="#f97316" stroke="#fff" strokeWidth="2"/>
+          <rect width="600" height="180" fill="#b86d3d"/><rect x="12" y="10" width="576" height="160" rx="5" fill="none" stroke="#fff" strokeWidth="3"/><path d="M300 10V170 M300 90m-55 0a55 55 0 1 0 110 0a55 55 0 1 0-110 0 M12 45H105V135H12 M588 45H495V135H588" fill="none" stroke="#fff" strokeWidth="2" opacity=".8"/><path d="M90 90H110 M490 90H510" stroke="#f97316" strokeWidth="6"/><PlayerSprite x={210} y={105} color="#1d4ed8" number="23" level={athlete?.level} selected onClick={cycleAthlete}/><PlayerSprite x={390} y={105} color="#b91c1c" number="8" dark level={84}/><circle cx="260" cy="82" r="10" fill="#f97316" stroke="#fff" strokeWidth="2"/>
         </> : game === 'baseball' ? <>
-          <rect width="600" height="180" fill="#347b45"/><path d="M300 24 L470 90 L300 156 L130 90 Z" fill="#bd8850" stroke="#f8e7c7" strokeWidth="3"/><path d="M300 24L300 156 M130 90H470" stroke="#fff" strokeWidth="2" opacity=".65"/><circle cx="300" cy="90" r="22" fill="#c49a6c" stroke="#fff" strokeWidth="2"/><path d="M290 146L300 136L310 146L300 156Z" fill="#fff"/><PlayerSprite x={300} y={62} color="#b91c1c" number="P" dark/><PlayerSprite x={300} y={142} color="#1d4ed8" number="B"/><PlayerSprite x={420} y={90} color="#b91c1c" number="2" dark/><circle cx="300" cy="112" r="5" fill="#fff"/>
+          <rect width="600" height="180" fill="#347b45"/><path d="M300 24 L470 90 L300 156 L130 90 Z" fill="#bd8850" stroke="#f8e7c7" strokeWidth="3"/><path d="M300 24L300 156 M130 90H470" stroke="#fff" strokeWidth="2" opacity=".65"/><circle cx="300" cy="90" r="22" fill="#c49a6c" stroke="#fff" strokeWidth="2"/><path d="M290 146L300 136L310 146L300 156Z" fill="#fff"/><PlayerSprite x={300} y={62} color="#b91c1c" number="P" dark level={86}/><PlayerSprite x={300} y={142} color="#1d4ed8" number="B" level={athlete?.level} selected onClick={cycleAthlete}/><PlayerSprite x={420} y={90} color="#b91c1c" number="2" dark level={81}/><circle cx="300" cy="112" r="5" fill="#fff"/>
         </> : game === 'soccer' ? <>
-          <rect width="600" height="180" fill="#176b3b"/><path d="M30 12H570V168H30Z M300 12V168 M300 90m-50 0a50 50 0 1 0 100 0a50 50 0 1 0-100 0 M30 45H120V135H30 M570 45H480V135H570" fill="none" stroke="#fff" strokeWidth="2" opacity=".75"/><rect x="220" y="8" width="160" height="35" fill="none" stroke="#fff" strokeWidth="3"/><path d="M230 10V40 M250 10V40 M270 10V40 M290 10V40 M310 10V40 M330 10V40 M350 10V40 M370 10V40" stroke="#fff" opacity=".4"/><PlayerSprite x={300} y={35} color="#dc2626" number="1" dark/><PlayerSprite x={300} y={135} color="#2563eb" number="9"/><circle cx="300" cy="93" r="8" fill="#fff" stroke="#111827" strokeWidth="2"/>
+          <rect width="600" height="180" fill="#176b3b"/><path d="M30 12H570V168H30Z M300 12V168 M300 90m-50 0a50 50 0 1 0 100 0a50 50 0 1 0-100 0 M30 45H120V135H30 M570 45H480V135H570" fill="none" stroke="#fff" strokeWidth="2" opacity=".75"/><rect x="220" y="8" width="160" height="35" fill="none" stroke="#fff" strokeWidth="3"/><path d="M230 10V40 M250 10V40 M270 10V40 M290 10V40 M310 10V40 M330 10V40 M350 10V40 M370 10V40" stroke="#fff" opacity=".4"/><PlayerSprite x={300} y={35} color="#dc2626" number="1" dark level={85}/><PlayerSprite x={300} y={135} color="#2563eb" number="9" level={athlete?.level} selected onClick={cycleAthlete}/><circle cx="300" cy="93" r="8" fill="#fff" stroke="#111827" strokeWidth="2"/>
         </> : game === 'hockey' ? <>
-          <rect width="600" height="180" fill="#d9edf8"/><rect x="10" y="8" width="580" height="164" rx="68" fill="none" stroke="#26709a" strokeWidth="3"/><path d="M300 8V172 M10 90H590 M235 8V172 M365 8V172" stroke="#26709a" strokeWidth="2" opacity=".5"/><rect x="248" y="8" width="104" height="30" fill="none" stroke="#dc2626" strokeWidth="4"/><PlayerSprite x={300} y={45} color="#dc2626" number="G" dark/><PlayerSprite x={300} y={137} color="#1d4ed8" number="17"/><circle cx="300" cy="100" r="7" fill="#111827"/>
+          <rect width="600" height="180" fill="#d9edf8"/><rect x="10" y="8" width="580" height="164" rx="68" fill="none" stroke="#26709a" strokeWidth="3"/><path d="M300 8V172 M10 90H590 M235 8V172 M365 8V172" stroke="#26709a" strokeWidth="2" opacity=".5"/><rect x="248" y="8" width="104" height="30" fill="none" stroke="#dc2626" strokeWidth="4"/><PlayerSprite x={300} y={45} color="#dc2626" number="G" dark level={87}/><PlayerSprite x={300} y={137} color="#1d4ed8" number="17" level={athlete?.level} selected onClick={cycleAthlete}/><circle cx="300" cy="100" r="7" fill="#111827"/>
         </> : <>
           <rect width="600" height="180" fill="#182b55"/><path d="M0 130 Q150 90 300 130T600 130V180H0Z" fill="#31527c"/>{Array.from({length:14},(_,i)=><circle key={i} cx={25+i*42} cy={32+(i%3)*9} r="3" fill="#f8fafc" opacity=".7"/>)}<PlayerSprite x={210} y={115} color="#2563eb" number="1"/><PlayerSprite x={390} y={115} color="#b91c1c" number="2" dark/><path d="M265 55L300 28L335 55L300 82Z" fill="#facc15" stroke="#fff" strokeWidth="2"/>
         </>}

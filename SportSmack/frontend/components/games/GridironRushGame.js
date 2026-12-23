@@ -1,46 +1,60 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { readArcadeBest, writeArcadeBest } from '../../lib/games/arcadeRecords';
-import {
-  createInitialGameState,
-  getFieldGoalSuccessChance,
-  resolveKick,
-  resolvePass,
-  resolveRun
-} from '../../lib/games/gridironRushEngine';
+import { createInitialGameState, getFieldGoalSuccessChance, resolveKick, resolvePass, resolveRun } from '../../lib/games/gridironRushEngine';
 
-const PLAYERS = [
-  { id: 'QB', name: 'M. Carter', role: 'QB', x: 50, y: 76, color: '#f8fafc' },
-  { id: 'RB', name: 'J. Brooks', role: 'RB', x: 50, y: 91, color: '#f8fafc' },
-  { id: 'WR1', name: 'A. Reed', role: 'WR', x: 12, y: 72, color: '#f8fafc' },
-  { id: 'WR2', name: 'D. Price', role: 'WR', x: 88, y: 72, color: '#f8fafc' },
-  { id: 'TE', name: 'T. Wells', role: 'TE', x: 69, y: 78, color: '#f8fafc' }
+const OFFENSE = [
+  { id: 'QB', name: 'M. Carter', role: 'QB', number: 12, x: 50, y: 79, level: 84, armStrength: 91, accuracy: 86, speed: 62 },
+  { id: 'RB', name: 'J. Brooks', role: 'RB', number: 22, x: 50, y: 91, level: 82, speed: 91, vision: 85, strength: 76 },
+  { id: 'WR1', name: 'A. Reed', role: 'WR', number: 11, x: 14, y: 75, level: 88, speed: 94, routeRunning: 90, catching: 82 },
+  { id: 'WR2', name: 'D. Price', role: 'WR', number: 4, x: 86, y: 75, level: 79, speed: 88, routeRunning: 76, catching: 79 },
+  { id: 'TE', name: 'T. Wells', role: 'TE', number: 87, x: 68, y: 80, level: 81, speed: 72, routeRunning: 82, catching: 88 },
+  { id: 'LT', name: 'R. Stone', role: 'LT', number: 72, x: 34, y: 83, level: 86, blocking: 91 },
+  { id: 'LG', name: 'P. Grant', role: 'LG', number: 65, x: 42, y: 83, level: 80, blocking: 82 },
+  { id: 'C', name: 'E. Cole', role: 'C', number: 55, x: 50, y: 83, level: 83, blocking: 87 },
+  { id: 'RG', name: 'B. Hayes', role: 'RG', number: 68, x: 58, y: 83, level: 78, blocking: 80 },
+  { id: 'RT', name: 'K. Moore', role: 'RT', number: 74, x: 66, y: 83, level: 85, blocking: 89 }
 ];
-const DEFENDERS = [
-  { id: 'CB1', x: 12, y: 45 }, { id: 'CB2', x: 88, y: 45 },
-  { id: 'LB1', x: 40, y: 48 }, { id: 'LB2', x: 60, y: 48 },
-  { id: 'S1', x: 28, y: 23 }, { id: 'S2', x: 72, y: 23 }
+const DEFENSE = [
+  { id: 'CB1', name: 'CPU CB', role: 'CB', number: 21, x: 14, y: 48, level: 83, coverage: 86, speed: 88, tackling: 74 },
+  { id: 'CB2', name: 'CPU CB', role: 'CB', number: 23, x: 86, y: 48, level: 79, coverage: 80, speed: 84, tackling: 76 },
+  { id: 'LB1', name: 'CPU LB', role: 'LB', number: 54, x: 39, y: 54, level: 82, coverage: 78, speed: 80, tackling: 88 },
+  { id: 'LB2', name: 'CPU LB', role: 'LB', number: 58, x: 61, y: 54, level: 80, coverage: 76, speed: 78, tackling: 85 },
+  { id: 'S1', name: 'CPU S', role: 'S', number: 31, x: 30, y: 29, level: 85, coverage: 89, speed: 86, tackling: 81 },
+  { id: 'S2', name: 'CPU S', role: 'S', number: 32, x: 70, y: 29, level: 81, coverage: 83, speed: 82, tackling: 80 },
+  { id: 'EDGE', name: 'CPU EDGE', role: 'EDGE', number: 90, x: 50, y: 68, level: 87, coverage: 55, speed: 84, tackling: 91 }
 ];
-const TARGETS = [
-  { id: 'WR1', label: 'A. Reed', route: 'SLANT', lane: 'left' },
-  { id: 'TE', label: 'T. Wells', route: 'CURL', lane: 'middle' },
-  { id: 'WR2', label: 'D. Price', route: 'GO ROUTE', lane: 'right' }
-];
-const buttonStyle = { minHeight: 54, borderRadius: 10, fontWeight: 800 };
+const RECEIVERS = OFFENSE.filter(player => ['WR1', 'WR2', 'TE'].includes(player.id));
+const BLOCKERS = OFFENSE.filter(player => ['LT', 'LG', 'C', 'RG', 'RT'].includes(player.id));
+const buttonStyle = { minHeight: 52, borderRadius: 10, fontWeight: 800 };
+const avg = values => Math.round(values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length));
+const playerLevel = player => player.level || avg(Object.values(player).filter(value => typeof value === 'number' && value <= 99));
+const attributeLabel = player => {
+  if (player.role === 'QB') return `ARM ${player.armStrength} · ACC ${player.accuracy}`;
+  if (player.role === 'RB') return `SPD ${player.speed} · VIS ${player.vision} · STR ${player.strength}`;
+  if (player.role === 'WR' || player.role === 'TE') return `SPD ${player.speed} · RTE ${player.routeRunning} · CAT ${player.catching}`;
+  return `BLK ${player.blocking}`;
+};
 
 export default function GridironRushGame() {
   const [game, setGame] = useState(createInitialGameState);
   const [playType, setPlayType] = useState('pass');
   const [target, setTarget] = useState('WR1');
   const [opponentScore, setOpponentScore] = useState(0);
-  const [lastPlay, setLastPlay] = useState('Choose a play. Your offense is on the field; the computer controls the defense.');
+  const [lastPlay, setLastPlay] = useState('Choose a play. Select a receiver directly on the field.');
   const [bestScore, setBestScore] = useState(0);
   const [driveNumber, setDriveNumber] = useState(1);
   const [difficulty, setDifficulty] = useState('rookie');
   const [gameOver, setGameOver] = useState(false);
-  const targetInfo = TARGETS.find(item => item.id === target) || TARGETS[0];
+  const [playAnimation, setPlayAnimation] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const fieldRef = useRef(null);
+  const targetInfo = RECEIVERS.find(item => item.id === target) || RECEIVERS[0];
   const downLabel = ['1ST', '2ND', '3RD', '4TH'][game.down - 1];
+  const coverage = useMemo(() => ['Cover 2', 'Man coverage', 'Blitz', 'Zone shell'][(game.plays + driveNumber * 3) % 4], [game.plays, driveNumber]);
+  const selectedDefender = coverage === 'Blitz' ? DEFENSE[6] : target === 'WR1' ? DEFENSE[0] : target === 'WR2' ? DEFENSE[1] : DEFENSE[3];
+  const selectedReceiver = targetInfo;
 
   useEffect(() => { setBestScore(readArcadeBest('gridiron-rush')); }, []);
   useEffect(() => {
@@ -50,43 +64,48 @@ export default function GridironRushGame() {
       return next;
     });
   }, [gameOver, game.score]);
-
-  const coverage = useMemo(() => {
-    const choices = ['Cover 2', 'Man coverage', 'Blitz', 'Zone shell'];
-    return choices[(game.plays + driveNumber * 3) % choices.length];
-  }, [game.plays, driveNumber]);
+  useEffect(() => {
+    const onFullscreenChange = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
 
   const finishPlay = next => {
     const turnover = next.possession > game.possession;
     if (turnover) {
       const cpuRoll = Math.random();
-      const points = cpuRoll < (difficulty === 'pro' ? .62 : difficulty === 'all-pro' ? .72 : .48)
-        ? (cpuRoll < .16 ? 7 : 3) : 0;
+      const points = cpuRoll < (difficulty === 'pro' ? .62 : difficulty === 'all-pro' ? .72 : .48) ? (cpuRoll < .16 ? 7 : 3) : 0;
       setOpponentScore(score => score + points);
-      setLastPlay(points ? `Turnover! The CPU answered with ${points === 7 ? 'a touchdown' : 'a field goal'}.` : 'Turnover! Your defense forced a quick stop.');
-    } else {
-      setLastPlay(next.message);
-    }
+      setLastPlay(points ? `Turnover! CPU answered with ${points === 7 ? 'a touchdown' : 'a field goal'}.` : 'Turnover! Your defense forced a quick stop.');
+    } else setLastPlay(next.message);
     setGame(next);
+    setPlayAnimation(true);
+    window.setTimeout(() => setPlayAnimation(false), 900);
     if (next.plays >= 24 || (next.possession >= 7 && next.status !== 'touchdown')) setGameOver(true);
   };
 
   const snap = lane => {
     if (game.status === 'touchdown' || gameOver) return;
     const defenseRead = coverage === 'Blitz' ? .10 : coverage === 'Man coverage' ? .04 : 0;
-    const roll = Math.random();
+    const roll = Math.max(0, Math.min(.999, Math.random() - (coverage === 'Blitz' ? .08 : 0)));
+    const quarterback = OFFENSE[0];
+    const runningBack = OFFENSE[1];
+    const blockers = BLOCKERS;
     const next = playType === 'run'
-      ? resolveRun(game, lane, Math.max(0, Math.min(.999, roll - (lane === 'middle' && coverage === 'Blitz' ? .16 : 0))))
-      : resolvePass(game, lane, Math.max(0, Math.min(.999, roll - defenseRead)));
+      ? resolveRun(game, lane, roll, { runningBack, blockers })
+      : resolvePass(game, lane, Math.max(0, Math.min(.999, roll - defenseRead)), {
+        quarterback, receiver: selectedReceiver, defender: selectedDefender,
+        passProtection: BLOCKERS[Math.floor(Math.random() * BLOCKERS.length)]
+      });
     finishPlay(next);
   };
 
-  const kick = () => finishPlay(resolveKick(game));
+  const kick = () => finishPlay(resolveKick(game, Math.random(), { kickAccuracy: 82 }));
   const nextDrive = () => {
     setDriveNumber(value => value + 1);
     setGame(current => ({ ...createInitialGameState(), score: current.score, plays: current.plays, possession: current.possession }));
     setPlayType('pass');
-    setLastPlay('New drive. Read the defense and attack the open matchup.');
+    setLastPlay('New drive. Read the defensive front and attack the matchup.');
   };
   const restart = () => {
     setGame(createInitialGameState());
@@ -97,33 +116,46 @@ export default function GridironRushGame() {
     setGameOver(false);
     setLastPlay('Kickoff! You control the offense. The computer controls the defense.');
   };
+  const toggleFullscreen = async () => {
+    if (!fieldRef.current) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await fieldRef.current.requestFullscreen();
+    } catch (error) {
+      setLastPlay('Fullscreen is unavailable in this browser. You can still enlarge the field using browser zoom.');
+    }
+  };
 
-  useEffect(() => {
-    const handleKeyDown = event => {
-      if (event.target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(event.target.tagName)) return;
-      if (event.key === 'ArrowLeft') snap('left');
-      if (event.key === 'ArrowUp') snap('middle');
-      if (event.key === 'ArrowRight') snap('right');
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  });
-
-  const fieldPlayer = (player, defense = false) => (
-    <div key={player.id} title={player.name || 'Computer defender'} style={{
-      position: 'absolute', left: `${player.x}%`, top: `${player.y}%`, transform: 'translate(-50%,-50%)',
-      width: defense ? 28 : 46, height: defense ? 28 : 38, borderRadius: defense ? '50%' : 9,
-      display: 'grid', placeItems: 'center', fontSize: defense ? 9 : 10, fontWeight: 900,
-      color: defense ? '#fff' : '#10251a', background: defense ? '#e85d5d' : '#f8fafc',
-      border: defense ? '2px solid #7f1d1d' : '2px solid #d6a63a',
-      boxShadow: '0 2px 5px rgba(0,0,0,.45)', zIndex: 2
-    }}>{defense ? 'CPU' : <span style={{ lineHeight: 1.05, textAlign: 'center' }}>{player.role}<br/><small style={{ fontSize: 8 }}>{player.name.split(' ').slice(-1)[0]}</small></span>}</div>
-  );
+  const fieldPlayer = (player, defense = false) => {
+    const selected = !defense && player.id === target && playType === 'pass';
+    const isBlocker = !defense && BLOCKERS.some(item => item.id === player.id);
+    const moving = playAnimation && (defense || isBlocker || ['RB', 'WR1', 'WR2', 'TE'].includes(player.id));
+    const x = player.x + (moving ? (defense ? (player.x < 50 ? 3 : -3) : isBlocker ? (player.x < 50 ? -2 : 2) : player.id === target ? 0 : (player.x < 50 ? -2 : 2)) : 0);
+    const y = player.y + (moving ? (defense ? 7 : isBlocker ? -5 : player.role === 'RB' ? -11 : -17) : 0);
+    return (
+      <button key={player.id} type="button" onClick={() => {
+        if (defense) return;
+        if (player.id === 'RB') setPlayType('run');
+        else if (RECEIVERS.some(receiver => receiver.id === player.id)) { setPlayType('pass'); setTarget(player.id); }
+      }} aria-label={`${player.name}, ${player.role}, level ${playerLevel(player)}`} aria-pressed={selected} title={`${player.name} · Level ${playerLevel(player)} · ${attributeLabel(player)}`} style={{
+        position: 'absolute', left: `${x}%`, top: `${y}%`, transform: 'translate(-50%,-50%)',
+        width: defense ? 38 : isBlocker ? 42 : 54, minHeight: defense ? 38 : isBlocker ? 42 : 54,
+        borderRadius: defense ? '50%' : 12, display: 'grid', placeItems: 'center', gap: 0,
+        color: defense ? '#fff' : '#10251a', background: defense ? '#dc4c4c' : selected ? '#fde047' : '#f8fafc',
+        border: selected ? '3px solid #facc15' : defense ? '2px solid #7f1d1d' : '2px solid #d6a63a',
+        boxShadow: selected ? '0 0 0 5px rgba(250,204,21,.28),0 3px 8px #0008' : '0 2px 6px #0008',
+        zIndex: moving ? 8 : 3, cursor: defense ? 'default' : isBlocker ? 'default' : 'pointer',
+        fontWeight: 900, fontSize: defense ? 10 : 11, padding: 2, lineHeight: 1.05,
+        animation: moving ? 'gridironMove .85s ease-out' : 'none'
+      }}>{defense ? <><span>{player.number}</span><small>{player.role}</small></> : <><span style={{ fontSize: 11 }}>{player.number} · {player.role}</span><strong style={{ fontSize: 12 }}>L{playerLevel(player)}</strong><small>{player.name.split(' ').slice(-1)[0]}</small></>}</button>
+    );
+  };
 
   return (
     <section className="post-card" style={{ padding: 'clamp(1rem, 3vw, 2rem)', overflow: 'hidden' }}>
+      <style>{`@keyframes gridironMove { 0% { transform: translate(-50%,-50%) scale(1); } 45% { filter: brightness(1.35); } 100% { transform: translate(-50%,-50%) scale(1.02); } }`}</style>
       <header style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-        <div><p style={{ color: 'var(--text-secondary)', margin: 0, letterSpacing: '.12em', fontWeight: 800 }}>SPORTSMACK GRIDIRON · ARCADE SEASON</p><h2 style={{ margin: '.2rem 0' }}>Gridiron Rush</h2><p style={{ margin: 0, color: 'var(--text-secondary)' }}>You call the offense. The computer runs the defense.</p></div>
+        <div><p style={{ color: 'var(--text-secondary)', margin: 0, letterSpacing: '.12em', fontWeight: 800 }}>SPORTSMACK GRIDIRON · ARCADE SEASON</p><h2 style={{ margin: '.2rem 0' }}>Gridiron Rush</h2><p style={{ margin: 0, color: 'var(--text-secondary)' }}>Pick your playmakers. Player ratings affect separation, catches, pressure, and blocking.</p></div>
         <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700 }}>CPU DIFFICULTY<select value={difficulty} onChange={e => setDifficulty(e.target.value)} style={{ padding: 8, borderRadius: 8 }}><option value="rookie">Rookie</option><option value="pro">Pro</option><option value="all-pro">All-Pro</option></select></label>
       </header>
 
@@ -133,29 +165,38 @@ export default function GridironRushGame() {
         <div><small style={{ color: '#9fb3c8' }}>CPU</small><div style={{ fontSize: 27, fontWeight: 900 }}>{opponentScore}</div></div>
       </div>
 
-      <div aria-label="Top down football field with your offensive players in white and computer defenders in red" style={{
-        position: 'relative', marginTop: 14, minHeight: 330, borderRadius: 14, overflow: 'hidden',
-        border: '3px solid #d8e6d7', backgroundColor: '#176b3c',
-        backgroundImage: 'repeating-linear-gradient(0deg, transparent 0, transparent 9.3%, rgba(255,255,255,.16) 9.3%, rgba(255,255,255,.16) 9.8%), repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0, rgba(255,255,255,.06) 9.5%, transparent 9.5%, transparent 19%)'
-      }}>
-        <div style={{ position: 'absolute', inset: '0 0 auto', height: 32, background: 'rgba(10,50,30,.5)', color: 'white', display: 'flex', justifyContent: 'space-around', alignItems: 'center', fontSize: 11, fontWeight: 900, letterSpacing: '.1em' }}><span>YOUR END ZONE</span><span>50 YD LINE</span><span>CPU END ZONE</span></div>
-        <div style={{ position: 'absolute', top: '52%', left: 0, right: 0, borderTop: '2px dashed rgba(255,255,255,.75)' }} />
-        <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${Math.min(96, game.yardLine)}%`, borderLeft: '3px solid #fff' }} />
-        <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${Math.min(99, game.yardLine + game.yardsToGo)}%`, borderLeft: '3px solid #facc15' }} />
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
-          <path d="M50 76 Q50 55 50 40" stroke="#facc15" strokeWidth="1.2" strokeDasharray="2 2" fill="none"/>
-          <path d="M12 72 Q12 45 32 40" stroke="#dbeafe" strokeWidth="1" strokeDasharray="2 2" fill="none"/>
-          <path d="M88 72 Q88 45 68 40" stroke="#dbeafe" strokeWidth="1" strokeDasharray="2 2" fill="none"/>
-          <path d="M69 78 Q70 60 78 56" stroke="#dbeafe" strokeWidth="1" strokeDasharray="2 2" fill="none"/>
-        </svg>
-        {PLAYERS.map((player, index) => fieldPlayer({ ...player, x: Math.max(6, Math.min(94, player.x + (game.plays % 3 - 1) * (index % 2 ? 2 : -2))), y: Math.max(10, player.y - (game.plays % 3) * (index === 0 ? 2 : 5)) }))}
-        {DEFENDERS.map((player, index) => fieldPlayer({ ...player, x: Math.max(5, Math.min(95, player.x + (game.plays % 2 ? 3 : -3))), y: player.y + (game.plays % 3) * 3 }, true))}
-        <div style={{ position: 'absolute', left: 8, bottom: 8, color: 'white', fontSize: 11, fontWeight: 900, textShadow: '0 1px 3px #000' }}>WHITE = YOUR TEAM</div>
-        <div style={{ position: 'absolute', right: 8, bottom: 8, color: '#fee2e2', fontSize: 11, fontWeight: 900, textShadow: '0 1px 3px #000' }}>RED = CPU DEFENSE</div>
+      <div ref={fieldRef} style={{ background: '#0d281b', padding: fullscreen ? 18 : 0, borderRadius: 16, marginTop: 14 }}>
+        {fullscreen && <div style={{ color: '#fff', padding: '0 0 10px', fontWeight: 900 }}>GRIDIRON RUSH · FULL FIELD VIEW</div>}
+        <div aria-label="Interactive football field with clickable offensive players and visible computer defenders" style={{
+          position: 'relative', width: '100%', minHeight: fullscreen ? '78vh' : 'min(68vw, 570px)', height: fullscreen ? '78vh' : 'min(68vw, 570px)',
+          borderRadius: 14, overflow: 'hidden', border: '3px solid #d8e6d7', backgroundColor: '#176b3c',
+          backgroundImage: 'repeating-linear-gradient(0deg, transparent 0, transparent 9.3%, rgba(255,255,255,.16) 9.3%, rgba(255,255,255,.16) 9.8%), repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0, rgba(255,255,255,.06) 9.5%, transparent 9.5%, transparent 19%)'
+        }}>
+          <div style={{ position: 'absolute', inset: '0 0 auto', height: 32, background: 'rgba(10,50,30,.5)', color: 'white', display: 'flex', justifyContent: 'space-around', alignItems: 'center', fontSize: 11, fontWeight: 900, letterSpacing: '.1em' }}><span>YOUR END ZONE</span><span>50 YD LINE</span><span>CPU END ZONE</span></div>
+          <div style={{ position: 'absolute', top: '55%', left: 0, right: 0, borderTop: '2px dashed rgba(255,255,255,.8)' }} />
+          <div style={{ position: 'absolute', top: 0, bottom: 0, left: '50%', borderLeft: '2px solid rgba(255,255,255,.2)' }} />
+          <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${Math.min(96, game.yardLine)}%`, borderLeft: '3px solid #fff' }} />
+          <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${Math.min(99, game.yardLine + game.yardsToGo)}%`, borderLeft: '3px solid #facc15' }} />
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
+            <path d="M50 83 Q50 65 50 50" stroke="#facc15" strokeWidth="1.2" strokeDasharray="2 2" fill="none"/>
+            <path d="M14 75 Q12 47 31 35" stroke="#dbeafe" strokeWidth="1" strokeDasharray="2 2" fill="none"/>
+            <path d="M86 75 Q88 47 69 35" stroke="#dbeafe" strokeWidth="1" strokeDasharray="2 2" fill="none"/>
+            <path d="M68 80 Q72 60 79 55" stroke="#dbeafe" strokeWidth="1" strokeDasharray="2 2" fill="none"/>
+            <path d="M14 48 Q30 43 39 55 M86 48 Q70 43 61 55" stroke="#fecaca" strokeWidth="1.4" strokeDasharray="2 2" fill="none"/>
+          </svg>
+          {OFFENSE.map(player => fieldPlayer(player))}
+          {DEFENSE.map(player => fieldPlayer(player, true))}
+          <div style={{ position: 'absolute', left: 8, bottom: 8, color: 'white', fontSize: 11, fontWeight: 900, textShadow: '0 1px 3px #000' }}>WHITE = OFFENSE · CLICK RB OR RECEIVER</div>
+          <div style={{ position: 'absolute', right: 8, bottom: 8, color: '#fee2e2', fontSize: 11, fontWeight: 900, textShadow: '0 1px 3px #000' }}>RED = CPU DEFENSE</div>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '10px 2px 0', color: fullscreen ? '#fff' : 'var(--text-secondary)', fontSize: 12 }}>
+          <span>Click a white skill player to select them. Click the RB to switch to a run.</span>
+          <button type="button" className="btn-secondary" onClick={toggleFullscreen}>{fullscreen ? 'Exit fullscreen' : '⛶ Expand field / Fullscreen'}</button>
+        </div>
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
-        <strong>{downLabel || 'DRIVE COMPLETE'} &nbsp;·&nbsp; {game.yardsToGo} yards to first</strong>
+        <strong>{downLabel || 'DRIVE COMPLETE'} · {game.yardsToGo} yards to first</strong>
         <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Ball at your {game.yardLine}-yard mark · {game.plays} snaps</span>
       </div>
       <div style={{ display: 'flex', gap: 8, margin: '12px 0' }}>
@@ -164,20 +205,24 @@ export default function GridironRushGame() {
         {game.down === 4 && <button type="button" className="btn-secondary" onClick={() => setPlayType('kick')} style={{ ...buttonStyle, flex: 1 }}>🦵 KICK</button>}
       </div>
 
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 8, margin: '12px 0' }}>
+        {[OFFENSE[0], playType === 'run' ? OFFENSE[1] : targetInfo, ...BLOCKERS.slice(0, 2)].map(player => <div key={player.id} style={{ border: '1px solid var(--border-color,rgba(127,127,127,.25))', borderRadius: 10, padding: 9, background: 'rgba(127,127,127,.07)' }}><strong>{player.name} · {player.role}</strong><div style={{ fontSize: 20, fontWeight: 900 }}>LEVEL {playerLevel(player)}</div><small style={{ color: 'var(--text-secondary)' }}>{attributeLabel(player)}</small></div>)}
+      </div>
+
       {playType === 'pass' && game.status !== 'touchdown' && !gameOver && <div style={{ padding: 12, borderRadius: 12, background: 'rgba(127,127,127,.1)', marginBottom: 12 }}>
-        <strong>Choose your receiver</strong><div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8, marginTop: 8 }}>
-          {TARGETS.map(receiver => <button type="button" key={receiver.id} onClick={() => setTarget(receiver.id)} aria-pressed={target === receiver.id} className={target === receiver.id ? 'btn-primary' : 'btn-secondary'} style={{ minHeight: 64, padding: 6 }}><strong>{receiver.label}</strong><small style={{ display: 'block' }}>{receiver.route}</small></button>)}
-        </div><small style={{ color: 'var(--text-secondary)' }}>Selected: {targetInfo.label}. The CPU coverage is currently: {coverage}.</small>
+        <strong>Choose your receiver · click a player above or on the field</strong><div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8, marginTop: 8 }}>
+          {RECEIVERS.map(receiver => <button type="button" key={receiver.id} onClick={() => setTarget(receiver.id)} aria-pressed={target === receiver.id} className={target === receiver.id ? 'btn-primary' : 'btn-secondary'} style={{ minHeight: 66, padding: 6 }}><strong>{receiver.name}</strong><small style={{ display: 'block' }}>L{playerLevel(receiver)} · {receiver.routeRunning} route · {receiver.catching} catch</small></button>)}
+        </div><small style={{ color: 'var(--text-secondary)' }}>Coverage: {coverage}. Matchup: {targetInfo.name} vs {selectedDefender.role} (L{selectedDefender.level}).</small>
       </div>}
 
-      {playType === 'kick' && game.down === 4 && game.status !== 'touchdown' && !gameOver ? <button type="button" className="btn-primary" onClick={kick} style={{ width: '100%', ...buttonStyle }}>Attempt {117 - game.yardLine}-yard field goal · {Math.round(getFieldGoalSuccessChance(game.yardLine) * 100)}% estimated chance</button> : (
+      {playType === 'kick' && game.down === 4 && game.status !== 'touchdown' && !gameOver ? <button type="button" className="btn-primary" onClick={kick} style={{ width: '100%', ...buttonStyle }}>Attempt {117 - game.yardLine}-yard field goal · {Math.round(getFieldGoalSuccessChance(game.yardLine, { kickAccuracy: 82 }) * 100)}% estimated chance</button> : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8 }}>
-          {['left', 'middle', 'right'].map((lane, index) => <button type="button" key={lane} className="btn-primary" disabled={game.status === 'touchdown' || gameOver || playType === 'kick'} onClick={() => snap(lane)} style={{ ...buttonStyle, minHeight: 70 }}><span style={{ display: 'block', fontSize: 22 }}>{['↖', '↑', '↗'][index]}</span>{playType === 'pass' ? ['LEFT TARGET', 'TIGHT END', 'RIGHT TARGET'][index] : ['SWEEP LEFT', 'POWER RUN', 'SWEEP RIGHT'][index]}</button>)}
+          {['left', 'middle', 'right'].map((lane, index) => <button type="button" key={lane} className="btn-primary" disabled={game.status === 'touchdown' || gameOver || playType === 'kick'} onClick={() => snap(lane)} style={{ ...buttonStyle, minHeight: 70 }}><span style={{ display: 'block', fontSize: 22 }}>{['↖', '↑', '↗'][index]}</span>{playType === 'pass' ? ['THROW LEFT', 'THROW MIDDLE', 'THROW RIGHT'][index] : ['SWEEP LEFT', 'POWER RUN', 'SWEEP RIGHT'][index]}</button>)}
         </div>
       )}
 
       <div aria-live="polite" style={{ marginTop: 14, padding: 14, borderRadius: 12, background: 'rgba(127,127,127,.12)' }}>
-        <strong>COACH'S FILM ROOM</strong><p style={{ margin: '.35rem 0' }}>{lastPlay}</p><small style={{ color: 'var(--text-secondary)' }}>Computer defensive call: {coverage}. Read the shell, choose a receiver or attack a running lane.</small>
+        <strong>COACH'S FILM ROOM</strong><p style={{ margin: '.35rem 0' }}>{lastPlay}</p><small style={{ color: 'var(--text-secondary)' }}>CPU call: {coverage}. Pass protection rating, quarterback arm/accuracy, receiver route/catching/speed, and defender coverage all affect outcomes.</small>
       </div>
 
       {(game.status === 'touchdown' || gameOver) && <div style={{ marginTop: 14, padding: 16, borderRadius: 12, background: 'linear-gradient(135deg,rgba(234,179,8,.2),rgba(34,197,94,.16))', textAlign: 'center' }}>
@@ -185,9 +230,8 @@ export default function GridironRushGame() {
         <p style={{ margin: '.4rem 0 1rem' }}>Final / current score: SportSmack {game.score} – CPU {opponentScore}</p>
         <button type="button" className="btn-primary" onClick={gameOver ? restart : nextDrive}>{gameOver ? 'Play rematch' : 'Start next drive'}</button>
       </div>}
-
       <footer style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 14, color: 'var(--text-secondary)', fontSize: 12 }}>
-        <span>PERSONAL BEST: {bestScore}</span><span>Keyboard: ← left · ↑ middle · → right</span><button type="button" className="btn-secondary" onClick={restart}>Reset game</button>
+        <span>PERSONAL BEST: {bestScore}</span><span>Players show levels and key attributes</span><button type="button" className="btn-secondary" onClick={restart}>Reset game</button>
       </footer>
     </section>
   );
