@@ -114,7 +114,7 @@ export default function GridironRushGame() {
       : resolvePass(game, lane, Math.max(0, Math.min(.999, roll - defenseRead)), {
         quarterback, receiver: selectedReceiver, defender: selectedDefender,
         blockers, passProtection: blockers[Math.floor(Math.random() * blockers.length)], throwDepth,
-        receiverWindow: calculatePassWindow({ receiver: selectedReceiver, defender: selectedDefender, passProtection: blockers[2] }, coverage).window === 'wide open'
+        receiverWindow: calculatePassWindow({ receiver: selectedReceiver, defender: selectedDefender, passProtection: blockers[2], blockers }, coverage).window === 'wide open'
       });
     finishPlay(next);
     setOffensePlayers(current => awardAthleteExperience(current, playType === 'run' ? 'RB' : target, 24));
