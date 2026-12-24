@@ -322,6 +322,7 @@ export default function SportsMiniGame({ game }) {
         <button type="button" className="btn-secondary" onClick={toggleFullscreen} style={{padding:'6px 9px',minHeight:34}}>{fullscreen?'EXIT':'⛶'}</button>
         <select aria-label="CPU difficulty" value={difficulty} onChange={event=>setDifficulty(event.target.value)} style={{padding:'6px 8px',borderRadius:8,fontSize:11}}><option value="rookie">ROOKIE</option><option value="pro">PRO</option><option value="all-star">ALL-STAR</option></select>
       </div>}
+      </div>
       <div style={{ marginTop: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '.75rem', color: 'var(--text-secondary)', marginBottom: '.35rem' }}>
           <span>ROUND PROGRESS</span>
