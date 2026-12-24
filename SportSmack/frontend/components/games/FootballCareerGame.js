@@ -42,9 +42,27 @@ export default function FootballCareerGame() {
             setCloudReady(true);
             return;
           }
+          // Preserve a local recovery copy before the cloud snapshot replaces
+          // the browser copy. This protects progress created offline on this
+          // device if the cloud revision is older than expected.
+          let localRecoveryPreserved = false;
+          try {
+            const localSnapshot = window.localStorage.getItem('sportsmack-football-career-v2');
+            if (localSnapshot) {
+              const localState = JSON.parse(localSnapshot);
+              if (JSON.stringify(localState) !== JSON.stringify(cloudSave.state)) {
+                window.localStorage.setItem('sportsmack-football-career-recovery-v2', localSnapshot);
+                localRecoveryPreserved = true;
+              }
+            }
+          } catch {
+            // A malformed local snapshot must not prevent a valid cloud resume.
+          }
           cloudRevision.current = cloudSave.revision;
           setCareer(cloudSave.state);
-          setSaveStatus('Cloud save loaded');
+          setSaveStatus(localRecoveryPreserved
+            ? 'Cloud save loaded · previous local copy retained for recovery'
+            : 'Cloud save loaded');
           setCloudWritable(true);
         } else {
           const initialSave = await writeCloudGameSave('football-franchise', career, 0);
