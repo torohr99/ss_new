@@ -165,7 +165,7 @@ export default function GridironRushGame() {
     setPlayAnimation(true);
     setPlayPhase('result');
     let frame = 0;
-    const animationTimer = window.setInterval(() => { frame += 1; setPlayFrame(frame); if (frame >= 12) { window.clearInterval(animationTimer); setPlayAnimation(false); } }, 75);
+    const animationTimer = window.setInterval(() => { frame += 1; setPlayFrame(frame); if (frame >= 12) { window.clearInterval(animationTimer); setPlayAnimation(false); setPlayPhase('ready'); } }, 75);
     if (next.plays >= 24 || (next.possession >= 7 && next.status !== 'touchdown')) setGameOver(true);
   };
 
