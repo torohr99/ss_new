@@ -267,7 +267,7 @@ export default function SportsMiniGame({ game }) {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: '.5rem', alignItems: 'center', marginTop: '1rem', padding: '.85rem', borderRadius: '12px', background: '#111c2b', color: '#fff', textAlign: 'center' }}>
         <div><div style={{ fontSize: '.7rem', color: '#9fb3c8', fontWeight: 800 }}>YOU</div><strong style={{ fontSize: '1.35rem' }}>{game === 'baseball' ? state.runs : game === 'soccer' || game === 'hockey' ? state.goals : state.score}</strong></div>
         <div style={{ fontSize: '.72rem', color: '#a9bacb', fontWeight: 900 }}>VS</div>
-        <div><div style={{ fontSize: '.7rem', color: '#9fb3c8', fontWeight: 800 }}>{game === 'baseball' ? 'CPU PITCHER' : game === 'soccer' || game === 'hockey' ? 'CPU GOALIE SAVES' : 'CPU'}</div><strong style={{ fontSize: '1.35rem' }}>{game === 'baseball' ? state.strikes + state.outs : game === 'soccer' || game === 'hockey' ? state.shots - state.goals : opponentScore}</strong></div>
+        <div><div style={{ fontSize: '.7rem', color: '#9fb3c8', fontWeight: 800 }}>{game === 'baseball' ? 'PITCH COUNT · STRIKES / OUTS' : game === 'soccer' || game === 'hockey' ? 'CPU GOALIE SAVES' : 'CPU'}</div><strong style={{ fontSize: '1.35rem' }}>{game === 'baseball' ? `${state.strikes} / ${state.outs}` : game === 'soccer' || game === 'hockey' ? state.shots - state.goals : opponentScore}</strong></div>
       </div>
       <p style={{ margin: '.5rem 0 0', color: 'var(--text-secondary)', fontSize: '.85rem', textAlign: 'center' }}>{cpuMessage}</p>
       <details style={{ marginTop: '1rem', padding: '.75rem .85rem', borderRadius: 12, border: '1px solid var(--border-color,rgba(127,127,127,.25))' }}>
