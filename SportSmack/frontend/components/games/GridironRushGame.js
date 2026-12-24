@@ -189,14 +189,14 @@ export default function GridironRushGame() {
     }, 120);
   };
 
-  const snap = lane => {
-    if (game.status === 'touchdown' || gameOver || defenseMode || playPhase === 'routes') return;
+  const snap = (lane, requestedType = playType) => {
+    if (game.status === 'touchdown' || gameOver || defenseMode || playPhase !== 'ready') return;
     const quarterback = offenseRoster.find(player => player.id === 'QB');
     const runningBack = offenseRoster.find(player => player.id === 'RB');
     const selectedRunLane = runConcept === 'outside-left' ? 'left' : runConcept === 'outside-right' ? 'right' : runConcept === 'counter' ? (lane === 'left' ? 'right' : lane === 'right' ? 'left' : 'middle') : runConcept === 'power' ? 'middle' : lane;
     setAnimationRoutes({ ...routes });
     setAnimationTarget(target);
-    if (playType === 'pass') {
+    if (requestedType === 'pass') {
       setAnimationType('pass');
       setPlayPhase('routes');
       setLastPlay('Ball snapped! Watch the routes develop, then tap an open receiver to throw.');
@@ -358,18 +358,18 @@ export default function GridironRushGame() {
     const pursuitY = defenseMode || animationType === 'run' || playType === 'run' ? 59 : selectedRouteEnd.y;
     const moving = playAnimation && progress > 0 && (playPhase === 'routes' || animationType === 'run' || animationType === 'defense') && (defense || isBlocker || ['RB', 'WR1', 'WR2', 'TE'].includes(player.id));
     const routeEnd = routeDestination(player, animationRoutes);
-    const runDirection = runConcept === 'outside-left' ? -16 : runConcept === 'outside-right' ? 16 : runConcept === 'counter' ? (target === 'WR1' ? 12 : -12) : 0;
+    const runDirection = playPhase === 'running' ? (runLaneInput === 'left' ? -22 : runLaneInput === 'right' ? 22 : 0) : runConcept === 'outside-left' ? -16 : runConcept === 'outside-right' ? 16 : runConcept === 'counter' ? (target === 'WR1' ? 12 : -12) : 0;
     const formationX = formation === 'bunch' ? ({ WR1: 27, WR2: 36, TE: 64 }[player.id] || player.x) : formation === 'trips' ? ({ WR1: 72, WR2: 82, TE: 90 }[player.id] || player.x) : player.x;
     const startY = defense ? scrimmageY - (player.role === 'EDGE' ? 4 : player.role === 'LB' ? 11 : 19) : player.id === 'QB' ? scrimmageY + 6 : player.id === 'RB' ? scrimmageY + 11 : isBlocker ? scrimmageY + 2 : scrimmageY + 1;
     const x = defense ? player.x + (pursuitX - player.x) * progress * (player.role === 'EDGE' ? .82 : .68) : isBlocker ? player.x + (player.x < 50 ? 3 : -3) * progress : player.id === 'RB' ? player.x + progress * runDirection : ['WR1','WR2','TE'].includes(player.id) ? formationX + (routeEnd.x - formationX) * progress : player.x;
-    const y = defense ? startY + (pursuitY - startY) * progress * (player.role === 'EDGE' ? .9 : .72) : isBlocker ? startY - progress * 7 : player.id === 'RB' ? startY - progress * 23 : ['WR1','WR2','TE'].includes(player.id) ? startY + (routeEnd.y - startY) * progress : startY;
+    const y = defense ? startY + (pursuitY - startY) * progress * (player.role === 'EDGE' ? .9 : .72) : isBlocker ? startY - progress * 7 : player.id === 'RB' ? startY - progress * (playPhase === 'running' ? 27 : 23) : ['WR1','WR2','TE'].includes(player.id) ? startY + (routeEnd.y - startY) * progress : startY;
     return (
       <button key={player.id} type="button" onClick={() => {
         if (defense) { if (defenseMode) setSelectedDefenderId(player.id); return; }
         if (defenseMode) return;
         if (playPhase === 'routes' && receivers.some(receiver => receiver.id === player.id)) { throwToReceiver(player.id); return; }
         if (playPhase !== 'ready') return;
-        if (player.id === 'RB') { setPlayType('run'); snap('middle'); }
+        if (player.id === 'RB') { setPlayType('run'); snap('middle', 'run'); }
         else if (receivers.some(receiver => receiver.id === player.id)) { setPlayType('pass'); setTarget(player.id); }
       }} aria-label={`${player.name}, ${player.role}, level ${playerLevel(player)}`} aria-pressed={selected} title={`${player.name} · Level ${playerLevel(player)} · ${attributeLabel(player)}`} style={{
         position: 'absolute', left: `${x}%`, top: `${y}%`, transform: 'translate(-50%,-50%)',
