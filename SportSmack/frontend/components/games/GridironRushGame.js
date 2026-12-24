@@ -367,7 +367,7 @@ export default function GridironRushGame() {
     suppressPlayerClickRef.current = true;
     window.setTimeout(() => { suppressPlayerClickRef.current = false; }, 0);
     const nearest = dragged ? selectReceiverAtPoint(point) : { receiver: receivers.find(receiver => receiver.id === pointer.playerId) };
-    if (nearest) {
+    if (nearest?.receiver) {
       setTarget(nearest.receiver.id);
       throwToReceiver(nearest.receiver.id);
     }
