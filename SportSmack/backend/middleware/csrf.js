@@ -18,6 +18,12 @@ function csrfProtection(
     return next();
   }
 
+  // Native bearer requests do not authenticate with ambient browser cookies;
+  // CORS preflight still controls browser access to these endpoints.
+  if ((req.get('authorization') || '').startsWith('Bearer ')) {
+    return next();
+  }
+
   const origin =
     req.get('origin');
 
