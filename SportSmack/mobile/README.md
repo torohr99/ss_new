@@ -28,14 +28,7 @@ npm install
 npx expo start
 ```
 
-The default API is the staging API. To explicitly set it for a local session:
-
-```powershell
-$env:EXPO_PUBLIC_API_URL = "https://sportsmack-api-staging-production.up.railway.app"
-npx expo start
-```
-
-Do not place secrets in `EXPO_PUBLIC_*` variables; they are embedded in the client bundle.
+The API base URL is hard-pinned to the staging API in this initial shell. Production is intentionally not configurable until environment separation and release safeguards are implemented. Never put secrets in `EXPO_PUBLIC_*` variables; they are embedded in the client bundle.
 
 ## Next engineering gate
 
