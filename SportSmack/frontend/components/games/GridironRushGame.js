@@ -197,7 +197,7 @@ export default function GridironRushGame() {
     if (requestedType === 'pass') {
       setAnimationType('pass');
       setPlayPhase('routes');
-      setLastPlay('Ball snapped! Watch the routes develop, then tap an open receiver to throw.');
+      setLastPlay('Ball snapped! Let the routes develop. Hold a receiver or the field, drag toward the target, then release to throw. You can also tap a receiver.');
       animatePlay();
       return;
     }
