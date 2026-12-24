@@ -254,7 +254,6 @@ export default function SportsMiniGame({ game }) {
           <h2 style={{ margin: '.2rem 0' }}>{({ basketball: 'Court Kings', baseball: 'Diamond Duel', soccer: 'Matchday Mayhem', hockey: 'Breakaway Blitz', trivia: 'Sports IQ' })[game]}</h2>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn-secondary" onClick={toggleFullscreen}>{fullscreen ? 'Exit fullscreen' : '⛶ Fullscreen'}</button>
           <label style={{ display: 'grid', gap: '.2rem', fontSize: '.7rem', color: 'var(--text-secondary)', fontWeight: 800 }}>CPU LEVEL<select value={difficulty} onChange={event => setDifficulty(event.target.value)} style={{ padding: '.45rem', borderRadius: 8 }}><option value="rookie">Rookie</option><option value="pro">Pro</option><option value="all-star">All-Star</option></select></label>
           <div style={{ textAlign: 'right' }}>
           <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/${questionSet.length}` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
@@ -316,6 +315,8 @@ export default function SportsMiniGame({ game }) {
           {DIRECTIONS.map(d => <button key={'wrist-'+d.id} type="button" className="btn-primary" onClick={() => hockey(d.id, 'wrist')} style={{ padding: '7px 9px' }}>WRIST {d.label}</button>)}
           <button type="button" className="btn-primary" onClick={() => hockey('middle', 'slap')} style={{ padding: '7px 9px' }}>SLAP SHOT</button>
         </>}
+        <button type="button" className="btn-secondary" onClick={toggleFullscreen} style={{padding:'6px 9px'}}>{fullscreen?'EXIT FULL':'⛶ FULL'}</button>
+        <select aria-label="CPU difficulty" value={difficulty} onChange={event=>setDifficulty(event.target.value)} style={{padding:'6px 8px',borderRadius:8,fontSize:12}}><option value="rookie">ROOKIE</option><option value="pro">PRO</option><option value="all-star">ALL-STAR</option></select>
       </div>}
       </div>
       <div style={{ marginTop: '1rem' }}>
