@@ -11,8 +11,8 @@ import {
 
 type HealthState = 'checking' | 'healthy' | 'unavailable';
 
+// This initial development shell is hard-pinned to staging. Do not point it at production.
 const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL ||
   'https://sportsmack-api-staging-production.up.railway.app';
 
 export default function App() {
