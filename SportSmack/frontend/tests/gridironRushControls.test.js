@@ -30,3 +30,9 @@ test('selects the receiver nearest to the pointer release position', () => {
 test('returns null when no receiver can be selected', () => {
   assert.equal(nearestReceiverToPoint([], () => ({ x: 0, y: 0 }), { x: 0, y: 0 }), null);
 });
+
+test('ignores invalid route endpoints when selecting a receiver', () => {
+  const receivers = [{ id: 'bad' }, { id: 'good' }];
+  const selected = nearestReceiverToPoint(receivers, player => player.id === 'bad' ? null : { x: 50, y: 50 }, { x: 49, y: 49 });
+  assert.equal(selected.receiver.id, 'good');
+});
