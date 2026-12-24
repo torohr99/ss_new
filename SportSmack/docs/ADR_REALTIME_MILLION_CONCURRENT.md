@@ -1,6 +1,6 @@
 # ADR: Realtime and data-plane architecture for million-plus concurrent SportSmack users
 
-**Status:** Proposed architecture for Phase 24.2–24.3 continuation; no runtime change approved in this record.  
+**Status:** Proposed architecture for Phase 29–30 continuation; no runtime change approved in this record.  
 **Scope:** Existing Game Hub chat/realtime notifications only. New arcade/gameplay features are out of scope.
 
 ## Current verified implementation
