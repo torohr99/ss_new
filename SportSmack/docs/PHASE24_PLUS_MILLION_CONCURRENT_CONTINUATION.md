@@ -104,15 +104,15 @@ Extend existing Worker/outbox foundations rather than replacing them:
 
 ## 4. Phased execution from current state
 
-| Continuation | Focus | Deliverable / gate |
+| Phase | Focus | Deliverable / gate |
 |---|---|---|
-| 24.1 | Consolidate Phase 1–24 evidence and target definition | Signed workload model, SLOs, exact prior test evidence, no duplicate test runs |
-| 24.2 | Realtime million-connection architecture | Realtime gateway/broker design, per-node budgets, failure/reconnect model |
-| 24.3 | Database and Redis horizontal architecture | Connection budgets, Postgres HA/read-scale plan, Redis sharding/broker decision |
-| 24.4 | Feed/social graph and durable queue architecture | Hybrid feed design, privacy-safe invalidation, queue topology |
-| 24.5 | Staging implementation and component-level benchmarks | Only tests that validate new architecture or materially new tiers |
-| 24.6 | Progressive mixed-load and resilience gates | Test sockets, message throughput, REST, feeds, fantasy, sports data, and media together |
-| 24.7 | Regional scale and production canary | Approved paid infrastructure, rollout/rollback, incident drills, cost acceptance |
+| 28 | Consolidate Phase 1–24 evidence and target definition | Signed workload model, SLOs, exact prior test evidence, no duplicate test runs |
+| 29 | Realtime million-connection architecture | Realtime gateway/broker design, per-node budgets, failure/reconnect model |
+| 30 | Database and Redis horizontal architecture | Connection budgets, Postgres HA/read-scale plan, Redis sharding/broker decision |
+| 31 | Feed/social graph and durable queue architecture | Hybrid feed design, privacy-safe invalidation, queue topology |
+| 32 | Staging implementation and component-level benchmarks | Only tests that validate new architecture or materially new tiers |
+| 33 | Progressive mixed-load and resilience gates | Test sockets, message throughput, REST, feeds, fantasy, sports data, and media together |
+| 34 | Regional scale and production canary | Approved paid infrastructure, rollout/rollback, incident drills, cost acceptance |
 
 This continues the existing Phase 23/24 intent; it does not restart the project at a generic inventory phase.
 
