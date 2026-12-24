@@ -45,8 +45,9 @@ export default function App() {
   const handleRevokeSession = async (sessionId: string) => {
     setBusy(true);
     try {
+      const isCurrentDevice = sessionId === getCurrentSessionId();
       await revokeDeviceSession(sessionId);
-      if (sessionId === getCurrentSessionId()) {
+      if (isCurrentDevice) {
         setUser(null); setSessions([]); setAuthState('signedOut');
       } else {
         setSessions(await listDeviceSessions());
