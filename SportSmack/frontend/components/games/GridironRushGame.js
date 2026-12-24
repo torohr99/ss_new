@@ -341,7 +341,7 @@ export default function GridironRushGame() {
       <p role="status" aria-live="polite" style={{ margin: '0 0 8px', color: 'var(--text-secondary)', fontSize: '.82rem' }}>{saveStatus}</p>
       <header style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
         <div><p style={{ color: 'var(--text-secondary)', margin: 0, letterSpacing: '.12em', fontWeight: 800 }}>SPORTSMACK GRIDIRON · ARCADE SEASON</p><h2 style={{ margin: '.2rem 0' }}>Gridiron Rush</h2><p style={{ margin: 0, color: 'var(--text-secondary)' }}>Pick your playmakers. Player ratings affect separation, catches, pressure, and blocking.</p></div>
-        <label style={{ display: 'grid', gap: 4, fontSize: 12, fontWeight: 700 }}>CPU DIFFICULTY<select value={difficulty} onChange={e => setDifficulty(e.target.value)} style={{ padding: 8, borderRadius: 8 }}><option value="rookie">Rookie</option><option value="pro">Pro</option><option value="all-pro">All-Pro</option></select></label>
+        
       </header>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8, marginTop: 16, padding: 12, borderRadius: 12, background: '#101b2a', color: 'white', textAlign: 'center' }}>
@@ -374,6 +374,7 @@ export default function GridironRushGame() {
           <div style={{ position: 'absolute', right: 8, bottom: 8, color: '#fee2e2', fontSize: 11, fontWeight: 900, textShadow: '0 1px 3px #000' }}>{defenseMode ? 'RED = CPU OFFENSE' : 'RED = CPU DEFENSE'}</div>
           <div style={{position:'absolute',left:8,top:8,zIndex:20,display:'flex',gap:5}}>
             <button type="button" className="btn-secondary" disabled={playPhase==='routes'} onClick={()=>setDefenseMode(value=>!value)} style={{padding:'6px 9px',minHeight:34,fontSize:11}}>{defenseMode?'OFFENSE':'DEFENSE'}</button>
+            <select aria-label="CPU difficulty" value={difficulty} onChange={event=>setDifficulty(event.target.value)} style={{padding:'5px 7px',minHeight:34,borderRadius:8,fontSize:11}}><option value="rookie">ROOKIE</option><option value="pro">PRO</option><option value="all-pro">ALL-PRO</option></select>
           </div>
           <div style={{position:'absolute',left:8,bottom:8,zIndex:20,maxWidth:'calc(100% - 16px)',display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'flex-start',gap:5,padding:6,borderRadius:12,background:'rgba(3,12,20,.88)',backdropFilter:'blur(6px)',color:'#fff'}}>
 
@@ -385,7 +386,7 @@ export default function GridironRushGame() {
             <button type="button" onClick={toggleFullscreen} className="btn-secondary" style={{padding:'7px 9px',minHeight:38}}>{fullscreen?'EXIT':'⛶'}</button>
           </div>
         </div>
-        {!fullscreen && <div style={{display:'flex',justifyContent:'space-between',gap:8,padding:'10px 2px 0',color:'var(--text-secondary)',fontSize:12}}><span>Snap the ball, then tap a receiver to throw.</span><button type="button" className="btn-secondary" onClick={toggleFullscreen}>⛶ Expand field / Fullscreen</button></div>}
+
         </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
