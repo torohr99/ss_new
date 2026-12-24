@@ -18,6 +18,13 @@ function csrfProtection(
     return next();
   }
 
+  // Native login/refresh endpoints never authenticate with ambient cookies.
+  // Their credentials are explicit request-body values and browser CORS remains
+  // restricted by the origin policy.
+  if ((req.originalUrl || '').startsWith('/api/mobile-auth/')) {
+    return next();
+  }
+
   // Native bearer requests do not authenticate with ambient browser cookies;
   // CORS preflight still controls browser access to these endpoints.
   if ((req.get('authorization') || '').startsWith('Bearer ')) {
