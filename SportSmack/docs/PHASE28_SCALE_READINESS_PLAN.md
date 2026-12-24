@@ -1,14 +1,27 @@
-# Scale-readiness continuation
+# Phase 28 — scale-readiness baseline
 
-This repository's original scale program is documented through Phases 1–24. Do not restart it with a generic architecture inventory or repeat accepted tests.
+**Status: completed.** The Phase 28 deliverable is the [practical scale-readiness baseline](PHASE28_SCALE_READINESS_BASELINE.md).
 
-The authoritative continuation plan is:
+It consolidates:
+- Existing Phase 1–24 evidence without rerunning accepted tests.
+- Current Vercel/Railway/PostgreSQL/Redis/Cloudflare topology and ownership boundaries.
+- API route groups, Socket.IO/Game Hub chat, and background Worker responsibilities.
+- A practical pilot → controlled public rollout → evidence-driven growth model.
+- Provisional user-facing SLOs and the instrumentation gaps that matter before broad public use.
+- A ranked bottleneck list and explicit decisions about what not to build prematurely.
 
-- [Phase 23–24 continuation toward million-plus concurrent users](PHASE24_PLUS_MILLION_CONCURRENT_CONTINUATION.md)
-- [SportSmack mobile app architecture and implementation plan](MOBILE_APP_ARCHITECTURE_PLAN.md)
+## Important scope decision
 
-The continuation reuses existing PostgreSQL/Prisma, Redis, Socket.IO Redis adapter, worker coordination, feed/query/cache optimizations, two-API-replica deployment, 1,000-connection/30-minute cross-replica evidence, and later mixed-workload/recovery results. It explicitly records unresolved high-load latency and the distinction between virtual users and persistent concurrent connections.
+One million concurrent users is a long-range target, not a launch gate or a demonstrated capacity claim. SportSmack should launch to a controlled audience and grow against real measurements. Do not create more numbered phases just to rename ordinary follow-up tasks.
 
-Initial scaling scope: social, profiles/friends, sports scores/news/teams, fantasy football, bracket challenges, media, notifications, and Game Hub chat. The newly developed arcade/gameplay feature is excluded from this capacity target.
+The initial scale scope includes the existing social, sports, fantasy, bracket, profile, media, notification, moderation, and Game Hub chat features. New playable arcade/gameplay features are excluded.
 
-No new lower-tier test is required merely to repeat a prior pass. New tests must validate a specific unresolved architecture gap or a material topology/code change. The million-concurrent target remains a design/validation goal, not a claim of current capacity.
+## Work policy
+
+- Reuse the accepted 1,000-socket, 1,250-VU, recovery, backup, and restore evidence.
+- Do not repeat lower-tier tests unless code/topology changes or an unresolved reproducibility concern justifies it.
+- Do not provision Redis Cluster, a separate realtime tier, Postgres replicas, a queue service, or multi-region infrastructure until measurements show a bottleneck and the cost is approved.
+- Keep production infrastructure, schema, data, and Railway variables/secrets untouched absent explicit approval.
+- Use existing hosting observability first; avoid adding paid analytics/tracking services.
+
+Phase 28 is complete as a baseline/documentation decision. Any next implementation should be a focused issue with one measurable outcome—not an automatic expansion of the phase count.
