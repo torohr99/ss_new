@@ -151,20 +151,24 @@ router.post('/refresh', async (req, res) => {
 
 router.post('/logout', async (req, res) => {
   const token = typeof req.body.refreshToken === 'string' ? req.body.refreshToken : '';
-  if (TOKEN_PATTERN.test(token)) {
-    const tokenHash = hashRefreshToken(token);
-    await prisma.mobileSession.updateMany({
-      where: {
-        OR: [
-          { refreshTokenHash: tokenHash },
-          { usedRefreshTokenHashes: { has: tokenHash } }
-        ],
-        revokedAt: null
-      },
-      data: { revokedAt: new Date() }
-    });
+  try {
+    if (TOKEN_PATTERN.test(token)) {
+      const tokenHash = hashRefreshToken(token);
+      await prisma.mobileSession.updateMany({
+        where: {
+          OR: [
+            { refreshTokenHash: tokenHash },
+            { usedRefreshTokenHashes: { has: tokenHash } }
+          ],
+          revokedAt: null
+        },
+        data: { revokedAt: new Date() }
+      });
+    }
+    return res.json({ success: true });
+  } catch (error) {
+    return res.status(500).json({ message: 'Unable to end mobile session.' });
   }
-  return res.json({ success: true });
 });
 
 // All remaining endpoints require a short-lived mobile access token or
@@ -172,22 +176,30 @@ router.post('/logout', async (req, res) => {
 router.use(authMiddleware);
 
 router.get('/sessions', async (req, res) => {
-  const sessions = await prisma.mobileSession.findMany({
-    where: { userId: req.user.id, revokedAt: null, expiresAt: { gt: new Date() } },
-    orderBy: { lastUsedAt: 'desc' },
-    select: { id: true, deviceName: true, createdAt: true, lastUsedAt: true, expiresAt: true }
-  });
-  return res.json(sessions);
+  try {
+    const sessions = await prisma.mobileSession.findMany({
+      where: { userId: req.user.id, revokedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { lastUsedAt: 'desc' },
+      select: { id: true, deviceName: true, createdAt: true, lastUsedAt: true, expiresAt: true }
+    });
+    return res.json(sessions);
+  } catch (error) {
+    return res.status(500).json({ message: 'Unable to list mobile sessions.' });
+  }
 });
 
 router.delete('/sessions/:id', async (req, res) => {
-  const result = await prisma.mobileSession.updateMany({
-    where: { id: req.params.id, userId: req.user.id, revokedAt: null },
-    data: { revokedAt: new Date() }
-  });
-  return res.status(result.count ? 200 : 404).json(
-    result.count ? { success: true } : { message: 'Session not found.' }
-  );
+  try {
+    const result = await prisma.mobileSession.updateMany({
+      where: { id: req.params.id, userId: req.user.id, revokedAt: null },
+      data: { revokedAt: new Date() }
+    });
+    return res.status(result.count ? 200 : 404).json(
+      result.count ? { success: true } : { message: 'Session not found.' }
+    );
+  } catch (error) {
+    return res.status(500).json({ message: 'Unable to revoke mobile session.' });
+  }
 });
 
 module.exports = router;
