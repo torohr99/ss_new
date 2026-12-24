@@ -35,6 +35,10 @@ function setupFantasySockets(io) {
       if (!token && typeof nativeAccessToken === 'string') {
         token = nativeAccessToken;
       }
+      // Preserve the pre-existing explicit token handshake for legacy clients.
+      if (!token && typeof socket.handshake.auth?.token === 'string') {
+        token = socket.handshake.auth.token;
+      }
 
       if (!token) {
         return next(new Error('Authentication error'));
