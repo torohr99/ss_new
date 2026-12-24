@@ -12,5 +12,6 @@ CREATE TABLE "MobileSession" (
 );
 CREATE UNIQUE INDEX "MobileSession_refreshTokenHash_key" ON "MobileSession"("refreshTokenHash");
 CREATE INDEX "MobileSession_userId_revokedAt_expiresAt_idx" ON "MobileSession"("userId", "revokedAt", "expiresAt");
+CREATE INDEX "MobileSession_usedRefreshTokenHashes_idx" ON "MobileSession" USING GIN ("usedRefreshTokenHashes");
 ALTER TABLE "MobileSession" ADD CONSTRAINT "MobileSession_userId_fkey"
   FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
