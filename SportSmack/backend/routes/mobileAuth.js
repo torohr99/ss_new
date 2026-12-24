@@ -32,16 +32,6 @@ function publicUser(user) {
   };
 }
 
-function issuePair(user, session) {
-  const refreshToken = crypto.randomBytes(32).toString('hex');
-  return {
-    accessToken: createAccessToken(user, session.id),
-    accessTokenExpiresIn: 600,
-    refreshToken,
-    refreshTokenHash: hashRefreshToken(refreshToken)
-  };
-}
-
 // Native sign-in is deliberately separate from the web cookie flow.
 router.post('/login', async (req, res) => {
   try {
@@ -65,26 +55,22 @@ router.post('/login', async (req, res) => {
       });
     }
 
+    const refreshToken = crypto.randomBytes(32).toString('hex');
     const session = await prisma.mobileSession.create({
       data: {
         userId: user.id,
         deviceName: deviceName || 'Mobile device',
-        refreshTokenHash: 'pending',
+        refreshTokenHash: hashRefreshToken(refreshToken),
         expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
         lastUsedAt: new Date()
       }
     });
-    const pair = issuePair(user, session);
-    await prisma.mobileSession.update({
-      where: { id: session.id },
-      data: { refreshTokenHash: pair.refreshTokenHash }
-    });
 
     return res.json({
       user: publicUser(user),
-      accessToken: pair.accessToken,
-      accessTokenExpiresIn: pair.accessTokenExpiresIn,
-      refreshToken: pair.refreshToken
+      accessToken: createAccessToken(user, session.id),
+      accessTokenExpiresIn: 600,
+      refreshToken
     });
   } catch (error) {
     return res.status(500).json({ message: 'Unable to sign in.' });
