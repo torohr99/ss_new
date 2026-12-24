@@ -288,11 +288,11 @@ export default function GridironRushGame() {
   const fieldPlayer = (player, defense = false) => {
     const selected = defense ? (defenseMode && player.id === selectedDefenderId) : (!defenseMode && player.id === target && playType === 'pass');
     const isBlocker = !defense && blockers.some(item => item.id === player.id);
-    const progress = playAnimation ? playFrame / 12 : 0;
+    const progress = playPhase === 'routes' ? playFrame / 12 : playPhase === 'result' && animationType === 'pass' ? 1 : playAnimation ? playFrame / 12 : 0;
     const selectedRouteEnd = routeDestination(targetInfo, animationRoutes);
     const pursuitX = defenseMode || animationType === 'run' || playType === 'run' ? 50 : selectedRouteEnd.x;
     const pursuitY = defenseMode || animationType === 'run' || playType === 'run' ? 59 : selectedRouteEnd.y;
-    const moving = progress > 0 && (defense || isBlocker || ['RB', 'WR1', 'WR2', 'TE'].includes(player.id));
+    const moving = playAnimation && progress > 0 && (playPhase === 'routes' || animationType === 'run' || animationType === 'defense') && (defense || isBlocker || ['RB', 'WR1', 'WR2', 'TE'].includes(player.id));
     const routeEnd = routeDestination(player, animationRoutes);
     const runDirection = runConcept === 'outside-left' ? -16 : runConcept === 'outside-right' ? 16 : runConcept === 'counter' ? (target === 'WR1' ? 12 : -12) : 0;
     const formationX = formation === 'bunch' ? ({ WR1: 27, WR2: 36, TE: 64 }[player.id] || player.x) : formation === 'trips' ? ({ WR1: 72, WR2: 82, TE: 90 }[player.id] || player.x) : player.x;
