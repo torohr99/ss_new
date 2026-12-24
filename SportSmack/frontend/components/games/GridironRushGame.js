@@ -76,6 +76,7 @@ export default function GridironRushGame() {
   const [aimPoint, setAimPoint] = useState(null);
   const [runLaneInput, setRunLaneInput] = useState('middle');
   const pointerStartRef = useRef(null);
+  const suppressPlayerClickRef = useRef(false);
   const runLaneRef = useRef('middle');
   const runBoostRef = useRef(false);
   const runDiveRef = useRef(false);
@@ -326,7 +327,9 @@ export default function GridironRushGame() {
     .map(receiver => ({ receiver, end: routeDestination(receiver, animationRoutes) }))
     .sort((a, b) => Math.hypot(a.end.x - point.x, a.end.y - point.y) - Math.hypot(b.end.x - point.x, b.end.y - point.y))[0];
   const onFieldPointerDown = event => {
-    if (event.button !== 0 || event.target.closest('button,select')) return;
+    if (event.button !== 0 || event.target.closest('select')) return;
+    const playerButton = event.target.closest('button[data-player-id]');
+    if (event.target.closest('button') && !(playPhase === 'routes' && playerButton)) return;
     if (defenseMode || gameOver || game.status === 'touchdown') return;
     if (playPhase !== 'routes' && playPhase !== 'ready') return;
     const rect = event.currentTarget.getBoundingClientRect();
@@ -363,6 +366,8 @@ export default function GridironRushGame() {
     const point = fieldPointFromEvent(event, pointer.rect);
     setAimPoint(null);
     if (dragDistance < 12 || playPhase !== 'routes') return;
+    suppressPlayerClickRef.current = true;
+    window.setTimeout(() => { suppressPlayerClickRef.current = false; }, 0);
     const nearest = nearestReceiverToPoint(point);
     if (nearest) {
       setTarget(nearest.receiver.id);
@@ -379,7 +384,7 @@ export default function GridironRushGame() {
     const onKeyDown = event => {
       const keys = { ArrowLeft:'left', a:'left', A:'left', ArrowRight:'right', d:'right', D:'right', ArrowUp:'middle', w:'middle', W:'middle', ArrowDown:'middle', s:'middle', S:'middle' };
       const lane = keys[event.key];
-      if (!lane) return;
+      if (!lane || event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
       event.preventDefault();
       if (lane !== 'middle') runLaneRef.current = lane;
       if (event.key === 'ArrowUp' || event.key.toLowerCase() === 'w') { runLaneRef.current = 'middle'; runBoostRef.current = true; }
@@ -417,7 +422,8 @@ export default function GridironRushGame() {
     const x = defense ? player.x + (pursuitX - player.x) * progress * (player.role === 'EDGE' ? .82 : .68) : isBlocker ? player.x + (player.x < 50 ? 3 : -3) * progress : player.id === 'RB' ? player.x + progress * runDirection : ['WR1','WR2','TE'].includes(player.id) ? (playPhase === 'running' && player.id === animationTarget ? formationX + (routeEnd.x - formationX) + (runLaneInput === 'left' ? -progress * 18 : runLaneInput === 'right' ? progress * 18 : 0) : formationX + (routeEnd.x - formationX) * progress) : player.x;
     const y = defense ? startY + (pursuitY - startY) * progress * (player.role === 'EDGE' ? .9 : .72) : isBlocker ? startY - progress * 7 : player.id === 'RB' ? startY - progress * (playPhase === 'running' ? 27 : 23) : ['WR1','WR2','TE'].includes(player.id) ? (playPhase === 'running' && player.id === animationTarget ? routeEnd.y - progress * 25 : startY + (routeEnd.y - startY) * progress) : startY;
     return (
-      <button key={player.id} type="button" onClick={() => {
+      <button key={player.id} type="button" data-player-id={player.id} onClick={() => {
+        if (suppressPlayerClickRef.current) return;
         if (defense) { if (defenseMode) setSelectedDefenderId(player.id); return; }
         if (defenseMode) return;
         if (playPhase === 'routes' && receivers.some(receiver => receiver.id === player.id)) { throwToReceiver(player.id); return; }
