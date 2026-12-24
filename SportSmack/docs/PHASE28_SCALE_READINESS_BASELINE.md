@@ -1,6 +1,6 @@
-# Phase 28 — scale-readiness baseline and practical launch model
+# Scale-readiness baseline — supplemental architecture reference
 
-**Status: completed as a documentation/architecture baseline.** This phase reuses the accepted Phase 1–24 evidence and current code inspection. It does not claim new capacity, run another load test, provision infrastructure, or change production.
+**Purpose:** Supplemental architecture reference for the beta and controlled-growth program. This is not Phase 28; Phase 28 is account-backed game progression and save persistence. This phase reuses the accepted Phase 1–24 evidence and current code inspection. It does not claim new capacity, run another load test, provision infrastructure, or change production.
 
 ## Executive decision
 
@@ -162,7 +162,7 @@ Do not record message bodies, private post content, tokens, email addresses, or 
 
 ## 7. Launch decision and next actions
 
-**Phase 28 outcome:** the existing architecture, accepted tests, route/data ownership, realtime/worker topology, initial workload definitions, provisional SLOs, and instrumentation gaps are now consolidated. No new infrastructure is required to finish this baseline.
+**Architecture baseline outcome:** the existing architecture, accepted tests, route/data ownership, realtime/worker topology, initial workload definitions, provisional SLOs, and instrumentation gaps are now consolidated. No new infrastructure is required to finish this baseline.
 
 The minimum sensible path from here is:
 1. Close the small operational metrics/SLO visibility gap using the existing stack.
