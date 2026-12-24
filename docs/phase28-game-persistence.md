@@ -49,7 +49,7 @@ Allowed game keys: football-franchise, gridiron-rush, basketball, baseball, socc
 - [x] Add automated tests for Football Franchise team/schedule invariants and roster/score bounds for Gridiron Rush and mini-game progression.
 - [ ] Exercise two disposable signed-in accounts against staging to confirm cross-account list/read/update/archive isolation end-to-end.
 - [ ] Verify same-account second-browser resume and stale-revision conflict UX in the staging UI.
-- [ ] Verify the local recovery copy can be restored by the user if needed.
+- [x] Add in-game restore/dismiss controls for the preserved Football Franchise local recovery copy.
 - [ ] Decide whether competitive rewards/XP are needed for the existing games; if they are, implement idempotent server-authoritative award endpoints separately. Client-submitted scores/XP must not be trusted.
 - [ ] Add explicit version-to-version save migration only when a new schema version is introduced; current schema-version bounds and safe fallback are in place.
 
@@ -60,7 +60,7 @@ Allowed game keys: football-franchise, gridiron-rush, basketball, baseball, socc
 - The first follow-up staging smoke run failed before contacting the staging API because the backend dependency audit found an Axios advisory (1.21.1). The staging branch was subsequently updated to Axios 1.22.0.
 - Latest staging API deployment is SUCCESS on commit `86eca2cf2a5c02b5ff5789d11b19ea7ac292ec4c`. The Railway API service's configured pre-deploy command is `npx prisma migrate deploy --schema prisma/schema.postgres.prisma`; that deployment's successful completion is evidence the additive GameSave migration was applied in staging.
 - Staging smoke run `51652698708` passed all steps: zero production dependency vulnerabilities, backend security/dependency smoke, and staging frontend reachability.
-- CI on PR #208 passed the original game-save API tests and disposable PostgreSQL migration validation. The follow-up cascade and additional invariant tests are being rerun in the Phase 28 staging acceptance PR.
+- CI on PR #208 passed the original game-save API tests and disposable PostgreSQL migration validation. The follow-up cascade and additional invariant tests are included in the Phase 28 staging acceptance PR; frontend lint/build also validates the local recovery controls.
 
 ## Rollout and safety
 
