@@ -293,16 +293,20 @@ export default function SportsMiniGame({ game }) {
       {fullscreen && !state.finished && game !== 'trivia' && <div aria-label="Quick game controls" style={{ position: 'absolute', left: 8, right: 8, bottom: 8, zIndex: 5, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6, padding: 8, borderRadius: 12, background: 'rgba(3,12,20,.88)', backdropFilter: 'blur(6px)' }}>
         {game === 'basketball' && <>
           {DIRECTIONS.map(d => <button key={'drive-'+d.id} type="button" className="btn-secondary" onClick={() => driveBasketball(d.id)} style={{ padding: '7px 10px' }}>DRIVE {d.label}</button>)}
-          {DIRECTIONS.map(d => <button key={'shot-'+d.id} type="button" className="btn-primary" onClick={() => shootBasketball('two', d.id)} style={{ padding: '7px 10px' }}>SHOOT {d.label}</button>)}
+          {DIRECTIONS.map(d => <button key={'shot-'+d.id} type="button" className="btn-primary" onClick={() => shootBasketball('two', d.id)} style={{ padding: '7px 10px' }}>2PT {d.label}</button>)}
+          <button type="button" className="btn-primary" onClick={() => shootBasketball('three', 'middle')} style={{ padding: '7px 10px' }}>3PT CENTER</button>
         </>}
         {game === 'baseball' && DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => swing(d.id)} style={{ padding: '9px 13px' }}>SWING {d.label}</button>)}
         {game === 'soccer' && <>
           {DIRECTIONS.map(d => <button key={'pass-'+d.id} type="button" className="btn-secondary" onClick={() => soccerPass(d.id)} style={{ padding: '7px 9px' }}>PASS {d.label}</button>)}
+          <button type="button" className="btn-secondary" onClick={() => soccerDefend('middle')} style={{ padding: '7px 9px' }}>TACKLE</button>
           {DIRECTIONS.map(d => <button key={'shoot-'+d.id} type="button" className="btn-primary" onClick={() => penalty(d.id)} style={{ padding: '7px 9px' }}>SHOOT {d.label}</button>)}
         </>}
         {game === 'hockey' && <>
           {DIRECTIONS.map(d => <button key={'pass-'+d.id} type="button" className="btn-secondary" onClick={() => hockeyPass(d.id)} style={{ padding: '7px 9px' }}>PASS {d.label}</button>)}
+          <button type="button" className="btn-secondary" onClick={() => hockeyCheck('middle')} style={{ padding: '7px 9px' }}>CHECK</button>
           {DIRECTIONS.map(d => <button key={'wrist-'+d.id} type="button" className="btn-primary" onClick={() => hockey(d.id, 'wrist')} style={{ padding: '7px 9px' }}>WRIST {d.label}</button>)}
+          <button type="button" className="btn-primary" onClick={() => hockey('middle', 'slap')} style={{ padding: '7px 9px' }}>SLAP SHOT</button>
         </>}
       </div>}
       </div>
@@ -339,7 +343,7 @@ export default function SportsMiniGame({ game }) {
         </div>
       )}
 
-      {game === 'basketball' && !state.finished && (
+      {!fullscreen && game === 'basketball' && !state.finished && (
         <div style={{ marginTop: '1.5rem' }}>
           <div role="img" aria-label="Basketball court and hoop" style={{ position: 'relative', height: '132px', maxWidth: '440px', margin: '0 auto 1rem', overflow: 'hidden', borderRadius: '14px', border: '2px solid rgba(255,255,255,.7)', background: 'linear-gradient(135deg, #a95e2e, #d18a4d 48%, #a95e2e)' }}>
             <div style={{ position: 'absolute', inset: '12px', border: '2px solid rgba(255,255,255,.8)', borderRadius: '8px' }} />
@@ -363,7 +367,7 @@ export default function SportsMiniGame({ game }) {
         </div>
       )}
 
-      {game === 'baseball' && !state.finished && (
+      {!fullscreen && game === 'baseball' && !state.finished && (
         <div style={{ marginTop: '1.5rem' }}>
           <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">⚾</div>
           <h3 style={{ textAlign: 'center' }}>Read the pitch</h3>
@@ -378,7 +382,7 @@ export default function SportsMiniGame({ game }) {
         </div>
       )}
 
-      {game === 'soccer' && !state.finished && (
+      {!fullscreen && game === 'soccer' && !state.finished && (
         <div style={{ marginTop: '1.5rem' }}>
           <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">🥅</div>
           <h3 style={{ textAlign: 'center' }}>Build the attack · then finish</h3><p style={{textAlign:'center',color:'var(--text-secondary)'}}>Move the ball with a pass into space before choosing your penalty finish.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:8}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>soccerPass(d.id)}>PASS {d.label}</button>)}</div><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>soccerDefend(d.id)}>TACKLE {d.label}</button>)}</div>
@@ -389,7 +393,7 @@ export default function SportsMiniGame({ game }) {
         </div>
       )}
 
-      {game === 'hockey' && !state.finished && (
+      {!fullscreen && game === 'hockey' && !state.finished && (
         <div style={{ marginTop: '1.5rem' }}>
           <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">🏒</div>
           <h3 style={{ textAlign: 'center' }}>Cycle possession · check · shoot</h3><p style={{textAlign:'center',color:'var(--text-secondary)'}}>Move the puck with a pass or win it back with a body check before shooting.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>hockeyPass(d.id)}>PASS {d.label}</button>)}</div><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>hockeyCheck(d.id)}>CHECK {d.label}</button>)}</div>
