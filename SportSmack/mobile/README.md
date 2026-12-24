@@ -1,26 +1,27 @@
 # SportSmack Mobile
 
-Initial Expo + React Native + TypeScript app shell for iOS and Android.
+Expo + React Native + TypeScript foundation for iOS and Android.
 
-## Scope
+## Current implementation
 
-The initial app targets the existing website's social, sports, fantasy, bracket, profile, media, notification, moderation, and Game Hub features. The new arcade/gameplay feature is intentionally excluded.
-
-## Current state
-
-- Native app shell and brand styling.
-- Staging API health connectivity check.
-- Staging API is the default; production must never be selected accidentally.
-- No authentication tokens, user data, or secrets are stored by this shell.
+- Branded native app shell with bottom navigation for Home, Sports, Social, Fantasy, and Profile.
+- Home screen checks the staging API health endpoint.
+- Feature sections establish the initial information architecture for the existing SportSmack product.
+- API base URL is hard-pinned to staging; production cannot be selected in this build.
+- No authentication tokens, user data, or secrets are stored.
 - No advertising or behavioral tracking SDKs.
 
-This is a foundation build, not feature parity or a store-ready app.
+The feature sections are navigation/UI scaffolding, not connected feature parity yet. Live account data and writes are gated on the secure native authentication decision.
 
-## Requirements
+## Initial app scope
 
-Node.js 22.13+ and npm. Expo SDK 58 is the stable baseline selected for this initial scaffold; SDK 59 is currently beta and is not used for this first implementation.
+The app will cover the existing website: identity/profile, friends, social posts/comments/reactions/media, followed teams, scores, schedules, sports news, Game Hubs/chat, fantasy football, bracket challenges, notifications, moderation, settings, and account lifecycle.
 
-## Run locally
+The new arcade/gameplay feature is excluded from the initial app. This does not change the separate Phase 28 work on account-backed saves for existing game progress on the web product.
+
+## Requirements and local run
+
+Node.js 22.13+ and npm. Expo SDK 58 is the selected stable baseline; SDK 59 is not used in this first implementation.
 
 ```powershell
 Set-Location C:\Users\tor99\ss_new\SportSmack\mobile
@@ -28,8 +29,17 @@ npm install
 npx expo start
 ```
 
-The API base URL is hard-pinned to the staging API in this initial shell. Production is intentionally not configurable until environment separation and release safeguards are implemented. Never put secrets in `EXPO_PUBLIC_*` variables; they are embedded in the client bundle.
+Never put secrets in `EXPO_PUBLIC_*` variables; they are embedded in the client bundle.
 
-## Next engineering gate
+## Next engineering gate — secure native authentication
 
-The current web API uses an HttpOnly `smack_auth` cookie. Native session handling must be designed and tested before login is implemented. Do not store a long-lived JWT or refresh token in AsyncStorage. Evaluate a revocable native session with secure device storage or a correctly supported HttpOnly cookie jar; keep browser authentication unchanged.
+The website uses an HttpOnly `smack_auth` cookie. A native app must not assume browser cookie behavior or share browser cookies with secure storage.
+
+Before building authenticated screens:
+1. Prove a revocable native session with short-lived access and rotating/revocable refresh credentials stored in iOS Keychain / Android Keystore-backed storage; alternatively validate a secure HttpOnly cookie jar for all HTTP and Socket.IO use.
+2. Keep web cookie authentication unchanged.
+3. Define session listing/revocation, logout, rate limits, origin/CSRF policy, and account-deletion behavior.
+4. Add tests for expiry, refresh rotation/reuse, revocation, and device loss.
+5. Never put long-lived credentials in AsyncStorage, ordinary local storage, logs, deep links, or crash reports.
+
+Do not add a token endpoint until the threat model and implementation tests are reviewed. No production auth changes are included.
