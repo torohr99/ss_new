@@ -87,9 +87,6 @@ export default function GridironRushGame() {
   const targetInfo = receivers.find(item => item.id === target) || receivers[0];
   const downLabel = ['1ST', '2ND', '3RD', '4TH'][game.down - 1];
   const coverage = useMemo(() => ['Cover 2', 'Man coverage', 'Blitz', 'Zone shell'][(game.plays + driveNumber * 3) % 4], [game.plays, driveNumber]);
-  const selectedDefender = defenseMode ? (defenseRoster.find(player => player.id === selectedDefenderId) || defenseRoster[2]) : coverage === 'Blitz' ? defenseRoster[6] : target === 'WR1' ? defenseRoster[0] : target === 'WR2' ? defenseRoster[1] : defenseRoster[3];
-  const routeSkillBonus = ({ slant: 6, go: 4, out: 5, post: 2, curl: 3, drag: 5 })[routes[target]] || 0;
-  const selectedReceiver = { ...targetInfo, routeRunning: Math.min(99, (targetInfo.routeRunning || 70) + routeSkillBonus) };
 
   useEffect(() => { setBestScore(readArcadeBest('gridiron-rush')); }, []);
   useEffect(() => {
@@ -191,7 +188,6 @@ export default function GridironRushGame() {
 
   const snap = (lane, requestedType = playType) => {
     if (game.status === 'touchdown' || gameOver || defenseMode || playPhase !== 'ready') return;
-    const quarterback = offenseRoster.find(player => player.id === 'QB');
     const runningBack = offenseRoster.find(player => player.id === 'RB');
     const selectedRunLane = runConcept === 'outside-left' ? 'left' : runConcept === 'outside-right' ? 'right' : runConcept === 'counter' ? (lane === 'left' ? 'right' : lane === 'right' ? 'left' : 'middle') : runConcept === 'power' ? 'middle' : lane;
     setAnimationRoutes({ ...routes });
