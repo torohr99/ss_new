@@ -19,6 +19,10 @@ function matches(record, where = {}) {
       continue;
     }
     const actual = record[key];
+    if (key === 'usedRefreshTokenHashes' && expected && typeof expected === 'object' && 'has' in expected) {
+      if (!Array.isArray(actual) || !actual.includes(expected.has)) return false;
+      continue;
+    }
     if (expected && typeof expected === 'object' && !(expected instanceof Date)) {
       if ('gt' in expected && !(actual instanceof Date && actual > expected.gt)) return false;
     } else if (expected === null) {
@@ -34,7 +38,7 @@ const prismaMock = {
   },
   mobileSession: {
     async create({ data }) {
-      const session = { id: crypto.randomUUID(), ...data, previousRefreshTokenHash: null, revokedAt: null, createdAt: new Date() };
+      const session = { id: crypto.randomUUID(), ...data, usedRefreshTokenHashes: [], revokedAt: null, createdAt: new Date() };
       sessions.push(session);
       return session;
     },
@@ -48,7 +52,12 @@ const prismaMock = {
     },
     async updateMany({ where, data }) {
       const matchesList = sessions.filter(item => matches(item, where));
-      matchesList.forEach(item => Object.assign(item, data));
+      matchesList.forEach(item => {
+        for (const [key, value] of Object.entries(data)) {
+          if (key === 'usedRefreshTokenHashes' && value && value.push) item[key].push(value.push);
+          else Object.assign(item, { [key]: value });
+        }
+      });
       return { count: matchesList.length };
     }
   }
