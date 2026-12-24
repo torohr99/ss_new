@@ -73,7 +73,6 @@ export default function GridironRushGame() {
   const [playAnimation, setPlayAnimation] = useState(false);
   const [playFrame, setPlayFrame] = useState(0);
   const [playPhase, setPlayPhase] = useState('ready');
-  const [throwDepth, setThrowDepth] = useState('standard');
   const [defenseMode, setDefenseMode] = useState(false);
   const [selectedDefenderId, setSelectedDefenderId] = useState('LB1');
   const [defenseStats, setDefenseStats] = useState({ defensiveStops: 0, defensiveYardsAllowed: 0 });
@@ -261,7 +260,7 @@ export default function GridironRushGame() {
     setDriveNumber(1);
     setPlayType('pass');
     setTarget('WR1'); setRoutes({ WR1:'slant', WR2:'go', TE:'out' }); setFormation('spread'); setRunConcept('inside'); setAnimationType('pass'); setAnimationTarget('WR1');
-    setThrowDepth('standard'); setDefenseMode(false); setDefenseStats({ defensiveStops: 0, defensiveYardsAllowed: 0 });
+    setDefenseMode(false); setDefenseStats({ defensiveStops: 0, defensiveYardsAllowed: 0 });
     setGameOver(false);
     setLastPlay('Kickoff! You control the offense. The computer controls the defense.');
   };
@@ -356,12 +355,13 @@ export default function GridironRushGame() {
           </svg>
           {offenseRoster.map(player => fieldPlayer(player))}
           {defenseRoster.map(player => fieldPlayer(player, true))}
-          {(() => { const p = playAnimation ? playFrame / 12 : 0; const from = animationType === 'run' ? { x: 50, y: 91 } : animationType === 'defense' ? { x: 50, y: 60 } : { x: 50, y: 79 }; const end = routeDestination(receivers.find(item => item.id === animationTarget) || receivers[0], animationRoutes); const to = animationType === 'run' ? { x: 50 + (runConcept === 'outside-left' ? -16 : runConcept === 'outside-right' ? 16 : runConcept === 'counter' ? (target === 'WR1' ? 12 : -12) : 0), y: 34 } : animationType === 'defense' ? { x: 50, y: 34 } : end; const x = from.x + (to.x - from.x) * p; const arc = throwDepth === 'deep' ? 27 : throwDepth === 'quick' ? 9 : 19; const y = from.y + (to.y - from.y) * p - (animationType === 'pass' ? Math.sin(p * Math.PI) * arc : 0); return <div aria-label="Football in play" style={{ position:'absolute',left:`${x}%`,top:`${y}%`,transform:'translate(-50%,-50%) rotate(-25deg)',width:25,height:15,borderRadius:'50%',background:'#9a4b20',border:'2px solid #f6d4a4',boxShadow:'0 2px 5px #0009',zIndex:12,transition:'left 75ms linear,top 75ms linear' }}><span style={{ position:'absolute',left:8,top:5,width:8,borderTop:'2px dashed #fff' }}/></div>; })()}
+          {(() => { const p = playAnimation ? playFrame / 12 : 0; const from = animationType === 'run' ? { x: 50, y: 91 } : animationType === 'defense' ? { x: 50, y: 60 } : { x: 50, y: 79 }; const end = routeDestination(receivers.find(item => item.id === animationTarget) || receivers[0], animationRoutes); const to = animationType === 'run' ? { x: 50 + (runConcept === 'outside-left' ? -16 : runConcept === 'outside-right' ? 16 : runConcept === 'counter' ? (target === 'WR1' ? 12 : -12) : 0), y: 34 } : animationType === 'defense' ? { x: 50, y: 34 } : end; const x = from.x + (to.x - from.x) * p; const arc = 19; const y = from.y + (to.y - from.y) * p - (animationType === 'pass' ? Math.sin(p * Math.PI) * arc : 0); return <div aria-label="Football in play" style={{ position:'absolute',left:`${x}%`,top:`${y}%`,transform:'translate(-50%,-50%) rotate(-25deg)',width:25,height:15,borderRadius:'50%',background:'#9a4b20',border:'2px solid #f6d4a4',boxShadow:'0 2px 5px #0009',zIndex:12,transition:'left 75ms linear,top 75ms linear' }}><span style={{ position:'absolute',left:8,top:5,width:8,borderTop:'2px dashed #fff' }}/></div>; })()}
           <div style={{ position: 'absolute', left: 8, bottom: 8, color: 'white', fontSize: 11, fontWeight: 900, textShadow: '0 1px 3px #000' }}>{defenseMode ? 'WHITE = YOUR DEFENSE · CLICK A PLAYER' : 'WHITE = OFFENSE · CLICK RB OR RECEIVER'}</div>
           <div style={{ position: 'absolute', right: 8, bottom: 8, color: '#fee2e2', fontSize: 11, fontWeight: 900, textShadow: '0 1px 3px #000' }}>{defenseMode ? 'RED = CPU OFFENSE' : 'RED = CPU DEFENSE'}</div>
           <div style={{position:'absolute',left:'2%',right:'2%',bottom:'2%',zIndex:20,display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'center',gap:7,padding:8,borderRadius:12,background:'rgba(3,12,20,.88)',backdropFilter:'blur(6px)',color:'#fff'}}>
             <button type="button" className="btn-secondary" onClick={()=>setDefenseMode(value=>!value)} style={{padding:'8px 10px'}}>{defenseMode?'OFFENSE':'DEFENSE'}</button>
             {!defenseMode && <button type="button" className="btn-primary" onClick={()=>setPlayType(value=>value==='pass'?'run':'pass')} style={{padding:'9px 13px',fontWeight:900}}>{playType==='pass'?'🏈 PASS':'💨 RUN'}</button>}
+            {!defenseMode && game.down===4 && game.status!=='touchdown' && !gameOver && <button type="button" className="btn-secondary" onClick={kick} style={{padding:'9px 11px'}}>🦵 KICK</button>}
             {!defenseMode && playType==='pass' && <span style={{fontSize:12,fontWeight:900,color:playPhase==='routes'?'#fde047':'#fff'}}>{playPhase==='routes'?'TAP A RECEIVER TO THROW':`TARGET ${targetInfo.role} · L${playerLevel(targetInfo)}`}</span>}
             {!defenseMode && playType==='pass' && <select aria-label="Set receiver route" value={routes[target]||'go'} onChange={event=>setRoutes(current=>({...current,[target]:event.target.value}))} style={{maxWidth:135,padding:8,borderRadius:8}}><option value="slant">Slant</option><option value="go">Go</option><option value="out">Out</option><option value="post">Post</option><option value="curl">Curl</option><option value="drag">Drag</option></select>}
             {defenseMode ? <button type="button" className="btn-primary" onClick={()=>runDefensiveRep('middle')} style={{padding:'10px 16px'}}>READ & TACKLE</button> : <button type="button" className="btn-primary" disabled={playAnimation||playPhase==='routes'||game.status==='touchdown'||gameOver} onClick={()=>snap(playType==='run'?(runConcept==='outside-left'?'left':runConcept==='outside-right'?'right':'middle'):'middle')} style={{padding:'10px 20px',fontWeight:1000,fontSize:15}}>{playPhase==='routes'?'CHOOSE A RECEIVER':'SNAP THE BALL'}</button>}
@@ -376,40 +376,13 @@ export default function GridironRushGame() {
         <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Ball at your {game.yardLine}-yard mark · {game.plays} snaps</span>
       </div>
       {!fullscreen && <>
-      <div style={{ display: 'flex', gap: 8, margin: '12px 0', flexWrap: 'wrap' }}>
-        <button type="button" className={defenseMode ? 'btn-primary' : 'btn-secondary'} onClick={() => setDefenseMode(value => !value)} style={{ ...buttonStyle, flex: '1 1 160px' }}>{defenseMode ? '🛡️ DEFENSE CONTROL ON' : '🛡️ PLAY DEFENSE'}</button>
-        <button type="button" disabled={defenseMode} className={playType === 'pass' ? 'btn-primary' : 'btn-secondary'} onClick={() => setPlayType('pass')} style={{ ...buttonStyle, flex: 1 }}>🏈 PASS PLAY</button>
-        <button type="button" disabled={defenseMode} className={playType === 'run' ? 'btn-primary' : 'btn-secondary'} onClick={() => setPlayType('run')} style={{ ...buttonStyle, flex: 1 }}>💨 RUN PLAY</button>
-        {game.down === 4 && !defenseMode && <button type="button" className="btn-secondary" onClick={() => setPlayType('kick')} style={{ ...buttonStyle, flex: 1 }}>🦵 KICK</button>}
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 8, margin: '12px 0' }}>
-        {[offenseRoster[0], playType === 'run' ? offenseRoster[1] : targetInfo, ...blockers.slice(0, 2)].map(player => <div key={player.id} style={{ border: '1px solid var(--border-color,rgba(127,127,127,.25))', borderRadius: 10, padding: 9, background: 'rgba(127,127,127,.07)' }}><strong>{player.name} · {player.role}</strong><div style={{ fontSize: 20, fontWeight: 900 }}>LEVEL {playerLevel(player)}</div><small style={{ color: 'var(--text-secondary)' }}>{attributeLabel(player)}</small></div>)}
-      </div>
-
-      {defenseMode && <div style={{ padding: 12, borderRadius: 12, background: 'rgba(34,197,94,.1)', marginBottom: 12 }}><strong>DEFENSIVE DRIVE · CONTROL {selectedDefender.name}</strong><p style={{ margin: '.3rem 0', color: 'var(--text-secondary)' }}>Stops: {defenseStats.defensiveStops} · Yards allowed: {defenseStats.defensiveYardsAllowed} · Selected defender: L{selectedDefender.level} · SPD {selectedDefender.speed} · TKL {selectedDefender.tackling}</p><div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8 }}>{['left','middle','right'].map(lane => <button type="button" key={lane} className="btn-primary" onClick={() => runDefensiveRep(lane)} style={buttonStyle}>READ {lane.toUpperCase()}<small style={{display:'block'}}>RUN FIT</small></button>)}</div></div>}
-      {!defenseMode && playType !== 'kick' && game.status !== 'touchdown' && !gameOver && <div style={{ padding: 12, borderRadius: 12, background: 'rgba(127,127,127,.1)', marginBottom: 12 }}>
-        <strong>CALL THE PLAY · customize before every snap</strong><div style={{ display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:8,marginTop:8 }}>
-          <label style={{display:'grid',gap:4,fontWeight:800,fontSize:12}}>FORMATION<select value={formation} onChange={event=>setFormation(event.target.value)} style={{padding:8,borderRadius:8}}><option value="spread">Spread · balanced</option><option value="bunch">Bunch · tight receivers</option><option value="trips">Trips · overload right</option></select></label>
-          {playType === 'run' ? <label style={{display:'grid',gap:4,fontWeight:800,fontSize:12}}>RUN CONCEPT<select value={runConcept} onChange={event=>setRunConcept(event.target.value)} style={{padding:8,borderRadius:8}}><option value="inside">Inside zone</option><option value="power">Power · downhill</option><option value="outside-left">Outside zone left</option><option value="outside-right">Outside zone right</option><option value="counter">Counter · misdirection</option></select></label> : receivers.map(receiver=><label key={receiver.id} style={{display:'grid',gap:4,fontWeight:800,fontSize:12}}>{receiver.role} ROUTE<select value={routes[receiver.id]||'go'} onChange={event=>setRoutes(current=>({...current,[receiver.id]:event.target.value}))} style={{padding:8,borderRadius:8}}><option value="slant">Slant</option><option value="go">Go / streak</option><option value="out">Out</option><option value="post">Post</option><option value="curl">Curl</option><option value="drag">Drag / cross</option></select></label>)}
+        <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: 'rgba(127,127,127,.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div><strong>{playPhase === 'routes' ? 'LIVE PLAY · THROW NOW' : defenseMode ? 'DEFENSIVE CONTROL' : 'FIELD CONTROLS'}</strong><p style={{ margin: '3px 0 0', color: 'var(--text-secondary)', fontSize: 13 }}>{playPhase === 'routes' ? 'Tap any receiver on the field. Their route and defender matchup determine the result.' : 'Use the controls and player taps directly on the field. No separate receiver or throw-depth menus are needed.'}</p></div>
+          {game.down === 4 && !defenseMode && game.status !== 'touchdown' && !gameOver && <button type="button" className="btn-secondary" onClick={() => setPlayType('kick')}>🦵 Set up a kick</button>}
+          {playType === 'kick' && game.down === 4 && !defenseMode && game.status !== 'touchdown' && !gameOver && <button type="button" className="btn-primary" onClick={kick}>Attempt {117 - game.yardLine}-yard field goal · {Math.round(getFieldGoalSuccessChance(game.yardLine, { kickAccuracy: 82 }) * 100)}%</button>}
         </div>
-        {playType === 'pass' && <>
-          <strong style={{display:'block',marginTop:10}}>Choose your receiver · click a player above or on the field</strong>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8, marginTop: 8 }}>
-            {receivers.map(receiver => <button type="button" key={receiver.id} onClick={() => setTarget(receiver.id)} aria-pressed={target === receiver.id} className={target === receiver.id ? 'btn-primary' : 'btn-secondary'} style={{ minHeight: 66, padding: 6 }}><strong>{receiver.name}</strong><small style={{ display: 'block' }}>L{playerLevel(receiver)} · {receiver.routeRunning} route · {receiver.catching} catch</small></button>)}
-          </div>
-          <label style={{display:'inline-grid',gap:4,marginTop:8,fontWeight:700}}>THROW DEPTH<select value={throwDepth} onChange={event => setThrowDepth(event.target.value)} style={{padding:6,borderRadius:8}}><option value="quick">Quick · safer, shorter</option><option value="standard">Standard · balanced</option><option value="deep">Deep · longer, riskier</option></select></label>
-          <small style={{ color: 'var(--text-secondary)', display:'block', marginTop:6 }}>Coverage: {coverage}. Matchup: {targetInfo.name} vs {selectedDefender.role} (L{selectedDefender.level}). Pass window: {calculatePassWindow({receiver:selectedReceiver,defender:selectedDefender,passProtection:blockers[2]},coverage).window}; protection: {calculatePassWindow({receiver:selectedReceiver,defender:selectedDefender,passProtection:blockers[2]},coverage).pressure}.</small>
-        </>}
-      </div>}
-
-      {!defenseMode && playType === 'kick' && game.down === 4 && game.status !== 'touchdown' && !gameOver ? <button type="button" className="btn-primary" onClick={kick} style={{ width: '100%', ...buttonStyle }}>Attempt {117 - game.yardLine}-yard field goal · {Math.round(getFieldGoalSuccessChance(game.yardLine, { kickAccuracy: 82 }) * 100)}% estimated chance</button> : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 8 }}>
-          {['left', 'middle', 'right'].map((lane, index) => <button type="button" key={lane} className="btn-primary" disabled={game.status === 'touchdown' || gameOver || playType === 'kick'} onClick={() => snap(lane)} style={{ ...buttonStyle, minHeight: 70 }}><span style={{ display: 'block', fontSize: 22 }}>{['↖', '↑', '↗'][index]}</span>{playType === 'pass' ? ['SNAP · THROW LEFT', 'SNAP · THROW MIDDLE', 'SNAP · THROW RIGHT'][index] : ['SNAP · SWEEP LEFT', 'SNAP · POWER RUN', 'SNAP · SWEEP RIGHT'][index]}</button>)}
-        </div>
-      )}
-
-      </>}
+        {defenseMode && <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}><strong style={{ alignSelf: 'center' }}>Stops {defenseStats.defensiveStops} · Yards allowed {defenseStats.defensiveYardsAllowed}</strong>{['left','middle','right'].map(lane => <button type="button" key={lane} className="btn-secondary" onClick={() => runDefensiveRep(lane)}>Read {lane}</button>)}</div>}
+      </>}</>}
 
       <div aria-live="polite" style={{ marginTop: 14, padding: 14, borderRadius: 12, background: 'rgba(127,127,127,.12)' }}>
         <strong>COACH'S FILM ROOM</strong><p style={{ margin: '.35rem 0' }}>{lastPlay}</p><small style={{ color: 'var(--text-secondary)' }}>CPU call: {coverage}. Pass protection rating, quarterback arm/accuracy, receiver route/catching/speed, and defender coverage all affect outcomes.</small>
