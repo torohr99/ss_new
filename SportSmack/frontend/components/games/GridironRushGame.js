@@ -318,40 +318,61 @@ export default function GridironRushGame() {
 
   const scrimmageY = 62;
   const fieldYForYard = yard => scrimmageY - (yard - game.yardLine) * 2.2;
+  const fieldPointFromEvent = (event, rect) => ({
+    x: Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100)),
+    y: Math.max(0, Math.min(100, ((event.clientY - rect.top) / rect.height) * 100))
+  });
+  const nearestReceiverToPoint = point => receivers
+    .map(receiver => ({ receiver, end: routeDestination(receiver, animationRoutes) }))
+    .sort((a, b) => Math.hypot(a.end.x - point.x, a.end.y - point.y) - Math.hypot(b.end.x - point.x, b.end.y - point.y))[0];
   const onFieldPointerDown = event => {
-    if (event.target.closest('button,select')) return;
+    if (event.button !== 0 || event.target.closest('button,select')) return;
     if (defenseMode || gameOver || game.status === 'touchdown') return;
+    if (playPhase !== 'routes' && playPhase !== 'ready') return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    pointerStartRef.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      rect,
+      gesture: playPhase === 'ready' ? 'snap' : 'aim'
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
     if (playPhase === 'routes') {
-      const rect = event.currentTarget.getBoundingClientRect();
-      pointerStartRef.current = { x: event.clientX, y: event.clientY, rect };
-      setAimPoint({ x: ((event.clientX - rect.left) / rect.width) * 100, y: ((event.clientY - rect.top) / rect.height) * 100 });
-      event.currentTarget.setPointerCapture?.(event.pointerId);
+      setAimPoint(fieldPointFromEvent(event, rect));
+      event.preventDefault();
       return;
     }
-    if (playPhase === 'ready') {
-      if (playType === 'pass') {
-        const rect = event.currentTarget.getBoundingClientRect();
-        pointerStartRef.current = { x: event.clientX, y: event.clientY, rect };
-        event.currentTarget.setPointerCapture?.(event.pointerId);
-      }
-      snap(playType === 'run' ? runLaneInput : 'middle');
-    }
+    if (playType === 'pass') snap('middle', 'pass');
+    else snap(runLaneInput, 'run');
   };
   const onFieldPointerMove = event => {
-    if (!pointerStartRef.current) return;
-    const { rect } = pointerStartRef.current;
-    setAimPoint({ x: ((event.clientX - rect.left) / rect.width) * 100, y: ((event.clientY - rect.top) / rect.height) * 100 });
+    const pointer = pointerStartRef.current;
+    if (!pointer || pointer.pointerId !== event.pointerId || pointer.gesture === 'snap' && playPhase !== 'routes') return;
+    const point = fieldPointFromEvent(event, pointer.rect);
+    setAimPoint(point);
+    const nearest = nearestReceiverToPoint(point);
+    if (nearest && nearest.receiver.id !== target) setTarget(nearest.receiver.id);
+    event.preventDefault();
   };
   const onFieldPointerUp = event => {
-    if (!pointerStartRef.current) return;
-    const { rect, x: startX, y: startY } = pointerStartRef.current;
+    const pointer = pointerStartRef.current;
+    if (!pointer || pointer.pointerId !== event.pointerId) return;
     pointerStartRef.current = null;
-    const dragDistance = Math.hypot(event.clientX - startX, event.clientY - startY);
-    const point = { x: ((event.clientX - rect.left) / rect.width) * 100, y: ((event.clientY - rect.top) / rect.height) * 100 };
+    const dragDistance = Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y);
+    const point = fieldPointFromEvent(event, pointer.rect);
     setAimPoint(null);
     if (dragDistance < 12 || playPhase !== 'routes') return;
-    const nearest = receivers.map(receiver => ({ receiver, end: routeDestination(receiver, animationRoutes) })).sort((a,b) => Math.hypot(a.end.x-point.x,a.end.y-point.y)-Math.hypot(b.end.x-point.x,b.end.y-point.y))[0];
-    if (nearest) { setTarget(nearest.receiver.id); throwToReceiver(nearest.receiver.id); }
+    const nearest = nearestReceiverToPoint(point);
+    if (nearest) {
+      setTarget(nearest.receiver.id);
+      throwToReceiver(nearest.receiver.id);
+    }
+  };
+  const onFieldPointerCancel = event => {
+    if (pointerStartRef.current?.pointerId !== event.pointerId) return;
+    pointerStartRef.current = null;
+    setAimPoint(null);
   };
   useEffect(() => {
     if (playPhase !== 'running') return undefined;
@@ -445,8 +466,8 @@ export default function GridironRushGame() {
 
       <div style={{ background: '#0d281b', padding: fullscreen ? 8 : 0, borderRadius: 16, marginTop: 14 }}>
         {fullscreen && <div style={{ color: '#fff', padding: '0 0 10px', fontWeight: 900 }}>GRIDIRON RUSH · FULL FIELD VIEW</div>}
-        <div className="gridiron-field" onPointerDown={onFieldPointerDown} onPointerMove={onFieldPointerMove} onPointerUp={onFieldPointerUp} onPointerCancel={onFieldPointerUp} aria-label="Interactive football field. Click to snap, drag and release to pass, click the running back to hand off, and use arrow keys to run." style={{
-          position: 'relative', width: '100%', minHeight: fullscreen ? '88vh' : 'min(90vw, 760px)', height: fullscreen ? '88vh' : 'min(90vw, 760px)',
+        <div className="gridiron-field" onPointerDown={onFieldPointerDown} onPointerMove={onFieldPointerMove} onPointerUp={onFieldPointerUp} onPointerCancel={onFieldPointerCancel} aria-label="Interactive football field. Click to snap, drag and release to pass, click the running back to hand off, and use arrow keys to run." style={{
+          position: 'relative', width: '100%', minHeight: fullscreen ? '88vh' : 'min(90vw, 760px)', height: fullscreen ? '88vh' : 'min(90vw, 760px)', touchAction: 'none', userSelect: 'none',
           borderRadius: 14, overflow: 'hidden', border: '3px solid #d8e6d7', backgroundColor: '#176b3c',
           backgroundImage: 'repeating-linear-gradient(0deg, transparent 0, transparent 9.3%, rgba(255,255,255,.16) 9.3%, rgba(255,255,255,.16) 9.8%), repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0, rgba(255,255,255,.06) 9.5%, transparent 9.5%, transparent 19%)'
         }}>
