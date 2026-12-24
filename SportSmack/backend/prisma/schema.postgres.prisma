@@ -576,5 +576,4 @@ model MobileSession {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, revokedAt, expiresAt])
-  @@index([previousRefreshTokenHash])
 }
