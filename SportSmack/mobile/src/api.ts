@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 
 export const API_BASE_URL = 'https://sportsmack-api-staging-production.up.railway.app';
 
+export type DeviceSession = { id: string; deviceName: string; createdAt: string; lastUsedAt: string; expiresAt: string };
+
 export type CurrentUser = {
   id: number;
   username: string;
@@ -13,9 +15,10 @@ export type CurrentUser = {
   role?: string;
 };
 
-type TokenPair = { accessToken: string; accessTokenExpiresIn: number; refreshToken: string };
+type TokenPair = { accessToken: string; accessTokenExpiresIn: number; refreshToken: string; sessionId: string };
 const REFRESH_KEY = 'sportsmack.mobile.refresh.v1';
 let accessToken: string | null = null;
+let currentSessionId: string | null = null;
 let refreshInFlight: Promise<string> | null = null;
 
 async function parseResponse<T>(response: Response): Promise<T> {
@@ -36,6 +39,7 @@ async function saveRefreshToken(token: string): Promise<void> {
 
 async function clearCredentials(): Promise<void> {
   accessToken = null;
+  currentSessionId = null;
   await SecureStore.deleteItemAsync(REFRESH_KEY);
 }
 
@@ -53,6 +57,7 @@ async function rotateAccessToken(): Promise<string> {
       const pair = await parseResponse<TokenPair>(response);
       await saveRefreshToken(pair.refreshToken);
       accessToken = pair.accessToken;
+      currentSessionId = pair.sessionId;
       return pair.accessToken;
     } catch (error) {
       if ((error as Error & { status?: number }).status === 401) await clearCredentials();
@@ -74,6 +79,7 @@ export async function signIn(email: string, password: string): Promise<CurrentUs
   const result = await parseResponse<TokenPair & { user: CurrentUser }>(response);
   await saveRefreshToken(result.refreshToken);
   accessToken = result.accessToken;
+  currentSessionId = result.sessionId;
   return result.user;
 }
 
@@ -110,4 +116,19 @@ export async function signOut(): Promise<void> {
   } finally {
     await clearCredentials();
   }
+}
+
+export function getCurrentSessionId(): string | null {
+  return currentSessionId;
+}
+
+export async function listDeviceSessions(): Promise<DeviceSession[]> {
+  return apiRequest<DeviceSession[]>('/api/mobile-auth/sessions');
+}
+
+export async function revokeDeviceSession(sessionId: string): Promise<void> {
+  await apiRequest<{ success: boolean }>(`/api/mobile-auth/sessions/${encodeURIComponent(sessionId)}`, {
+    method: 'DELETE'
+  });
+  if (sessionId === currentSessionId) await clearCredentials();
 }
