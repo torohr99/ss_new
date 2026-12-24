@@ -62,12 +62,12 @@ const TRIVIA = [
 
 function PlayerSprite({ x, y, color = '#2563eb', number = '10', dark = false, level, selected = false, onClick }) {
   return (
-    <g className="arcade-player-sprite" transform={`translate(${x} ${y})`} onClick={onClick} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') onClick?.(); }} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined} aria-label={onClick ? `Select player level ${level}` : undefined} style={{ ...(onClick ? { cursor: 'pointer' } : {}), transition: 'transform 650ms cubic-bezier(.2,.8,.2,1)' }}>
+    <g className="arcade-player-sprite" transform={`translate(${x} ${y})`} onClick={onClick} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') onClick?.(); }} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined} aria-label={onClick ? `Select player level ${level}` : undefined} style={{ ...(onClick ? { cursor: 'pointer' } : {}), transition: 'transform 650ms cubic-bezier(.2,.8,.2,1)', transformOrigin: '0px 0px' }}>
       <ellipse cx="0" cy="23" rx="15" ry="4" fill="rgba(0,0,0,.22)" />
       <circle cx="0" cy="-13" r="8" fill={dark ? '#f3c7a5' : '#e9b994'} stroke="#243247" strokeWidth="1.5" />
-      <rect x="-11" y="-6" width="22" height="28" rx="5" fill={color} stroke={selected ? "#facc15" : "#fff"} strokeWidth={selected ? "3" : "1.5"} />
+      <path d="M-12 -5Q0 -11 12 -5L10 19Q0 25 -10 19Z" fill={color} stroke={selected ? '#facc15' : '#fff'} strokeWidth={selected ? '3' : '1.5'}/><path d="M-9 -2H9M-8 2H8" stroke="rgba(255,255,255,.45)" strokeWidth="1.5"/>
       <text x="0" y="12" textAnchor="middle" fontSize="10" fontWeight="900" fill="#fff">{number}</text>{level && <text x="0" y="-25" textAnchor="middle" fontSize="11" fontWeight="900" fill="#fff" stroke="#111827" strokeWidth="2" paintOrder="stroke">L{level}</text>}{selected && <circle cx="0" cy="7" r="20" fill="none" stroke="#facc15" strokeWidth="2" /> }
-      <g className="arcade-sprite-limbs"><path d="M-8 20 L-11 29 M8 20 L11 29" stroke="#243247" strokeWidth="4" strokeLinecap="round" /><path d="M-10 0 L-18 10 M10 0 L18 10" stroke={dark ? '#f3c7a5' : '#e9b994'} strokeWidth="4" strokeLinecap="round" /></g>
+      <g className="arcade-sprite-limbs"><path d="M-8 19L-10 26L-15 30M8 19L10 26L15 30" stroke="#243247" strokeWidth="4.5" strokeLinecap="round"/><path d="M-10 0L-17 7L-19 14M10 0L17 7L19 14" stroke={dark ? '#f3c7a5' : '#e9b994'} strokeWidth="4.5" strokeLinecap="round"/><path d="M-18 14L-21 16M18 14L21 16" stroke="#243247" strokeWidth="3" strokeLinecap="round"/></g>
     </g>
   );
 }
@@ -118,6 +118,7 @@ export default function SportsMiniGame({ game }) {
   const [difficulty, setDifficulty] = useState('pro');
   const [athleteId, setAthleteId] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
+  const [selectedLane, setSelectedLane] = useState('middle');
   const [playAnimating, setPlayAnimating] = useState(false);
   const gameRef = useRef(null);
   const athlete = roster.find(player => player.id === athleteId) || roster[0];
@@ -190,6 +191,7 @@ export default function SportsMiniGame({ game }) {
   const reset = () => {
     setState({ ...INITIAL[game], ...(['baseball', 'soccer', 'hockey'].includes(game) ? { [game === 'baseball' ? 'pitchZone' : 'keeperDirection']: randomLane() } : {}) });
     setMeter(0);
+    setSelectedLane('middle');
     setOpponentScore(0);
     setCpuMessage('The computer is ready. Make your move.');
     setLastTrivia(null);
@@ -247,15 +249,13 @@ export default function SportsMiniGame({ game }) {
 
   return (
     <section ref={gameRef} className="post-card arcade-game-fullscreen" style={{ padding: fullscreen ? 'clamp(12px,2vw,24px)' : 'clamp(1rem, 3vw, 2rem)', overflowY: fullscreen ? 'auto' : 'visible', background: fullscreen ? '#0b1424' : undefined, color: fullscreen ? '#f8fafc' : undefined }}>
-      <style>{`.arcade-game-fullscreen:fullscreen { width:100vw; height:100dvh; max-width:none; margin:0; border-radius:0; box-sizing:border-box; overflow:auto; background:#0b1424; color:#f8fafc; } .arcade-game-fullscreen:fullscreen .arcade-live-scene { height:min(48vh,520px) !important; min-height:260px; } .arcade-player-sprite { transform-box:fill-box; transform-origin:center; } .arcade-sprite-limbs { transform-origin:24px 20px; animation:arcadeRunCycle .42s ease-in-out infinite alternate; } .arcade-player-sprite:not(:hover) .arcade-sprite-limbs { animation-play-state:paused; } .arcade-live-scene.is-playing .arcade-player-sprite .arcade-sprite-limbs { animation-play-state:running; } @keyframes arcadeRunCycle { from { transform:rotate(-7deg) translateY(-1px); } to { transform:rotate(7deg) translateY(1px); } }`}</style>
+      <style>{`.arcade-game-fullscreen:fullscreen { width:100vw; height:100dvh; max-width:none; margin:0; border-radius:0; box-sizing:border-box; overflow:auto; background:#0b1424; color:#f8fafc; } .arcade-game-fullscreen:fullscreen .arcade-live-scene { height:min(58vh,620px) !important; min-height:320px; } .arcade-player-sprite { transform-box:fill-box; transform-origin:center; } .arcade-sprite-limbs { transform-origin:24px 20px; animation:arcadeRunCycle .42s ease-in-out infinite alternate; } .arcade-player-sprite:not(:hover) .arcade-sprite-limbs { animation-play-state:paused; } .arcade-live-scene.is-playing .arcade-player-sprite .arcade-sprite-limbs { animation-play-state:running; } @keyframes arcadeRunCycle { from { transform:rotate(-7deg) translateY(-1px); } to { transform:rotate(7deg) translateY(1px); } }`}</style>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
         <div>
           <p style={{ color: 'var(--text-secondary)', margin: 0 }}>SPORTSMACK ARCADE</p>
           <h2 style={{ margin: '.2rem 0' }}>{({ basketball: 'Court Kings', baseball: 'Diamond Duel', soccer: 'Matchday Mayhem', hockey: 'Breakaway Blitz', trivia: 'Sports IQ' })[game]}</h2>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn-secondary" onClick={toggleFullscreen}>{fullscreen ? 'Exit fullscreen' : '⛶ Fullscreen'}</button>
-          <label style={{ display: 'grid', gap: '.2rem', fontSize: '.7rem', color: 'var(--text-secondary)', fontWeight: 800 }}>CPU LEVEL<select value={difficulty} onChange={event => setDifficulty(event.target.value)} style={{ padding: '.45rem', borderRadius: 8 }}><option value="rookie">Rookie</option><option value="pro">Pro</option><option value="all-star">All-Star</option></select></label>
           <div style={{ textAlign: 'right' }}>
           <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/${questionSet.length}` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
           <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '.2rem' }}>LOCAL BEST: {bestResult}{game === 'basketball' || game === 'trivia' ? ' PTS' : game === 'baseball' ? ' RUNS' : ' GOALS'}</div>
@@ -270,12 +270,16 @@ export default function SportsMiniGame({ game }) {
         <div><div style={{ fontSize: '.7rem', color: '#9fb3c8', fontWeight: 800 }}>{game === 'baseball' ? 'CPU PITCHER' : game === 'soccer' || game === 'hockey' ? 'CPU GOALIE SAVES' : 'CPU'}</div><strong style={{ fontSize: '1.35rem' }}>{game === 'baseball' ? state.strikes + state.outs : game === 'soccer' || game === 'hockey' ? state.shots - state.goals : opponentScore}</strong></div>
       </div>
       <p style={{ margin: '.5rem 0 0', color: 'var(--text-secondary)', fontSize: '.85rem', textAlign: 'center' }}>{cpuMessage}</p>
-      <div style={{ marginTop: '1rem', padding: '.85rem', borderRadius: 12, border: '1px solid var(--border-color,rgba(127,127,127,.25))' }}>
+      <details style={{ marginTop: '1rem', padding: '.75rem .85rem', borderRadius: 12, border: '1px solid var(--border-color,rgba(127,127,127,.25))' }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 900 }}>ROSTER & TRAINING · {athlete?.name || 'Select player'}</summary>
+        <div style={{ paddingTop: 8 }}>
         <strong>PLAYER DEVELOPMENT & ROSTER</strong><small style={{ color: 'var(--text-secondary)', marginLeft: 8 }}>Click your on-field player to cycle through the roster</small><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, marginTop: 8 }}>
           {(ATHLETES[game] || []).map(player => <button key={player.id} type="button" onClick={() => setAthleteId(player.id)} aria-pressed={athlete?.id === player.id} className={athlete?.id === player.id ? 'btn-primary' : 'btn-secondary'} style={{ textAlign: 'left', padding: 10, minHeight: 76 }}><strong>{player.name}</strong><small style={{ display: 'block' }}>{player.role}</small><b style={{ display: 'block', fontSize: 18 }}>LEVEL {player.level}</b><small style={{display:'block'}}>XP {player.xp || 0}/100 · Skill points {player.skillPoints || 0}</small></button>)}
         </div>{athlete && <><small style={{ display: 'block', marginTop: 8, color: 'var(--text-secondary)' }}>Active: {athlete.name} · {athleteAttributes(athlete)}</small><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}}><select aria-label='Attribute to train' value={trainingAttribute} onChange={event=>setTrainingAttribute(event.target.value)} style={{padding:8,borderRadius:8,flex:'1 1 160px'}}><option value=''>Choose attribute to train</option>{Object.keys(athlete).filter(key=>!['id','name','role','level','xp','skillPoints'].includes(key)&&typeof athlete[key]==='number').map(key=><option key={key} value={key}>{key.toUpperCase()}</option>)}</select><button type='button' className='btn-secondary' onClick={trainSelectedAthlete} disabled={!trainingAttribute || !(athlete.skillPoints>0)}>Train +2 · 1 skill point</button></div></>}
-      </div>
-      <svg className={`arcade-live-scene${playAnimating ? ' is-playing' : ''}`} role="img" aria-label={`${game} arena with your player and computer opponent`} viewBox="0 0 600 180" style={{ display: 'block', width: '100%', height: fullscreen ? 'min(48vh,520px)' : 230, marginTop: '1rem', borderRadius: 14, overflow: 'hidden', border: '2px solid rgba(255,255,255,.3)', background: '#15233a' }}>
+        </div>
+      </details>
+      <div style={{ position: 'relative', marginTop: '1rem' }}>
+      <svg className={`arcade-live-scene${playAnimating ? ' is-playing' : ''}`} role="img" aria-label={`${game} arena with your player and computer opponent`} viewBox="0 0 600 180" style={{ display: 'block', width: '100%', height: fullscreen ? 'min(58vh,620px)' : 340, marginTop: '1rem', borderRadius: 14, overflow: 'hidden', border: '2px solid rgba(255,255,255,.3)', background: '#15233a' }}>
         {game === 'basketball' ? <>
           <rect width="600" height="180" fill="#b86d3d"/><rect x="12" y="10" width="576" height="160" rx="5" fill="none" stroke="#fff" strokeWidth="3"/><path d="M300 10V170 M300 90m-55 0a55 55 0 1 0 110 0a55 55 0 1 0-110 0 M12 45H105V135H12 M588 45H495V135H588" fill="none" stroke="#fff" strokeWidth="2" opacity=".8"/><path d="M90 90H110 M490 90H510" stroke="#f97316" strokeWidth="6"/><PlayerSprite x={210 + (Number(state.driveAdvantage)||0)*150} y={105} color="#1d4ed8" number="23" level={athlete?.level} selected onClick={cycleAthlete}/><PlayerSprite x={390} y={105} color="#b91c1c" number="8" dark level={84}/><PlayerSprite x={345} y={52} color="#b91c1c" number="5" dark level={81}/><PlayerSprite x={455} y={65} color="#b91c1c" number="12" dark level={78}/><circle cx={260 + (Number(state.driveAdvantage)||0)*180} cy="82" r="10" fill="#f97316" stroke="#fff" strokeWidth="2" style={{ transition: "cx 700ms ease, cy 700ms ease" }}/>
         </> : game === 'baseball' ? <>
@@ -289,6 +293,36 @@ export default function SportsMiniGame({ game }) {
         </>}
         <rect x="10" y="10" width="120" height="20" rx="5" fill="rgba(0,0,0,.5)"/><text x="18" y="24" fontSize="10" fontWeight="900" fill="#fff">HOME TEAM</text><rect x="470" y="10" width="120" height="20" rx="5" fill="rgba(0,0,0,.5)"/><text x="482" y="24" fontSize="10" fontWeight="900" fill="#fff">CPU OPPONENT</text>
       </svg>
+      {!state.finished && game !== 'trivia' && <div aria-label="Quick game controls" style={{ position: 'absolute', left: 8, right: 8, bottom: 8, zIndex: 5, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems:'center', gap: 6, padding: 7, borderRadius: 12, background: 'rgba(3,12,20,.9)', backdropFilter: 'blur(6px)' }}>
+        <div role="group" aria-label="Choose direction" style={{display:'flex',gap:4}}>
+          {DIRECTIONS.map(d=><button key={d.id} type="button" aria-pressed={selectedLane===d.id} className={selectedLane===d.id?'btn-primary':'btn-secondary'} onClick={()=>setSelectedLane(d.id)} style={{padding:'6px 9px',minHeight:34,fontSize:11}}>{d.label}</button>)}
+        </div>
+        {game === 'basketball' && <>
+          <button type="button" className="btn-secondary" onClick={() => driveBasketball(selectedLane)} style={{padding:'7px 10px'}}>DRIVE</button>
+          <button type="button" className="btn-secondary" onClick={() => defendBasketball(selectedLane)} style={{padding:'7px 10px'}}>CONTEST</button>
+          <button type="button" className="btn-primary" onClick={() => shootBasketball('two', selectedLane)} style={{padding:'7px 10px'}}>2 PT</button>
+          <button type="button" className="btn-primary" onClick={() => shootBasketball('three', selectedLane)} style={{padding:'7px 10px'}}>3 PT</button>
+        </>}
+        {game === 'baseball' && <>
+          <button type="button" className="btn-primary" onClick={() => swing(selectedLane)} style={{padding:'7px 10px'}}>SWING</button>
+          <button type="button" className="btn-secondary" onClick={() => baseballField(selectedLane)} style={{padding:'7px 10px'}}>FIELD</button>
+          <button type="button" className="btn-secondary" onClick={() => baseballAdvance('aggressive')} style={{padding:'7px 10px'}}>RUN</button>
+        </>}
+        {game === 'soccer' && <>
+          <button type="button" className="btn-secondary" onClick={() => soccerPass(selectedLane)} style={{padding:'7px 10px'}}>PASS</button>
+          <button type="button" className="btn-secondary" onClick={() => soccerDefend(selectedLane)} style={{padding:'7px 10px'}}>TACKLE</button>
+          <button type="button" className="btn-primary" onClick={() => penalty(selectedLane)} style={{padding:'7px 10px'}}>SHOOT</button>
+        </>}
+        {game === 'hockey' && <>
+          <button type="button" className="btn-secondary" onClick={() => hockeyPass(selectedLane)} style={{padding:'7px 10px'}}>PASS</button>
+          <button type="button" className="btn-secondary" onClick={() => hockeyCheck(selectedLane)} style={{padding:'7px 10px'}}>CHECK</button>
+          <button type="button" className="btn-primary" onClick={() => hockey(selectedLane, 'wrist')} style={{padding:'7px 10px'}}>WRIST</button>
+          <button type="button" className="btn-primary" onClick={() => hockey(selectedLane, 'slap')} style={{padding:'7px 10px'}}>SLAP</button>
+        </>}
+        <button type="button" className="btn-secondary" onClick={toggleFullscreen} style={{padding:'6px 9px',minHeight:34}}>{fullscreen?'EXIT':'⛶'}</button>
+        <select aria-label="CPU difficulty" value={difficulty} onChange={event=>setDifficulty(event.target.value)} style={{padding:'6px 8px',borderRadius:8,fontSize:11}}><option value="rookie">ROOKIE</option><option value="pro">PRO</option><option value="all-star">ALL-STAR</option></select>
+      </div>}
+      </div>
       <div style={{ marginTop: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '.75rem', color: 'var(--text-secondary)', marginBottom: '.35rem' }}>
           <span>ROUND PROGRESS</span>
@@ -318,70 +352,6 @@ export default function SportsMiniGame({ game }) {
                 </div>
               );
             })}
-          </div>
-        </div>
-      )}
-
-      {game === 'basketball' && !state.finished && (
-        <div style={{ marginTop: '1.5rem' }}>
-          <div role="img" aria-label="Basketball court and hoop" style={{ position: 'relative', height: '132px', maxWidth: '440px', margin: '0 auto 1rem', overflow: 'hidden', borderRadius: '14px', border: '2px solid rgba(255,255,255,.7)', background: 'linear-gradient(135deg, #a95e2e, #d18a4d 48%, #a95e2e)' }}>
-            <div style={{ position: 'absolute', inset: '12px', border: '2px solid rgba(255,255,255,.8)', borderRadius: '8px' }} />
-            <div style={{ position: 'absolute', left: '50%', top: '50%', width: '92px', height: '92px', border: '2px solid rgba(255,255,255,.8)', borderRadius: '50%', transform: 'translate(-50%, -50%)' }} />
-            <div style={{ position: 'absolute', right: '18%', top: '50%', width: '54px', height: '54px', border: '3px solid rgba(255,255,255,.9)', borderRadius: '50%', transform: 'translate(50%, -50%)' }} />
-            <div style={{ position: 'absolute', right: '18%', top: '50%', width: '34px', height: '5px', borderRadius: '5px', background: '#f97316', transform: 'translate(50%, -50%)' }} />
-            <span aria-hidden="true" style={{ position: 'absolute', left: '50%', top: '50%', fontSize: '2.5rem', transform: 'translate(-50%, -50%)', filter: 'drop-shadow(0 3px 2px rgba(0,0,0,.3))' }}>🏀</span>
-          </div>
-          <h3 style={{ textAlign: 'center' }}>Beat the defender, then shoot</h3><p style={{textAlign:'center',color:'var(--text-secondary)'}}>Create separation with a dribble move before releasing. Your speed and ball handling are tested against the defender.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:8}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>driveBasketball(d.id)}>DRIVE {d.label}</button>)}</div><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>defendBasketball(d.id)}>CONTEST {d.label}</button>)}</div>
-          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Time your shot when the marker enters the green zone. Two-pointers are safer; threes are worth more. The center lane adds a small accuracy bonus.</p>
-          <div aria-label={`Shot timing: ${meter} percent`} style={{ position: 'relative', height: '18px', borderRadius: '999px', background: 'linear-gradient(90deg, #b45309 0%, #b45309 30%, #16a34a 42%, #16a34a 58%, #b45309 70%, #b45309 100%)', margin: '0 auto 1rem', maxWidth: '520px', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${meter}%`, width: '4px', background: '#fff', boxShadow: '0 0 8px #fff', transform: 'translateX(-50%)' }} />
-          </div>
-          <p style={{ textAlign: 'center', fontSize: '.8rem', color: 'var(--text-secondary)', margin: '-.4rem 0 1rem' }}>RELEASE: {meter}% · GREEN WINDOW: 42–58%</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
-            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-secondary" onClick={() => shootBasketball('two', d.id)} style={{ minHeight: '64px' }}>{d.label}<br />2 PT</button>)}
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem', marginTop: '.6rem' }}>
-            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => shootBasketball('three', d.id)} style={{ minHeight: '64px' }}>{d.label}<br />3 PT</button>)}
-          </div>
-        </div>
-      )}
-
-      {game === 'baseball' && !state.finished && (
-        <div style={{ marginTop: '1.5rem' }}>
-          <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">⚾</div>
-          <h3 style={{ textAlign: 'center' }}>Read the pitch</h3>
-          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>The pitch is coming {state.pitchZone.toUpperCase()}. Choose that zone and swing for contact.</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
-            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => swing(d.id)} style={{ minHeight: '72px' }}>Swing<br />{d.label}</button>)}
-          </div>
-          <div aria-label={`Runners on base: first ${state.bases.first ? 'occupied' : 'empty'}, second ${state.bases.second ? 'occupied' : 'empty'}, third ${state.bases.third ? 'occupied' : 'empty'}`} style={{ display: 'flex', justifyContent: 'center', gap: '.6rem', marginTop: '1rem', flexWrap: 'wrap' }}>
-            {[['first', '1ST'], ['second', '2ND'], ['third', '3RD']].map(([base, label]) => <div key={base} style={{ minWidth: '76px', textAlign: 'center', padding: '.55rem', borderRadius: '9px', border: state.bases[base] ? '2px solid var(--accent-color)' : '1px solid rgba(127,127,127,.3)', background: state.bases[base] ? 'rgba(34,197,94,.14)' : 'rgba(127,127,127,.08)' }}><strong>{state.bases[base] ? '🏃' : '—'}</strong><div style={{ fontSize: '.7rem', marginTop: '.2rem' }}>{label}</div></div>)}
-          </div>
-          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', marginTop: '.75rem' }}>Pitches: {state.pitches}/12 · Hits: {state.hits} · Strikes: {state.strikes}</p>
-        </div>
-      )}
-
-      {game === 'soccer' && !state.finished && (
-        <div style={{ marginTop: '1.5rem' }}>
-          <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">🥅</div>
-          <h3 style={{ textAlign: 'center' }}>Build the attack · then finish</h3><p style={{textAlign:'center',color:'var(--text-secondary)'}}>Move the ball with a pass into space before choosing your penalty finish.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:8}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>soccerPass(d.id)}>PASS {d.label}</button>)}</div><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>soccerDefend(d.id)}>TACKLE {d.label}</button>)}</div>
-          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Five kicks. Read the keeper's early commitment and shoot for the opposite side.</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
-            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => penalty(d.id)} aria-label={`Shoot ${d.label.toLowerCase()}`} style={{ minHeight: '72px' }}>{d.label}<br />SHOOT</button>)}
-          </div>
-        </div>
-      )}
-
-      {game === 'hockey' && !state.finished && (
-        <div style={{ marginTop: '1.5rem' }}>
-          <div style={{ textAlign: 'center', fontSize: '4rem' }} aria-hidden="true">🏒</div>
-          <h3 style={{ textAlign: 'center' }}>Cycle possession · check · shoot</h3><p style={{textAlign:'center',color:'var(--text-secondary)'}}>Move the puck with a pass or win it back with a body check before shooting.</p><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>hockeyPass(d.id)}>PASS {d.label}</button>)}</div><div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,marginBottom:12}}>{DIRECTIONS.map(d=><button key={d.id} type='button' className='btn-secondary' onClick={()=>hockeyCheck(d.id)}>CHECK {d.label}</button>)}</div>
-          <p style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '.4rem 0 1rem' }}>Five attempts. Read the goalie's stance and aim away from the pressure. Wrist shots are quick; slap shots are powerful.</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem' }}>
-            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-secondary" onClick={() => hockey(d.id, 'wrist')} aria-label={`Wrist shot ${d.label.toLowerCase()}`} style={{ minHeight: '64px' }}>{d.label}<br />WRIST</button>)}
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '.6rem', marginTop: '.6rem' }}>
-            {DIRECTIONS.map(d => <button key={d.id} type="button" className="btn-primary" onClick={() => hockey(d.id, 'slap')} aria-label={`Slap shot ${d.label.toLowerCase()}`} style={{ minHeight: '64px' }}>{d.label}<br />SLAP</button>)}
           </div>
         </div>
       )}
