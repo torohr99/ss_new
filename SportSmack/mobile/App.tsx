@@ -3,7 +3,7 @@ import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable,
   SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View
 } from 'react-native';
-import { API_BASE_URL, CurrentUser, restoreSession, signIn, signOut } from './src/api';
+import { API_BASE_URL, CurrentUser, DeviceSession, getCurrentSessionId, listDeviceSessions, restoreSession, revokeDeviceSession, signIn, signOut } from './src/api';
 
 type AuthState = 'restoring' | 'signedOut' | 'signedIn';
 
@@ -14,11 +14,13 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [sessions, setSessions] = useState<DeviceSession[]>([]);
 
   useEffect(() => {
     let active = true;
-    restoreSession().then(current => {
-      if (active) { setUser(current); setAuthState('signedIn'); }
+    restoreSession().then(async current => {
+      const activeSessions = await listDeviceSessions();
+      if (active) { setUser(current); setSessions(activeSessions); setAuthState('signedIn'); }
     }).catch(() => { if (active) setAuthState('signedOut'); });
     return () => { active = false; };
   }, []);
@@ -28,7 +30,7 @@ export default function App() {
     setBusy(true); setMessage('');
     try {
       const current = await signIn(email, password);
-      setUser(current); setPassword(''); setAuthState('signedIn');
+      setUser(current); setPassword(''); setSessions(await listDeviceSessions()); setAuthState('signedIn');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Unable to sign in.');
     } finally { setBusy(false); }
@@ -36,8 +38,22 @@ export default function App() {
 
   const handleSignOut = async () => {
     setBusy(true);
-    try { await signOut(); setUser(null); setAuthState('signedOut'); }
+    try { await signOut(); setUser(null); setSessions([]); setAuthState('signedOut'); }
     finally { setBusy(false); }
+  };
+
+  const handleRevokeSession = async (sessionId: string) => {
+    setBusy(true);
+    try {
+      await revokeDeviceSession(sessionId);
+      if (sessionId === getCurrentSessionId()) {
+        setUser(null); setSessions([]); setAuthState('signedOut');
+      } else {
+        setSessions(await listDeviceSessions());
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to revoke device session.');
+    } finally { setBusy(false); }
   };
 
   return (
@@ -71,6 +87,19 @@ export default function App() {
               <Text style={styles.cardEyebrow}>SIGNED IN</Text><Text style={styles.cardTitle}>Welcome, {user?.username}</Text>
               <Text style={styles.statusDetail}>{user?.email}</Text>
               <Text style={styles.helper}>Your session uses a 10-minute access token and a rotating refresh token stored only in iOS Keychain / Android Keystore-backed SecureStore.</Text>
+              <Text style={styles.sessionsTitle}>Active devices</Text>
+              {sessions.map(session => (
+                <View key={session.id} style={styles.sessionRow}>
+                  <View style={styles.sessionCopy}>
+                    <Text style={styles.sessionName}>{session.deviceName}{session.id === getCurrentSessionId() ? ' · This device' : ''}</Text>
+                    <Text style={styles.sessionMeta}>Last active {new Date(session.lastUsedAt).toLocaleString()}</Text>
+                  </View>
+                  <Pressable accessibilityRole="button" disabled={busy} onPress={() => void handleRevokeSession(session.id)} style={styles.revokeButton}>
+                    <Text style={styles.revokeText}>Revoke</Text>
+                  </Pressable>
+                </View>
+              ))}
+              {message ? <Text accessibilityRole="alert" style={styles.error}>{message}</Text> : null}
               <Pressable accessibilityRole="button" disabled={busy} onPress={() => void handleSignOut()} style={[styles.secondaryButton, busy && styles.disabled]}><Text style={styles.secondaryButtonText}>Sign out of this device</Text></Pressable>
             </View>
           )}
@@ -103,6 +132,13 @@ const styles = StyleSheet.create({
   input: { backgroundColor: '#0b1423', borderColor: '#344967', borderWidth: 1, borderRadius: 10, color: '#fff', paddingHorizontal: 13, paddingVertical: 13, marginTop: 10, fontSize: 15 },
   primaryButton: { backgroundColor: '#2563eb', borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingVertical: 14, marginTop: 14, minHeight: 48 },
   primaryButtonText: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  sessionsTitle: { color: '#d7e5ff', fontSize: 14, fontWeight: '800', marginTop: 18, marginBottom: 6 },
+  sessionRow: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#24344f', paddingVertical: 10 },
+  sessionCopy: { flex: 1 },
+  sessionName: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  sessionMeta: { color: '#8fa2bf', fontSize: 10, marginTop: 3 },
+  revokeButton: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: '#7f3346' },
+  revokeText: { color: '#fda4af', fontSize: 11, fontWeight: '700' },
   secondaryButton: { borderColor: '#3a5278', borderWidth: 1, borderRadius: 10, alignItems: 'center', paddingVertical: 12, marginTop: 15 },
   secondaryButtonText: { color: '#d7e5ff', fontWeight: '700', fontSize: 13 },
   disabled: { opacity: 0.55 }, error: { color: '#fda4af', fontSize: 12, marginTop: 10 },
