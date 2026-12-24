@@ -74,6 +74,7 @@ router.post('/login', async (req, res) => {
 
     return res.json({
       user: publicUser(user),
+      sessionId: session.id,
       accessToken: createAccessToken(user, session.id),
       accessTokenExpiresIn: 600,
       refreshToken
@@ -146,6 +147,7 @@ router.post('/refresh', async (req, res) => {
     }
 
     return res.json({
+      sessionId: session.id,
       accessToken: createAccessToken(session.user, session.id),
       accessTokenExpiresIn: 600,
       refreshToken: nextRefreshToken
