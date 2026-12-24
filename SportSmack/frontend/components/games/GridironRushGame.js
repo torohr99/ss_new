@@ -301,7 +301,14 @@ export default function GridironRushGame() {
       event.currentTarget.setPointerCapture?.(event.pointerId);
       return;
     }
-    if (playPhase === 'ready') snap(playType === 'run' ? runLaneInput : 'middle');
+    if (playPhase === 'ready') {
+      if (playType === 'pass') {
+        const rect = event.currentTarget.getBoundingClientRect();
+        pointerStartRef.current = { x: event.clientX, y: event.clientY, rect };
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+      }
+      snap(playType === 'run' ? runLaneInput : 'middle');
+    }
   };
   const onFieldPointerMove = event => {
     if (!pointerStartRef.current) return;
@@ -310,10 +317,12 @@ export default function GridironRushGame() {
   };
   const onFieldPointerUp = event => {
     if (!pointerStartRef.current) return;
-    const { rect } = pointerStartRef.current;
+    const { rect, x: startX, y: startY } = pointerStartRef.current;
     pointerStartRef.current = null;
+    const dragDistance = Math.hypot(event.clientX - startX, event.clientY - startY);
     const point = { x: ((event.clientX - rect.left) / rect.width) * 100, y: ((event.clientY - rect.top) / rect.height) * 100 };
     setAimPoint(null);
+    if (dragDistance < 12 || playPhase !== 'routes') return;
     const nearest = receivers.map(receiver => ({ receiver, end: routeDestination(receiver, animationRoutes) })).sort((a,b) => Math.hypot(a.end.x-point.x,a.end.y-point.y)-Math.hypot(b.end.x-point.x,b.end.y-point.y))[0];
     if (nearest) { setTarget(nearest.receiver.id); throwToReceiver(nearest.receiver.id); }
   };
