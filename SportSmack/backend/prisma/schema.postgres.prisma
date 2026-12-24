@@ -567,7 +567,7 @@ model MobileSession {
   userId                   Int
   deviceName               String    @db.VarChar(80)
   refreshTokenHash         String    @unique @db.Char(64)
-  previousRefreshTokenHash String?   @db.Char(64)
+  usedRefreshTokenHashes   String[]  @default([])
   expiresAt                DateTime
   revokedAt                DateTime?
   lastUsedAt               DateTime  @default(now())
