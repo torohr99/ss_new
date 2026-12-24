@@ -4,64 +4,70 @@
 
 Move persistent progress from browser-only storage into the existing authenticated SportSmack API and PostgreSQL. Do not create a separate game backend, database, Redis persistence layer, or always-on simulation server.
 
-## Phase 28.1 — Durable save foundation (implemented)
+## Phase 28.1 — Durable save foundation
 
-- Add one compact PostgreSQL JSONB snapshot per user/game/save slot.
-- Enforce owner scope in every query using the authenticated user ID.
-- Use monotonically increasing revisions and compare-and-swap writes to prevent silent cross-tab/device overwrites.
-- Bound snapshots to 64 KiB and three active slots per game per user.
-- Support archive rather than destructive delete.
-- Version each save payload so game engines can migrate old state safely.
-- Keep PostgreSQL authoritative; Redis is not the durable save store.
-- Validate game-specific payload shapes on the API; serialize slot creation to prevent concurrent requests exceeding the slot cap.
-- Reuse an archived slot safely by reactivating it with a higher revision.
-- Cover authentication, owner isolation, concurrency conflicts, payload validation, size, slot limits, archive/reactivation, and athlete merge behavior with automated tests.
+**Implemented and deployed to staging.**
+
+- PostgreSQL JSONB save snapshots keyed by authenticated user, game, and slot.
+- Authenticated list/load/save/archive endpoints.
+- Ownership scope in every query.
+- 64 KiB payload cap, three active slots per game, schema-version bounds, and revision compare-and-swap.
+- Serializable slot creation and safe archive/reactivation so concurrent slot creation cannot exceed the cap.
+- Game-specific payload shape validation.
+- Automated tests for authentication, ownership, revision conflicts, invalid payloads, size, slot limits, archive/reactivation, and athlete merge behavior.
 
 API:
-- `GET /api/games/saves/:gameKey` — list active saves for the signed-in user.
+- `GET /api/games/saves/:gameKey` — list active saves.
 - `GET /api/games/saves/:gameKey/:slotKey` — load one save.
-- `PUT /api/games/saves/:gameKey/:slotKey` — create/update with `expectedRevision`, `schemaVersion`, and a JSON `state`.
-- `DELETE /api/games/saves/:gameKey/:slotKey` — archive the user's save.
+- `PUT /api/games/saves/:gameKey/:slotKey` — create/update with `expectedRevision`, `schemaVersion`, and JSON `state`.
+- `DELETE /api/games/saves/:gameKey/:slotKey` — archive the save.
 
 Allowed game keys: football-franchise, gridiron-rush, basketball, baseball, soccer, hockey, trivia.
 
-The migration is additive and must be applied to staging by the existing reviewed deployment/migration workflow. Do not run it manually against production.
+## Phase 28.2 — Client migration and resume
 
-## Phase 28.2 — Client migration and cross-device resume (implemented)
+**Implemented for the existing web games; staging acceptance remains.**
 
-- Migrate Football Franchise localStorage progress to account saves after authentication.
-- Preserve guest/local play when signed out; never discard a local save if cloud sync is unavailable.
-- On first sign-in, initialize the cloud save from existing local progress when no cloud save exists; merge athlete upgrades by keeping the higher value when both local and cloud progress exist.
-- Use the cloud revision as the cross-device concurrency authority and expose a clear conflict state when another device has advanced the revision.
-- Debounce writes and save at meaningful checkpoints; never save animation frames or every control input.
-- Extend the same save adapter to Gridiron Rush player development/best score and each mini-game athlete roster/personal best.
-- Keep short-lived arcade match state local unless the game has a meaningful career, unlock, or progression to resume.
+- Football Franchise syncs career snapshots to the account after sign-in.
+- Gridiron Rush syncs player development and best score.
+- Basketball, baseball, soccer, hockey, and Sports IQ sync athlete rosters/personal bests.
+- Guest/local play remains available when signed out.
+- Cloud writes are debounced and revision-checked; no per-frame/per-input saves.
+- Athlete merges retain the higher local/cloud progress values.
+- Football Franchise now preserves the prior local snapshot under `sportsmack-football-career-recovery-v2` before replacing it with a cloud snapshot, so a local copy is recoverable if cloud progress was unexpectedly older.
+- Cloud failures and unsupported newer schemas leave local progress intact.
 
-## Phase 28.3 — Progression integrity and lifecycle (partially implemented; remaining work tracked)
+## Phase 28.3 — Integrity and lifecycle
 
-- [x] Validate core game-specific save payload shape and bounds on the server.
-- [ ] Validate all game-specific invariants and allowed career transitions on the server.
-- Make reward-bearing operations idempotent; do not trust client-submitted competitive scores or XP.
-- Add save migration functions for old schema versions and recovery/export UX.
-- [x] Configure the PostgreSQL foreign key to cascade private saves when an account is deleted.
-- [ ] Exercise this cascade through the account-deletion integration workflow with a disposable signed-in account.
-- Add bounded save metadata/history only if beta usage proves it is needed.
+**Core safeguards implemented; remaining acceptance is intentionally narrow.**
 
-## Scale guardrails
+- [x] Validate supported game-specific save shapes and bounds on the server.
+- [x] Serialize slot creation and enforce revision compare-and-swap.
+- [x] Archive/reactivate slots without silently resetting revision history.
+- [x] Configure PostgreSQL foreign-key cascade for private saves when an account is deleted.
+- [x] Add disposable-PostgreSQL integration test for account-deletion cascade.
+- [x] Add automated tests for Football Franchise team/schedule invariants and roster/score bounds for Gridiron Rush and mini-game progression.
+- [ ] Exercise two disposable signed-in accounts against staging to confirm cross-account list/read/update/archive isolation end-to-end.
+- [ ] Verify same-account second-browser resume and stale-revision conflict UX in the staging UI.
+- [ ] Verify the local recovery copy can be restored by the user if needed.
+- [ ] Decide whether competitive rewards/XP are needed for the existing games; if they are, implement idempotent server-authoritative award endpoints separately. Client-submitted scores/XP must not be trusted.
+- [ ] Add explicit version-to-version save migration only when a new schema version is introduced; current schema-version bounds and safe fallback are in place.
 
-- One compact snapshot per save slot; no row per play or animation frame.
-- Target 64 KiB maximum payload and three active slots per game initially.
-- Save at completed game/week/season boundaries, explicit checkpoints, and deliberate progression actions.
-- Monitor save reads/writes, bytes, p95 latency, conflicts, DB connection use, and errors.
-- Keep database connection use bounded across API replicas; do not cache authoritative save writes in Redis.
-- Load-test saves as part of mixed social/chat/fantasy traffic.
+## Staging deployment evidence
+
+- PR #208 merged to `staging` (merge commit `aa9d48a51a859ea6edd636ac94d30475e570763b`).
+- Follow-up Phase 28 hardening commit `84851c8695625651ce0fec35c81570a7055382f7` added serialized slot lifecycle, schema validation, athlete merge protection, and the account-deletion cascade test.
+- The first follow-up staging smoke run failed before contacting the staging API because the backend dependency audit found an Axios advisory (1.21.1). The staging branch was subsequently updated to Axios 1.22.0.
+- Latest staging API deployment is SUCCESS on commit `86eca2cf2a5c02b5ff5789d11b19ea7ac292ec4c`. The Railway API service's configured pre-deploy command is `npx prisma migrate deploy --schema prisma/schema.postgres.prisma`; that deployment's successful completion is evidence the additive GameSave migration was applied in staging.
+- Staging smoke run `51652698708` passed all steps: zero production dependency vulnerabilities, backend security/dependency smoke, and staging frontend reachability.
+- CI on PR #208 passed the original game-save API tests and disposable PostgreSQL migration validation. The follow-up cascade and additional invariant tests are being rerun in the Phase 28 staging acceptance PR.
 
 ## Rollout and safety
 
-1. Merge code after CI and frontend/backend tests pass.
-2. Apply additive migration to staging through the existing migration workflow.
-3. Verify signed-in user A cannot enumerate, read, overwrite, or archive user B's save.
-4. Test same-account multi-tab conflicts and reload behavior.
-5. Test account deletion against a disposable account.
-6. Cloud saves remain signed-in-only; guest play retains browser-local progress.
-7. Do not deploy to production or run production migrations without explicit approval.
+- Keep cloud saves signed-in-only; guest play remains browser-local.
+- PostgreSQL is authoritative; do not use Redis for durable save writes.
+- Keep the 64 KiB / three-active-slot bounds until beta measurements justify changes.
+- Save at checkpoints, not per animation frame or input.
+- No production migration, production deployment, production data change, or production load test is included or authorized by this phase.
+- Never inspect Railway variable/secret values.
+- This work persists progress for existing games; it does not add new arcade/gameplay features to the initial mobile app or scale scope.
