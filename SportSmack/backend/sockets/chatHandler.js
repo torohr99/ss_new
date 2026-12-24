@@ -149,6 +149,7 @@ function parseCookies(cookieHeader) {
 module.exports = function(io) {
   // Middleware to authenticate socket
   io.use(async (socket, next) => {
+    socket.data = socket.data || {};
     try {
       const cookies = parseCookies(socket.handshake.headers.cookie);
       let token = cookies.smack_auth;
@@ -207,6 +208,7 @@ module.exports = function(io) {
   });
 
   io.on('connection', (socket) => {
+    socket.data = socket.data || {};
     if (socket.data.mobileAccessExpiresAt) {
       const remaining = Math.max(0, socket.data.mobileAccessExpiresAt - Date.now());
       const expiryTimer = setTimeout(() => socket.disconnect(true), remaining);
