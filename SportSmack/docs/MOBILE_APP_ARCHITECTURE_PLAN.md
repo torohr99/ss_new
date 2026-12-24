@@ -1,75 +1,73 @@
-# SportSmack Mobile App — Architecture and Feature-Parity Plan
+# SportSmack mobile app — shared-platform implementation plan
 
-**Status:** Planning opened 2026-12-24  
+**Scope:** Mirror the current website's production features: identity/profile, friends, social posts/comments/reactions/media, followed teams, scores, schedules, sports news, Game Hubs/chat, fantasy football, bracket challenges, notifications, moderation, settings, and account lifecycle. **Exclude the new arcade/gameplay feature from the initial mobile app.**
+
 **Tracking:** [Issue #213](https://github.com/torohr99/ss_new/issues/213)
 
-## Product goal
+## Existing backend capabilities to reuse
 
-Deliver a first-party iOS and Android SportSmack app with the same account, content, leagues, chat, and game progress as the website. The web and mobile clients must use one authoritative backend and one set of business rules.
+The website already has a Node/Express API, PostgreSQL/Prisma data model, Redis, Socket.IO with Redis adapter, and Cloudflare media Worker. It uses a signed JWT stored in the HttpOnly `smack_auth` cookie for web authentication. Socket.IO uses WebSocket-only transport and Redis adapter across API replicas.
 
-## Recommended technical direction
+Do not build a second backend, user store, permissions system, or fantasy/social business logic.
 
-Run a short proof-of-concept using **Expo + React Native + TypeScript**. This is a recommendation to validate, not a decision to port the website wholesale. A WebView-only wrapper is not the target.
+## Key mobile architecture decision: authentication
 
-- Keep the existing Node API, PostgreSQL, Redis, Worker, Socket.IO, and media pipeline as the system of record.
-- Build mobile screens as a separate React Native client.
-- Extract/share pure TypeScript API clients, request/response schemas, domain types, validation, feature rules, and Socket.IO event contracts where doing so does not couple the app to Next.js UI code.
-- Preserve the current web app as a first-class client.
-- Use platform secure storage for refresh/session credentials; never put long-lived secrets in ordinary app storage.
-- Support push notifications, universal/app links, upload retries, background/foreground transitions, and realtime reconnection.
-- Do not create a second user database or duplicate authorization/business logic.
+The existing web auth middleware reads `req.cookies.smack_auth`; the JWT itself is HttpOnly in the browser. A native app cannot assume browser cookie behavior or share browser cookies with its secure storage.
 
-## Stage 0 — Architecture spike
+Before building broad screens, the Stage 0 spike must decide and prove a safe native session mechanism:
+- Preferred: native app exchanges credentials for a short-lived, revocable device session/token with rotation/revocation, stored using iOS Keychain / Android Keystore-backed secure storage.
+- Alternative only if validated: a cookie jar implementation that safely retains HttpOnly cookies and correctly supports Axios/fetch and Socket.IO in React Native.
+- Never put a long-lived JWT or refresh credential in AsyncStorage, ordinary local storage, logs, deep links, or crash reports.
+- Keep web cookie authentication unchanged.
+- Add explicit mobile client identification, rate limits, CSRF/origin review, session listing/revocation, logout, and account-deletion behavior as required by the selected design.
+- Do not implement a token endpoint until its threat model, token lifetime/rotation, revocation, and tests are agreed in code review.
 
-Before broad implementation, prove these end-to-end against staging:
-1. Sign in and safely persist/refresh the session using the backend's supported auth model.
-2. Make an authenticated API read and write.
-3. Connect to a Socket.IO Game Hub, receive an event, reconnect, and rejoin the correct room.
-4. Upload a test image through the existing media authorization flow.
-5. Open a deep link to a team, post, game, and league.
-6. Confirm account deletion and shared-league ownership rules remain backend-enforced.
+## Stage 0 — Native-client proof
 
-The first deliverable is a decision record: Expo/React Native viability, auth adaptation required, API gaps, shared-package candidates, and a mobile feature-parity matrix.
+Create a minimal Expo/React Native TypeScript app in a separate `SportSmack/mobile` workspace and prove against staging:
+1. Build and launch on iOS simulator/device and Android emulator/device.
+2. Complete native sign-in and secure session persistence/refresh.
+3. Fetch authenticated `/api/users/me` or equivalent and render current profile.
+4. Perform one safe staging-only write with a disposable test account.
+5. Connect to a Game Hub Socket.IO room, receive an event, disconnect/reconnect, and rejoin.
+6. Upload a staging test image through the existing media Worker authorization flow.
+7. Confirm logout/session revocation and account deletion behavior.
+8. Confirm the web browser cookie flow is unchanged.
+
+Exit with a documented auth decision, API gaps, shared TypeScript package candidates, platform build steps, and a web-to-mobile feature parity matrix.
 
 ## Stage 1 — Mobile foundation
 
-- App shell, navigation, theme/design tokens, accessibility foundations.
-- Typed API client, auth/session lifecycle, secure storage, error and offline states.
-- Deep links, app configuration, environment separation, build/signing, CI.
-- Staging builds for iOS and Android.
+- App shell, navigation, design tokens, accessibility and responsive layouts.
+- Typed API client and shared request/response/domain contracts.
+- Secure session lifecycle, deep links, offline/error states, upload retry and background/foreground behavior.
+- iOS/Android build pipelines and staging environments.
 
-## Stage 2 — Core community and sports parity
+## Stage 2 — Social and sports parity
 
-- Registration, sign-in, profile, friends, account settings.
-- Social feed, posts, comments, reactions, image/video uploads.
-- Followed teams, Live Scores, news, schedules, team colors and team pages.
-- Game Hubs, realtime chat, moderation notices, report/block flows.
-- Notifications and notification preferences.
+- Sign-up, sign-in, profile, friends, settings and privacy.
+- Social feed, posts, comments, likes, media and moderation/report flows.
+- Followed teams, Live Scores, news, schedules, team pages and colors.
+- Game Hubs, realtime chat, reconnect/history, moderation notices.
+- Notification preferences and push notifications.
 
 ## Stage 3 — Fantasy and bracket parity
 
-- League discovery, creation, invitations, membership and permissions.
-- Rosters, drafts, transactions, scoring and standings.
+- Fantasy leagues, invitations, membership, drafts, rosters, transactions, scoring and standings.
 - Bracket challenges and picks.
-- Shared-league owner transfer and account-deletion parity.
+- Shared league owner-transfer rules and account deletion safeguards.
 
-## Stage 4 — Games parity
-
-- Mobile-first touch controls; do not assume desktop drag/hover patterns translate.
-- Persistent game progress and resume across sessions/devices.
-- Reconnect and idempotent save behavior.
-- Performance, accessibility, haptics and orientation testing as appropriate.
-
-## Stage 5 — Beta and release
+## Stage 4 — Beta and release
 
 - Feature parity and end-to-end acceptance matrix.
 - TestFlight and Google Play internal testing.
-- Crash diagnostics and performance monitoring with a privacy review; no advertising/behavioral tracking by default.
-- Store privacy disclosures, age/content ratings, account deletion, support and release/rollback procedures.
+- Push notifications, deep links, accessibility, performance, crash diagnostics and privacy review.
+- Store privacy disclosures, account deletion, support and rollback/release procedures.
 
-## Mobile non-goals for the first spike
+## Non-goals for initial app
 
-- Rewriting or replacing the backend.
-- A second data store for core product state.
-- A WebView wrapper marketed as a native app.
-- Releasing before auth, privacy, account deletion, realtime, and data ownership tests pass.
+- Arcade/gameplay screens and game-engine porting.
+- A second backend or duplicate business logic.
+- A WebView-only wrapper.
+- Advertising or behavioral tracking by default.
+- Production rollout before staging auth, realtime, media, privacy and lifecycle acceptance.
