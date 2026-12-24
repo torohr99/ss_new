@@ -241,8 +241,35 @@ export default function GridironRushGame() {
     setTarget(receiverId);
     setAnimationTarget(receiverId);
     setAnimationType('pass');
-    setPlayPhase('result');
-    finishPlay(next);
+    if (next.status !== 'touchdown' && next.yardLine > game.yardLine) {
+      setPlayPhase('running');
+      setRunLaneInput('middle');
+      runLaneRef.current = 'middle';
+      runBoostRef.current = false;
+      runDiveRef.current = false;
+      setPlayFrame(0);
+      setPlayAnimation(true);
+      setLastPlay(`COMPLETE! ${receiver.name} has the ball. Use ← / → or A / D to run after the catch; ↑ bursts forward and ↓ dives.`);
+      let catchFrame = 0;
+      const catchTimer = window.setInterval(() => {
+        catchFrame += 1;
+        setPlayFrame(catchFrame);
+        if (catchFrame >= 18) window.clearInterval(catchTimer);
+      }, 100);
+      window.setTimeout(() => {
+        const extraYards = runLaneRef.current === 'left' || runLaneRef.current === 'right' ? 2 : 0;
+        const bonus = (runBoostRef.current ? 2 : 0) + (runDiveRef.current ? 1 : 0) + extraYards;
+        const finalYardLine = Math.min(100, next.yardLine + bonus);
+        const scored = finalYardLine >= 100;
+        const finalNext = { ...next, yardLine: finalYardLine, yardsToGo: scored ? 0 : Math.max(1, next.yardsToGo - bonus), score: next.score + (scored ? 7 : 0), status: scored ? 'touchdown' : next.status, message: scored ? `TOUCHDOWN! ${receiver.name} broke free after the catch.` : bonus ? `Complete to ${receiver.name}; you added ${bonus} yards after the catch.` : next.message };
+        runBoostRef.current = false;
+        runDiveRef.current = false;
+        finishPlay(finalNext);
+      }, 1900);
+    } else {
+      setPlayPhase('result');
+      finishPlay(next);
+    }
     setOffensePlayers(current => awardAthleteExperience(current, receiverId, 24));
     setOffensePlayers(current => awardAthleteExperience(current, 'QB', 12));
     setOffensePlayers(current => current.map(player => ['LT','LG','C','RG','RT'].includes(player.id) ? awardAthleteExperience([player], player.id, 5)[0] : player));
