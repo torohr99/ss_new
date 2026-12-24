@@ -3,7 +3,8 @@ import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable,
   SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View
 } from 'react-native';
-import { API_BASE_URL, CurrentUser, DeviceSession, getCurrentSessionId, listDeviceSessions, restoreSession, revokeDeviceSession, signIn, signOut } from './src/api';
+import { API_BASE_URL, getCurrentSessionId, listDeviceSessions, restoreSession, revokeDeviceSession, signIn, signOut } from './src/api';
+import type { CurrentUser, DeviceSession } from './src/api';
 
 type AuthState = 'restoring' | 'signedOut' | 'signedIn';
 
