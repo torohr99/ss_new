@@ -107,7 +107,7 @@ export default function SportsMiniGame({ game }) {
   const cloudQueue = useRef(Promise.resolve());
   const [state, setState] = useState(() => ({ ...INITIAL[game], ...(['baseball', 'soccer', 'hockey'].includes(game) ? { [game === 'baseball' ? 'pitchZone' : 'keeperDirection']: randomLane() } : {}) }));
   const [lastTrivia, setLastTrivia] = useState(null);
-  const [questionSet, setQuestionSet] = useState(() => TRIVIA.slice(0, 10));
+  const [questionSet, setQuestionSet] = useState(() => shuffleTrivia());
   const [meter, setMeter] = useState(0);
   const resultValue = game === 'basketball' || game === 'trivia' ? state.score : game === 'baseball' ? state.runs : state.goals;
   const [bestResult, setBestResult] = useState(0);
@@ -120,6 +120,7 @@ export default function SportsMiniGame({ game }) {
   const [fullscreen, setFullscreen] = useState(false);
   const [selectedLane, setSelectedLane] = useState('middle');
   const [playAnimating, setPlayAnimating] = useState(false);
+  const hasRenderedGameStateRef = useRef(false);
   const gameRef = useRef(null);
   const athlete = roster.find(player => player.id === athleteId) || roster[0];
   const rewardAthlete = points => setRoster(current => awardAthleteExperience(current, athlete?.id, points));
@@ -175,7 +176,12 @@ export default function SportsMiniGame({ game }) {
     }, 900);
     return () => window.clearTimeout(timer);
   }, [game, roster, bestResult, user?.id]);
-  useEffect(() => { setPlayAnimating(true); const timer = window.setTimeout(() => setPlayAnimating(false), 900); return () => window.clearTimeout(timer); }, [state]);
+  useEffect(() => {
+    if (!hasRenderedGameStateRef.current) { hasRenderedGameStateRef.current = true; return undefined; }
+    setPlayAnimating(true);
+    const timer = window.setTimeout(() => setPlayAnimating(false), 900);
+    return () => window.clearTimeout(timer);
+  }, [state]);
   useEffect(() => { const onFullscreenChange = () => setFullscreen(Boolean(document.fullscreenElement)); document.addEventListener('fullscreenchange', onFullscreenChange); return () => document.removeEventListener('fullscreenchange', onFullscreenChange); }, []);
   const toggleFullscreen = async () => { if (!gameRef.current) return; try { if (document.fullscreenElement) await document.exitFullscreen(); else await gameRef.current.requestFullscreen(); } catch { setCpuMessage('Fullscreen is unavailable in this browser.'); } };
   useEffect(() => { if (game === 'trivia') setQuestionSet(shuffleTrivia()); }, [game]);
