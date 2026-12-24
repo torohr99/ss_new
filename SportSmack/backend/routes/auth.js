@@ -870,6 +870,12 @@ router.post(
         });
       }
 
+      // Password reset invalidates every native device refresh session.
+      await prisma.mobileSession.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: now }
+      });
+
       return res.json({
         success: true,
         message: 'Your password has been reset successfully.'

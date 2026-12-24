@@ -149,11 +149,12 @@ function parseCookies(cookieHeader) {
 module.exports = function(io) {
   // Middleware to authenticate socket
   io.use(async (socket, next) => {
+    socket.data = socket.data || {};
     try {
       const cookies = parseCookies(socket.handshake.headers.cookie);
       let token = cookies.smack_auth;
-      
-      // Fallback: Check explicit token passed in socket.auth
+      const nativeAccessToken = socket.handshake.auth?.accessToken;
+      if (!token && typeof nativeAccessToken === 'string') token = nativeAccessToken;
       
       if (!token) {
         return next(new Error('Authentication error'));
@@ -168,6 +169,21 @@ module.exports = function(io) {
       }
       
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      if (nativeAccessToken && decoded.typ !== 'mobile_access') {
+        return next(new Error('Authentication error'));
+      }
+      if (decoded.typ === 'mobile_access') {
+        const activeSession = await prisma.mobileSession.findFirst({
+          where: {
+            id: decoded.sid,
+            userId: decoded.id,
+            revokedAt: null,
+            expiresAt: { gt: new Date() }
+          }
+        });
+        if (!activeSession) return next(new Error('Authentication error'));
+        socket.data.mobileAccessExpiresAt = decoded.exp * 1000;
+      }
       const user = await prisma.user.findUnique({
         where: {
           id: decoded.id
@@ -192,6 +208,13 @@ module.exports = function(io) {
   });
 
   io.on('connection', (socket) => {
+    socket.data = socket.data || {};
+    if (socket.data.mobileAccessExpiresAt) {
+      const remaining = Math.max(0, socket.data.mobileAccessExpiresAt - Date.now());
+      const expiryTimer = setTimeout(() => socket.disconnect(true), remaining);
+      expiryTimer.unref?.();
+      socket.once('disconnect', () => clearTimeout(expiryTimer));
+    }
     const socketRate = {
       messages: [],
       polls: [],

@@ -51,6 +51,9 @@ function matchesWhere(user, where) {
 }
 
 const prismaMock = {
+  mobileSession: {
+    async updateMany() { return { count: 0 }; }
+  },
   user: {
     async findFirst({ where }) {
       return users.find(user => matchesWhere(user, where)) || null;

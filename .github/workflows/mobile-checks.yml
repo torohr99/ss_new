@@ -1,0 +1,32 @@
+name: SportSmack Mobile Checks
+
+on:
+  pull_request:
+    paths:
+      - "SportSmack/mobile/**"
+      - ".github/workflows/mobile-checks.yml"
+  push:
+    branches: [main, staging]
+    paths:
+      - "SportSmack/mobile/**"
+      - ".github/workflows/mobile-checks.yml"
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: SportSmack/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Validate Expo dependency compatibility
+        run: npx expo install --check
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Export native bundles
+        run: npx expo export --platform ios --platform android

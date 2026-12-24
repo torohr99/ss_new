@@ -704,6 +704,13 @@ router.put('/me', async (req, res) => {
       select: { id: true, username: true, email: true, profile_pic: true, postPrivacy: true }
     });
 
+    if (password) {
+      await prisma.mobileSession.updateMany({
+        where: { userId: req.user.id, revokedAt: null },
+        data: { revokedAt: new Date() }
+      });
+    }
+
     res.json(updatedUser);
   } catch (error) {
     logger.error({ error: safeErrorMetadata(error) }, "User route operation failed");

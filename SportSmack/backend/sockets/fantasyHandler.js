@@ -10,6 +10,7 @@ const DRAFT_ROUNDS = 15;
 
 function setupFantasySockets(io) {
   io.use(async (socket, next) => {
+    socket.data = socket.data || {};
     try {
       if (socket.user) {
         return next();
@@ -31,11 +32,12 @@ function setupFantasySockets(io) {
 
       // Fallback: Check explicit token passed in socket.auth
       // (used by new Bearer auth)
-      if (
-        !token &&
-        socket.handshake.auth &&
-        socket.handshake.auth.token
-      ) {
+      const nativeAccessToken = socket.handshake.auth?.accessToken;
+      if (!token && typeof nativeAccessToken === 'string') {
+        token = nativeAccessToken;
+      }
+      // Preserve the pre-existing explicit token handshake for legacy clients.
+      if (!token && typeof socket.handshake.auth?.token === 'string') {
         token = socket.handshake.auth.token;
       }
 
@@ -59,6 +61,21 @@ function setupFantasySockets(io) {
         token,
         process.env.JWT_SECRET
       );
+      if (nativeAccessToken && decoded.typ !== 'mobile_access') {
+        return next(new Error('Authentication error'));
+      }
+      if (decoded.typ === 'mobile_access') {
+        const activeSession = await prisma.mobileSession.findFirst({
+          where: {
+            id: decoded.sid,
+            userId: decoded.id,
+            revokedAt: null,
+            expiresAt: { gt: new Date() }
+          }
+        });
+        if (!activeSession) return next(new Error('Authentication error'));
+        socket.data.mobileAccessExpiresAt = decoded.exp * 1000;
+      }
 
       const user = await prisma.user.findUnique({
         where: {
@@ -83,6 +100,13 @@ function setupFantasySockets(io) {
   });
 
   io.on('connection', (socket) => {
+    socket.data = socket.data || {};
+    if (socket.data.mobileAccessExpiresAt) {
+      const remaining = Math.max(0, socket.data.mobileAccessExpiresAt - Date.now());
+      const expiryTimer = setTimeout(() => socket.disconnect(true), remaining);
+      expiryTimer.unref?.();
+      socket.once('disconnect', () => clearTimeout(expiryTimer));
+    }
 
     // ---------------------------------------------------------
     // Helper: Process bot turn
