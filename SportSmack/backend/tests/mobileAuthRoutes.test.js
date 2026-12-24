@@ -145,3 +145,22 @@ test('unverified accounts cannot create a native session', async () => {
   assert.equal(response.status, 403);
   assert.equal(sessions.length, 0);
 });
+
+test('device session listing and revocation are scoped to the authenticated account', async () => {
+  const login = await post('/api/mobile-auth/login', { email: 'mobile@example.com', password: 'correct-horse-battery' });
+  const body = await login.json();
+  const listed = await fetch(baseUrl + '/api/mobile-auth/sessions', {
+    headers: { Authorization: 'Bearer ' + body.accessToken }
+  });
+  assert.equal(listed.status, 200);
+  const devices = await listed.json();
+  assert.equal(devices.length, 1);
+  assert.equal(devices[0].deviceName, 'Mobile device');
+
+  const revoked = await fetch(baseUrl + '/api/mobile-auth/sessions/' + devices[0].id, {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer ' + body.accessToken }
+  });
+  assert.equal(revoked.status, 200);
+  assert.ok(sessions[0].revokedAt instanceof Date);
+});
