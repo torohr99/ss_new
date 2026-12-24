@@ -31,12 +31,9 @@ function setupFantasySockets(io) {
 
       // Fallback: Check explicit token passed in socket.auth
       // (used by new Bearer auth)
-      if (
-        !token &&
-        socket.handshake.auth &&
-        socket.handshake.auth.token
-      ) {
-        token = socket.handshake.auth.token;
+      const nativeAccessToken = socket.handshake.auth?.accessToken;
+      if (!token && typeof nativeAccessToken === 'string') {
+        token = nativeAccessToken;
       }
 
       if (!token) {
@@ -59,6 +56,12 @@ function setupFantasySockets(io) {
         token,
         process.env.JWT_SECRET
       );
+      if (nativeAccessToken && decoded.typ !== 'mobile_access') {
+        return next(new Error('Authentication error'));
+      }
+      if (decoded.typ === 'mobile_access') {
+        socket.data.mobileAccessExpiresAt = decoded.exp * 1000;
+      }
 
       const user = await prisma.user.findUnique({
         where: {
@@ -83,6 +86,12 @@ function setupFantasySockets(io) {
   });
 
   io.on('connection', (socket) => {
+    if (socket.data.mobileAccessExpiresAt) {
+      const remaining = Math.max(0, socket.data.mobileAccessExpiresAt - Date.now());
+      const expiryTimer = setTimeout(() => socket.disconnect(true), remaining);
+      expiryTimer.unref?.();
+      socket.once('disconnect', () => clearTimeout(expiryTimer));
+    }
 
     // ---------------------------------------------------------
     // Helper: Process bot turn
