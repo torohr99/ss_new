@@ -280,6 +280,7 @@ app.use('/api/auth/resend-verification', emailActionLimiter);
 // Routes
 const indexRoutes = require('./routes/index');
 const authRoutes = require('./routes/auth');
+const mobileAuthRoutes = require('./routes/mobileAuth');
 const usersRoute = require('./routes/users');
 const moderationRoute =
   require('./routes/moderation');
@@ -300,6 +301,7 @@ const gamecastRoute = require('./routes/gamecast');
 const gamesRoute = require('./routes/games');
 app.use('/api', indexRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/mobile-auth', authLimiter, mobileAuthRoutes);
 app.use('/api/users', usersRoute);
 app.use(
   '/api/moderation',
