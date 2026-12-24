@@ -113,6 +113,9 @@ export async function signOut(): Promise<void> {
         body: JSON.stringify({ refreshToken })
       });
     }
+  } catch {
+    // The local credential is still cleared; an unreachable server-side
+    // session expires naturally at its fixed 90-day expiry.
   } finally {
     await clearCredentials();
   }
