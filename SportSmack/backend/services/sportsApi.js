@@ -1,3 +1,4 @@
+const safeErrorMetadata = require('../lib/safeErrorMetadata');
 const axios = require('axios');
 const cache = require('./cache');
 
@@ -23,9 +24,9 @@ const LEAGUE_MAP = {
 
 const getBaseUrl = (type, sport, league) => {
   if (type === 'scoreboard') {
-    return `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/scoreboard`;
+    return `https://site.web.api.espn.com/apis/site/v2/sports/${sport}/${league}/scoreboard`;
   }
-  return `https://site.api.espn.com/apis/v2/sports/${sport}/${league}/standings`;
+  return `https://site.web.api.espn.com/apis/v2/sports/${sport}/${league}/standings`;
 };
 
 async function getScoreboard(leagueKey) {
@@ -115,10 +116,7 @@ async function getScoreboard(leagueKey) {
 
         return games;
       } catch (error) {
-        console.error(
-          `ESPN API Error fetching scoreboard for ${leagueKey}:`,
-          error.message
-        );
+        console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
 
         return [];
       }
@@ -174,7 +172,7 @@ async function getStandings(leagueKey) {
     await cache.setJson(cacheKey, allStandings, 3600); // Cache for 1 hour
     return allStandings;
   } catch (error) {
-    console.error(`ESPN API Error fetching standings for ${leagueKey}:`, error.message);
+    console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
     return [];
   }
 }
@@ -185,7 +183,7 @@ async function getStandings(leagueKey) {
   if (cached) return cached;
 
   try {
-    const response = await espnClient.get(`https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/teams?limit=400`);
+    const response = await espnClient.get(`https://site.web.api.espn.com/apis/site/v2/sports/${sport}/${league}/teams?limit=400`);
     const teamsList = response.data.sports[0].leagues[0].teams;
     
     // Find the team by partial name match
@@ -211,7 +209,7 @@ async function getStandings(leagueKey) {
     // If baseball and no real color, try falling back to mens-college-basketball for the same school
     if (league === 'college-baseball' && (!espnTeam.team.color || details.color === '121212')) {
       try {
-        const fallbackRes = await espnClient.get(`https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams?limit=400`);
+        const fallbackRes = await espnClient.get(`https://site.web.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams?limit=400`);
         const fallbackList = fallbackRes.data.sports[0].leagues[0].teams;
         const fallbackTeam = fallbackList.find(t => {
           const matchName = (t.team.displayName && t.team.displayName.toLowerCase().includes(teamName.toLowerCase())) || 
@@ -226,14 +224,14 @@ async function getStandings(leagueKey) {
           details.alternateColor = fallbackTeam.team.alternateColor || '2a2a2a';
         }
       } catch (fallbackErr) {
-        console.error('Error fetching fallback color:', fallbackErr.message);
+        console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(fallbackErr));
       }
     }
 
     await cache.setJson(cacheKey, details, 86400); // cache for 24 hours
     return details;
   } catch (error) {
-    console.error(`ESPN API Error fetching team details for ${teamName}:`, error.message);
+    console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
     return null;
   }
 }
@@ -244,14 +242,15 @@ async function getTeamSchedule(
   espnId
 ) {
   /*
-   * v2 forces a refresh of the schedule logic after
-   * adding explicit postseason support.
+   * v4 invalidates schedules cached while the previous ESPN
+   * hostname was blocked from Railway egress. The alternate
+   * site.web.api.espn.com host is verified from Railway staging.
    *
    * The existing one-hour Redis TTL is retained so
    * this remains scalable for millions of users.
    */
   const cacheKey =
-    `teamSchedule_v3_${sport}_${league}_${espnId}`;
+    `teamSchedule_v4_${sport}_${league}_${espnId}`;
 
   const cached =
     await cache.getJson(
@@ -264,7 +263,7 @@ async function getTeamSchedule(
 
   try {
     const baseUrl =
-      `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/teams/${espnId}/schedule`;
+      `https://site.web.api.espn.com/apis/site/v2/sports/${sport}/${league}/teams/${espnId}/schedule`;
 
     /*
      * ESPN separates schedules by season type:
@@ -307,10 +306,7 @@ async function getTeamSchedule(
                * or postseason. Do not let one empty
                * season type break the team's schedule.
                */
-              console.error(
-                `ESPN schedule error for ${league} team ${espnId}, season type ${seasonType}:`,
-                error.message
-              );
+              console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
 
               return [];
             }
@@ -652,10 +648,7 @@ async function getTeamSchedule(
 
     return scheduleData;
   } catch (error) {
-    console.error(
-      `ESPN API Error fetching schedule for team ${espnId}:`,
-      error.message
-    );
+    console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
 
     return null;
   }
@@ -777,10 +770,7 @@ async function getRecentTeamGames(
     return games;
 
   } catch (error) {
-    console.error(
-      `ESPN API Error fetching recent games for ${espnId}:`,
-      error.message
-    );
+    console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
 
     return [];
   }
@@ -800,15 +790,12 @@ async function getLeagueNews(
       try {
         const response =
           await espnClient.get(
-            `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/news`
+            `https://site.web.api.espn.com/apis/site/v2/sports/${sport}/${league}/news`
           );
 
         return response.data.articles || [];
       } catch (error) {
-        console.error(
-          `ESPN API Error fetching news for ${league}:`,
-          error.message
-        );
+        console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
 
         return [];
       }
@@ -831,7 +818,7 @@ async function getTeamNews(
       try {
         const response =
           await espnClient.get(
-            `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/news`,
+            `https://site.web.api.espn.com/apis/site/v2/sports/${sport}/${league}/news`,
             {
               params: {
                 team: teamId
@@ -841,10 +828,7 @@ async function getTeamNews(
 
         return response.data.articles || [];
       } catch (error) {
-        console.error(
-          `Error fetching team news for ${sport}/${league} team ${teamId}:`,
-          error.message
-        );
+        console.error('ESPN integration request failed; details redacted:', safeErrorMetadata(error));
 
         return [];
       }
@@ -869,7 +853,7 @@ async function getGameSummary(sport, league, gameId) {
   }
 
   const url =
-    `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/summary?event=${encodeURIComponent(gameId)}`;
+    `https://site.web.api.espn.com/apis/site/v2/sports/${sport}/${league}/summary?event=${encodeURIComponent(gameId)}`;
 
   try {
     const response =
@@ -907,19 +891,7 @@ async function getGameSummary(sport, league, gameId) {
     const status =
       error.response?.status || 'unknown';
 
-    const responseMessage =
-      error.response?.data
-        ? JSON.stringify(
-            error.response.data
-          ).slice(0, 500)
-        : '';
-
-    console.error(
-      `ESPN API Error fetching game summary for ` +
-      `${sport}/${league}/${gameId}: ` +
-      `HTTP ${status} ${error.message}` +
-      `${responseMessage ? ` | ${responseMessage}` : ''}`
-    );
+    console.error('ESPN game summary request failed; details redacted:', { status, error: safeErrorMetadata(error) });
 
     /*
      * A single ESPN event can occasionally be
