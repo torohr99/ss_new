@@ -6,6 +6,12 @@ const prisma = require('../lib/prisma');
 const authMiddleware = require('../middleware/auth');
 
 const router = express.Router();
+
+router.use((req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Pragma', 'no-cache');
+  next();
+});
 const ACCESS_TTL = '10m';
 const REFRESH_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
