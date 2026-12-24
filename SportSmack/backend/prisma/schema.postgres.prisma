@@ -46,6 +46,7 @@ model User {
   reportsMade          Report[]             @relation("ReportsMade")
   reportsResolved      Report[]             @relation("ReportsResolved")
   badges               UserBadge[]
+  mobileSessions       MobileSession[]
   teams                UserTeam[]
   gameSaves            GameSave[]
 }
@@ -558,4 +559,22 @@ model GameSave {
   @@unique([userId, gameKey, slotKey])
   @@index([userId, gameKey, updatedAt])
   @@index([archivedAt, updatedAt])
+}
+
+
+model MobileSession {
+  id                       String    @id @default(uuid())
+  userId                   Int
+  deviceName               String    @db.VarChar(80)
+  refreshTokenHash         String    @unique @db.Char(64)
+  previousRefreshTokenHash String?   @db.Char(64)
+  expiresAt                DateTime
+  revokedAt                DateTime?
+  lastUsedAt               DateTime  @default(now())
+  createdAt                DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt, expiresAt])
+  @@index([previousRefreshTokenHash])
 }
