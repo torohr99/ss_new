@@ -298,26 +298,26 @@ export default function SportsMiniGame({ game }) {
           {DIRECTIONS.map(d=><button key={d.id} type="button" aria-pressed={selectedLane===d.id} className={selectedLane===d.id?'btn-primary':'btn-secondary'} onClick={()=>setSelectedLane(d.id)} style={{padding:'6px 9px',minHeight:34,fontSize:11}}>{d.label}</button>)}
         </div>
         {game === 'basketball' && <>
-          <button type="button" className="btn-secondary" onClick={() => driveBasketball(selectedLane)} style={{padding:'7px 10px'}}>DRIVE</button>
-          <button type="button" className="btn-secondary" onClick={() => defendBasketball(selectedLane)} style={{padding:'7px 10px'}}>CONTEST</button>
-          <button type="button" className="btn-primary" onClick={() => shootBasketball('two', selectedLane)} style={{padding:'7px 10px'}}>2 PT</button>
-          <button type="button" className="btn-primary" onClick={() => shootBasketball('three', selectedLane)} style={{padding:'7px 10px'}}>3 PT</button>
+          <button type="button" className="btn-secondary" onClick={() => driveBasketball(selectedLane)} disabled={playAnimating} style={{padding:'7px 10px'}}>DRIVE</button>
+          <button type="button" className="btn-secondary" onClick={() => defendBasketball(selectedLane)} disabled={playAnimating} style={{padding:'7px 10px'}}>CONTEST</button>
+          <button type="button" className="btn-primary" onClick={() => shootBasketball('two', selectedLane)} disabled={playAnimating} style={{padding:'7px 10px'}}>2 PT</button>
+          <button type="button" className="btn-primary" onClick={() => shootBasketball('three', selectedLane)} disabled={playAnimating} style={{padding:'7px 10px'}}>3 PT</button>
         </>}
         {game === 'baseball' && <>
-          <button type="button" className="btn-primary" onClick={() => swing(selectedLane)} style={{padding:'7px 10px'}}>SWING</button>
-          <button type="button" className="btn-secondary" onClick={() => baseballField(selectedLane)} style={{padding:'7px 10px'}}>FIELD</button>
-          <button type="button" className="btn-secondary" onClick={() => baseballAdvance('aggressive')} style={{padding:'7px 10px'}}>RUN</button>
+          <button type="button" className="btn-primary" onClick={() => swing(selectedLane)} disabled={playAnimating} style={{padding:'7px 10px'}}>SWING</button>
+          <button type="button" className="btn-secondary" onClick={() => baseballField(selectedLane)} disabled={playAnimating} style={{padding:'7px 10px'}}>FIELD</button>
+          <button type="button" className="btn-secondary" onClick={() => baseballAdvance('aggressive')} disabled={playAnimating} style={{padding:'7px 10px'}}>RUN</button>
         </>}
         {game === 'soccer' && <>
-          <button type="button" className="btn-secondary" onClick={() => soccerPass(selectedLane)} style={{padding:'7px 10px'}}>PASS</button>
-          <button type="button" className="btn-secondary" onClick={() => soccerDefend(selectedLane)} style={{padding:'7px 10px'}}>TACKLE</button>
-          <button type="button" className="btn-primary" onClick={() => penalty(selectedLane)} style={{padding:'7px 10px'}}>SHOOT</button>
+          <button type="button" className="btn-secondary" onClick={() => soccerPass(selectedLane)} disabled={playAnimating} style={{padding:'7px 10px'}}>PASS</button>
+          <button type="button" className="btn-secondary" onClick={() => soccerDefend(selectedLane)} disabled={playAnimating} style={{padding:'7px 10px'}}>TACKLE</button>
+          <button type="button" className="btn-primary" onClick={() => penalty(selectedLane)} disabled={playAnimating} style={{padding:'7px 10px'}}>SHOOT</button>
         </>}
         {game === 'hockey' && <>
-          <button type="button" className="btn-secondary" onClick={() => hockeyPass(selectedLane)} style={{padding:'7px 10px'}}>PASS</button>
-          <button type="button" className="btn-secondary" onClick={() => hockeyCheck(selectedLane)} style={{padding:'7px 10px'}}>CHECK</button>
-          <button type="button" className="btn-primary" onClick={() => hockey(selectedLane, 'wrist')} style={{padding:'7px 10px'}}>WRIST</button>
-          <button type="button" className="btn-primary" onClick={() => hockey(selectedLane, 'slap')} style={{padding:'7px 10px'}}>SLAP</button>
+          <button type="button" className="btn-secondary" onClick={() => hockeyPass(selectedLane)} disabled={playAnimating} style={{padding:'7px 10px'}}>PASS</button>
+          <button type="button" className="btn-secondary" onClick={() => hockeyCheck(selectedLane)} disabled={playAnimating} style={{padding:'7px 10px'}}>CHECK</button>
+          <button type="button" className="btn-primary" onClick={() => hockey(selectedLane, 'wrist')} disabled={playAnimating} style={{padding:'7px 10px'}}>WRIST</button>
+          <button type="button" className="btn-primary" onClick={() => hockey(selectedLane, 'slap')} disabled={playAnimating} style={{padding:'7px 10px'}}>SLAP</button>
         </>}
         <button type="button" className="btn-secondary" onClick={toggleFullscreen} style={{padding:'6px 9px',minHeight:34}}>{fullscreen?'EXIT':'⛶'}</button>
         <select aria-label="CPU difficulty" value={difficulty} onChange={event=>setDifficulty(event.target.value)} style={{padding:'6px 8px',borderRadius:8,fontSize:11}}><option value="rookie">ROOKIE</option><option value="pro">PRO</option><option value="all-star">ALL-STAR</option></select>
@@ -375,7 +375,7 @@ export default function SportsMiniGame({ game }) {
           <p style={{ color: 'var(--text-secondary)', textAlign: 'center' }}>QUESTION {state.index + 1} OF {questionSet.length}</p>
           <h3 style={{ textAlign: 'center', margin: '1rem 0' }}>{questionSet[state.index].question}</h3>
           <div style={{ display: 'grid', gap: '.6rem' }}>
-            {questionSet[state.index].answers.map((answer, index) => <button key={answer} type="button" className="btn-secondary" onClick={() => trivia(index)} style={{ padding: '.85rem', textAlign: 'left' }}>{answer}</button>)}
+            {questionSet[state.index].answers.map((answer, index) => <button key={answer} type="button" className="btn-secondary" onClick={() => trivia(index)} disabled={playAnimating} style={{ padding: '.85rem', textAlign: 'left' }}>{answer}</button>)}
           </div>
           {lastTrivia && <div aria-live="polite" style={{ marginTop: '1rem', padding: '.85rem', borderRadius: '10px', border: '1px solid rgba(127,127,127,.25)', background: 'rgba(127,127,127,.08)' }}><p style={{ margin: '0 0 .35rem', color: 'var(--text-secondary)', fontSize: '.85rem' }}>Previous question: {lastTrivia.question}</p><strong style={{ color: lastTrivia.correct ? '#4ade80' : 'var(--text-primary)' }}>{lastTrivia.correct ? 'Correct answer!' : 'Not quite — here is the answer:'}</strong><p style={{ margin: '.35rem 0', fontWeight: 700 }}>{lastTrivia.correctAnswer}</p><p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '.9rem' }}>{lastTrivia.explanation}</p></div>}
         </div>
