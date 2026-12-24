@@ -64,6 +64,15 @@ function setupFantasySockets(io) {
         return next(new Error('Authentication error'));
       }
       if (decoded.typ === 'mobile_access') {
+        const activeSession = await prisma.mobileSession.findFirst({
+          where: {
+            id: decoded.sid,
+            userId: decoded.id,
+            revokedAt: null,
+            expiresAt: { gt: new Date() }
+          }
+        });
+        if (!activeSession) return next(new Error('Authentication error'));
         socket.data.mobileAccessExpiresAt = decoded.exp * 1000;
       }
 
