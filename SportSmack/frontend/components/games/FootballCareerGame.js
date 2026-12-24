@@ -14,6 +14,7 @@ export default function FootballCareerGame() {
   const [cloudReady, setCloudReady] = useState(false);
   const [cloudWritable, setCloudWritable] = useState(false);
   const [saveStatus, setSaveStatus] = useState('Local save');
+  const [localRecoveryAvailable, setLocalRecoveryAvailable] = useState(false);
   const cloudRevision = useRef(0);
   const cloudWriteQueue = useRef(Promise.resolve());
   const [career, setCareer] = useState(() => { try { const saved = typeof window !== 'undefined' ? window.localStorage.getItem('sportsmack-football-career-v2') : null; const parsed = saved ? JSON.parse(saved) : null; if (parsed?.schemaVersion === 2 && parsed.rosters?.[parsed.userTeamId]?.some(player => player.attributes)) return parsed; } catch { /* recover with a fresh career */ } return createCareer(); });
@@ -42,9 +43,28 @@ export default function FootballCareerGame() {
             setCloudReady(true);
             return;
           }
+          // Preserve a local recovery copy before the cloud snapshot replaces
+          // the browser copy. This protects progress created offline on this
+          // device if the cloud revision is older than expected.
+          let localRecoveryPreserved = false;
+          try {
+            const localSnapshot = window.localStorage.getItem('sportsmack-football-career-v2');
+            if (localSnapshot) {
+              const localState = JSON.parse(localSnapshot);
+              if (JSON.stringify(localState) !== JSON.stringify(cloudSave.state)) {
+                window.localStorage.setItem('sportsmack-football-career-recovery-v2', localSnapshot);
+                localRecoveryPreserved = true;
+                setLocalRecoveryAvailable(true);
+              }
+            }
+          } catch {
+            // A malformed local snapshot must not prevent a valid cloud resume.
+          }
           cloudRevision.current = cloudSave.revision;
           setCareer(cloudSave.state);
-          setSaveStatus('Cloud save loaded');
+          setSaveStatus(localRecoveryPreserved
+            ? 'Cloud save loaded · previous local copy retained for recovery'
+            : 'Cloud save loaded');
           setCloudWritable(true);
         } else {
           const initialSave = await writeCloudGameSave('football-franchise', career, 0);
@@ -95,6 +115,29 @@ export default function FootballCareerGame() {
   const opponentRoster = opponentId ? career.rosters?.[opponentId] || [] : [];
   const userRoster = career.rosters?.[career.userTeamId] || [];
   const startFresh = () => setCareer(createCareer({ seed: Date.now() >>> 0, teamId: career.userTeamId }));
+  const restoreLocalRecovery = () => {
+    try {
+      const raw = window.localStorage.getItem('sportsmack-football-career-recovery-v2');
+      const recovered = raw ? JSON.parse(raw) : null;
+      if (recovered?.schemaVersion !== 2 || !recovered.rosters?.[recovered.userTeamId]) {
+        throw new Error('The saved recovery copy is not a supported franchise save.');
+      }
+      setCareer(recovered);
+      setError('');
+      setSaveStatus('Previous local franchise restored · syncing to your account');
+    } catch (recoveryError) {
+      setError(recoveryError instanceof Error ? recoveryError.message : 'Unable to restore the local recovery copy.');
+    }
+  };
+  const keepCloudSave = () => {
+    try {
+      window.localStorage.removeItem('sportsmack-football-career-recovery-v2');
+      setLocalRecoveryAvailable(false);
+      setSaveStatus('Cloud save kept · local recovery copy dismissed');
+    } catch {
+      setError('Unable to dismiss the local recovery copy.');
+    }
+  };
 
   return (
     <section ref={careerRootRef} className="post-card" style={{ padding: 'clamp(1rem, 3vw, 2rem)', ...(fullscreen ? { width:'100vw',height:'100dvh',overflow:'auto',boxSizing:'border-box',borderRadius:0 } : {}) }}>
@@ -104,6 +147,10 @@ export default function FootballCareerGame() {
         <div><strong>{career.phase.replace('-', ' ').toUpperCase()}</strong><p style={{ color: 'var(--text-secondary)', margin: '.3rem 0' }}>{career.phase === 'regular-season' ? `Week ${career.week} · ${played}/56 games played` : career.phase === 'playoffs' ? 'Postseason' : `Champion: ${teamName(career.championId)}`}</p></div>
       </div>
       <p role="status" aria-live="polite" style={{ margin: '0 0 .75rem', color: 'var(--text-secondary)', fontSize: '.85rem' }}>{saveStatus}</p>
+      {localRecoveryAvailable && <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', marginBottom: '.75rem' }}>
+        <button type="button" onClick={restoreLocalRecovery} style={{ ...buttonStyle, padding: '.55rem .8rem', minHeight: 40, background: 'var(--accent-color, #2563eb)', color: '#fff' }}>Restore previous local save</button>
+        <button type="button" onClick={keepCloudSave} style={{ ...buttonStyle, padding: '.55rem .8rem', minHeight: 40, background: 'transparent', color: 'var(--text-primary)', border: '1px solid var(--border-color, #64748b)' }}>Keep cloud save</button>
+      </div>}
 
       {canChooseTeam && <div style={{ marginTop: '1rem' }}>
         <label htmlFor="franchise-team" style={{ display: 'block', fontWeight: 700, marginBottom: '.4rem' }}>Choose your franchise</label>

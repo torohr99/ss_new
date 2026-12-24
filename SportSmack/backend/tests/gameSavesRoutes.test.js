@@ -192,3 +192,50 @@ test('lists only the authenticated user active saves', async () => {
   assert.equal(body.saves.length, 1);
   assert.equal(body.saves[0].state.bestResult, 4);
 });
+
+test('validates football franchise team and schedule invariants', async () => {
+  const missingTeam = gameState('football-franchise', { userTeamId: 'not-in-league' });
+  assert.equal((await request('/api/games/saves/football-franchise/missing-team', 'PUT', {
+    schemaVersion: 2, expectedRevision: 0, state: missingTeam
+  })).status, 400);
+
+  const duplicateTeams = gameState('football-franchise', {
+    teams: [{ id: 'team-1' }, { id: 'team-1' }]
+  });
+  assert.equal((await request('/api/games/saves/football-franchise/duplicate-teams', 'PUT', {
+    schemaVersion: 2, expectedRevision: 0, state: duplicateTeams
+  })).status, 400);
+
+  const invalidSchedule = gameState('football-franchise', {
+    schedule: [{ id: 'week-1-game-1', week: 1, home: 'team-1', away: 'not-in-league' }]
+  });
+  assert.equal((await request('/api/games/saves/football-franchise/invalid-schedule', 'PUT', {
+    schemaVersion: 2, expectedRevision: 0, state: invalidSchedule
+  })).status, 400);
+});
+
+test('validates player roster and best-score bounds for arcade progression saves', async () => {
+  const invalidGridironRoster = gameState('gridiron-rush', {
+    offensePlayers: [{ name: 'Missing stable id' }]
+  });
+  assert.equal((await request('/api/games/saves/gridiron-rush/invalid-roster', 'PUT', {
+    schemaVersion: 1, expectedRevision: 0, state: invalidGridironRoster
+  })).status, 400);
+
+  const excessiveBestScore = gameState('gridiron-rush', { bestScore: 1_000_000_001 });
+  assert.equal((await request('/api/games/saves/gridiron-rush/invalid-score', 'PUT', {
+    schemaVersion: 1, expectedRevision: 0, state: excessiveBestScore
+  })).status, 400);
+
+  const invalidMiniGameRoster = gameState('basketball', {
+    roster: [{ level: 4 }]
+  });
+  assert.equal((await request('/api/games/saves/basketball/invalid-roster', 'PUT', {
+    schemaVersion: 1, expectedRevision: 0, state: invalidMiniGameRoster
+  })).status, 400);
+
+  const negativeBestResult = gameState('basketball', { bestResult: -1 });
+  assert.equal((await request('/api/games/saves/basketball/invalid-result', 'PUT', {
+    schemaVersion: 1, expectedRevision: 0, state: negativeBestResult
+  })).status, 400);
+});
