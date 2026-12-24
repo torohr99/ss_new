@@ -118,6 +118,7 @@ export default function SportsMiniGame({ game }) {
   const [difficulty, setDifficulty] = useState('pro');
   const [athleteId, setAthleteId] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
+  const [selectedLane, setSelectedLane] = useState('middle');
   const [playAnimating, setPlayAnimating] = useState(false);
   const gameRef = useRef(null);
   const athlete = roster.find(player => player.id === athleteId) || roster[0];
@@ -190,6 +191,7 @@ export default function SportsMiniGame({ game }) {
   const reset = () => {
     setState({ ...INITIAL[game], ...(['baseball', 'soccer', 'hockey'].includes(game) ? { [game === 'baseball' ? 'pitchZone' : 'keeperDirection']: randomLane() } : {}) });
     setMeter(0);
+    setSelectedLane('middle');
     setOpponentScore(0);
     setCpuMessage('The computer is ready. Make your move.');
     setLastTrivia(null);
@@ -254,7 +256,6 @@ export default function SportsMiniGame({ game }) {
           <h2 style={{ margin: '.2rem 0' }}>{({ basketball: 'Court Kings', baseball: 'Diamond Duel', soccer: 'Matchday Mayhem', hockey: 'Breakaway Blitz', trivia: 'Sports IQ' })[game]}</h2>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
-          <label style={{ display: 'grid', gap: '.2rem', fontSize: '.7rem', color: 'var(--text-secondary)', fontWeight: 800 }}>CPU LEVEL<select value={difficulty} onChange={event => setDifficulty(event.target.value)} style={{ padding: '.45rem', borderRadius: 8 }}><option value="rookie">Rookie</option><option value="pro">Pro</option><option value="all-star">All-Star</option></select></label>
           <div style={{ textAlign: 'right' }}>
           <strong>{game === 'basketball' ? `${state.score} PTS · ${state.shots}/10 SHOTS · 🔥 ${state.streak} STREAK` : game === 'baseball' ? `${state.runs} RUNS · ${state.outs}/3 OUTS` : game === 'trivia' ? `${state.score} PTS · ${state.index}/${questionSet.length}` : `${state.goals} GOALS · ${state.shots}/5 SHOTS`}</strong>
           <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '.2rem' }}>LOCAL BEST: {bestResult}{game === 'basketball' || game === 'trivia' ? ' PTS' : game === 'baseball' ? ' RUNS' : ' GOALS'}</div>
@@ -292,33 +293,35 @@ export default function SportsMiniGame({ game }) {
         </>}
         <rect x="10" y="10" width="120" height="20" rx="5" fill="rgba(0,0,0,.5)"/><text x="18" y="24" fontSize="10" fontWeight="900" fill="#fff">HOME TEAM</text><rect x="470" y="10" width="120" height="20" rx="5" fill="rgba(0,0,0,.5)"/><text x="482" y="24" fontSize="10" fontWeight="900" fill="#fff">CPU OPPONENT</text>
       </svg>
-      {!state.finished && game !== 'trivia' && <div aria-label="Quick game controls" style={{ position: 'absolute', left: 8, right: 8, bottom: 8, zIndex: 5, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 5, padding: 7, borderRadius: 12, background: 'rgba(3,12,20,.88)', backdropFilter: 'blur(6px)' }}>
+      {!state.finished && game !== 'trivia' && <div aria-label="Quick game controls" style={{ position: 'absolute', left: 8, right: 8, bottom: 8, zIndex: 5, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems:'center', gap: 6, padding: 7, borderRadius: 12, background: 'rgba(3,12,20,.9)', backdropFilter: 'blur(6px)' }}>
+        <div role="group" aria-label="Choose direction" style={{display:'flex',gap:4}}>
+          {DIRECTIONS.map(d=><button key={d.id} type="button" aria-pressed={selectedLane===d.id} className={selectedLane===d.id?'btn-primary':'btn-secondary'} onClick={()=>setSelectedLane(d.id)} style={{padding:'6px 9px',minHeight:34,fontSize:11}}>{d.label}</button>)}
+        </div>
         {game === 'basketball' && <>
-          {DIRECTIONS.map(d => <button key={'drive-'+d.id} type="button" className="btn-secondary" onClick={() => driveBasketball(d.id)} style={{ padding: '7px 10px' }}>DRIVE {d.label}</button>)}
-          {DIRECTIONS.map(d => <button key={'contest-'+d.id} type="button" className="btn-secondary" onClick={() => defendBasketball(d.id)} style={{ padding: '6px 8px' }}>CONTEST {d.label}</button>)}
-          {DIRECTIONS.map(d => <button key={'shot-'+d.id} type="button" className="btn-primary" onClick={() => shootBasketball('two', d.id)} style={{ padding: '7px 10px' }}>2PT {d.label}</button>)}
-          <button type="button" className="btn-primary" onClick={() => shootBasketball('three', 'middle')} style={{ padding: '7px 10px' }}>3PT CENTER</button>
+          <button type="button" className="btn-secondary" onClick={() => driveBasketball(selectedLane)} style={{padding:'7px 10px'}}>DRIVE</button>
+          <button type="button" className="btn-secondary" onClick={() => defendBasketball(selectedLane)} style={{padding:'7px 10px'}}>CONTEST</button>
+          <button type="button" className="btn-primary" onClick={() => shootBasketball('two', selectedLane)} style={{padding:'7px 10px'}}>2 PT</button>
+          <button type="button" className="btn-primary" onClick={() => shootBasketball('three', selectedLane)} style={{padding:'7px 10px'}}>3 PT</button>
         </>}
         {game === 'baseball' && <>
-          {DIRECTIONS.map(d => <button key={'swing-'+d.id} type="button" className="btn-primary" onClick={() => swing(d.id)} style={{ padding: '7px 9px' }}>SWING {d.label}</button>)}
-          {DIRECTIONS.map(d => <button key={'field-'+d.id} type="button" className="btn-secondary" onClick={() => baseballField(d.id)} style={{ padding: '6px 8px' }}>FIELD {d.label}</button>)}
-          <button type="button" className="btn-secondary" onClick={() => baseballAdvance('aggressive')} style={{ padding: '6px 8px' }}>RUN</button>
+          <button type="button" className="btn-primary" onClick={() => swing(selectedLane)} style={{padding:'7px 10px'}}>SWING</button>
+          <button type="button" className="btn-secondary" onClick={() => baseballField(selectedLane)} style={{padding:'7px 10px'}}>FIELD</button>
+          <button type="button" className="btn-secondary" onClick={() => baseballAdvance('aggressive')} style={{padding:'7px 10px'}}>RUN</button>
         </>}
         {game === 'soccer' && <>
-          {DIRECTIONS.map(d => <button key={'pass-'+d.id} type="button" className="btn-secondary" onClick={() => soccerPass(d.id)} style={{ padding: '7px 9px' }}>PASS {d.label}</button>)}
-          <button type="button" className="btn-secondary" onClick={() => soccerDefend('middle')} style={{ padding: '7px 9px' }}>TACKLE</button>
-          {DIRECTIONS.map(d => <button key={'shoot-'+d.id} type="button" className="btn-primary" onClick={() => penalty(d.id)} style={{ padding: '7px 9px' }}>SHOOT {d.label}</button>)}
+          <button type="button" className="btn-secondary" onClick={() => soccerPass(selectedLane)} style={{padding:'7px 10px'}}>PASS</button>
+          <button type="button" className="btn-secondary" onClick={() => soccerDefend(selectedLane)} style={{padding:'7px 10px'}}>TACKLE</button>
+          <button type="button" className="btn-primary" onClick={() => penalty(selectedLane)} style={{padding:'7px 10px'}}>SHOOT</button>
         </>}
         {game === 'hockey' && <>
-          {DIRECTIONS.map(d => <button key={'pass-'+d.id} type="button" className="btn-secondary" onClick={() => hockeyPass(d.id)} style={{ padding: '7px 9px' }}>PASS {d.label}</button>)}
-          <button type="button" className="btn-secondary" onClick={() => hockeyCheck('middle')} style={{ padding: '7px 9px' }}>CHECK</button>
-          {DIRECTIONS.map(d => <button key={'wrist-'+d.id} type="button" className="btn-primary" onClick={() => hockey(d.id, 'wrist')} style={{ padding: '7px 9px' }}>WRIST {d.label}</button>)}
-          <button type="button" className="btn-primary" onClick={() => hockey('middle', 'slap')} style={{ padding: '7px 9px' }}>SLAP SHOT</button>
+          <button type="button" className="btn-secondary" onClick={() => hockeyPass(selectedLane)} style={{padding:'7px 10px'}}>PASS</button>
+          <button type="button" className="btn-secondary" onClick={() => hockeyCheck(selectedLane)} style={{padding:'7px 10px'}}>CHECK</button>
+          <button type="button" className="btn-primary" onClick={() => hockey(selectedLane, 'wrist')} style={{padding:'7px 10px'}}>WRIST</button>
+          <button type="button" className="btn-primary" onClick={() => hockey(selectedLane, 'slap')} style={{padding:'7px 10px'}}>SLAP</button>
         </>}
-        <button type="button" className="btn-secondary" onClick={toggleFullscreen} style={{padding:'6px 9px'}}>{fullscreen?'EXIT FULL':'⛶ FULL'}</button>
-        <select aria-label="CPU difficulty" value={difficulty} onChange={event=>setDifficulty(event.target.value)} style={{padding:'6px 8px',borderRadius:8,fontSize:12}}><option value="rookie">ROOKIE</option><option value="pro">PRO</option><option value="all-star">ALL-STAR</option></select>
+        <button type="button" className="btn-secondary" onClick={toggleFullscreen} style={{padding:'6px 9px',minHeight:34}}>{fullscreen?'EXIT':'⛶'}</button>
+        <select aria-label="CPU difficulty" value={difficulty} onChange={event=>setDifficulty(event.target.value)} style={{padding:'6px 8px',borderRadius:8,fontSize:11}}><option value="rookie">ROOKIE</option><option value="pro">PRO</option><option value="all-star">ALL-STAR</option></select>
       </div>}
-      </div>
       <div style={{ marginTop: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '.75rem', color: 'var(--text-secondary)', marginBottom: '.35rem' }}>
           <span>ROUND PROGRESS</span>
