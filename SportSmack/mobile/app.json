@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "SportSmack",
+    "slug": "sportsmack",
+    "scheme": "sportsmack",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.sportsmack.app"
+    },
+    "android": {
+      "package": "com.sportsmack.app"
+    }
+  }
+}
