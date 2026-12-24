@@ -10,6 +10,7 @@ const DRAFT_ROUNDS = 15;
 
 function setupFantasySockets(io) {
   io.use(async (socket, next) => {
+    socket.data = socket.data || {};
     try {
       if (socket.user) {
         return next();
@@ -99,6 +100,7 @@ function setupFantasySockets(io) {
   });
 
   io.on('connection', (socket) => {
+    socket.data = socket.data || {};
     if (socket.data.mobileAccessExpiresAt) {
       const remaining = Math.max(0, socket.data.mobileAccessExpiresAt - Date.now());
       const expiryTimer = setTimeout(() => socket.disconnect(true), remaining);
