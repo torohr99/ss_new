@@ -382,7 +382,7 @@ export default function GridironRushGame() {
           {playType === 'kick' && game.down === 4 && !defenseMode && game.status !== 'touchdown' && !gameOver && <button type="button" className="btn-primary" onClick={kick}>Attempt {117 - game.yardLine}-yard field goal · {Math.round(getFieldGoalSuccessChance(game.yardLine, { kickAccuracy: 82 }) * 100)}%</button>}
         </div>
         {defenseMode && <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}><strong style={{ alignSelf: 'center' }}>Stops {defenseStats.defensiveStops} · Yards allowed {defenseStats.defensiveYardsAllowed}</strong>{['left','middle','right'].map(lane => <button type="button" key={lane} className="btn-secondary" onClick={() => runDefensiveRep(lane)}>Read {lane}</button>)}</div>}
-      </>}</>}
+      </>}
 
       <div aria-live="polite" style={{ marginTop: 14, padding: 14, borderRadius: 12, background: 'rgba(127,127,127,.12)' }}>
         <strong>COACH'S FILM ROOM</strong><p style={{ margin: '.35rem 0' }}>{lastPlay}</p><small style={{ color: 'var(--text-secondary)' }}>CPU call: {coverage}. Pass protection rating, quarterback arm/accuracy, receiver route/catching/speed, and defender coverage all affect outcomes.</small>
