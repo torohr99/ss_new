@@ -100,7 +100,7 @@ router.post('/refresh', async (req, res) => {
       // entire device session rather than allowing the old token to race.
       const reused = await prisma.mobileSession.findFirst({
         where: {
-          previousRefreshTokenHash: tokenHash,
+          usedRefreshTokenHashes: { has: tokenHash },
           revokedAt: null,
           expiresAt: { gt: now }
         }
@@ -124,13 +124,18 @@ router.post('/refresh', async (req, res) => {
         expiresAt: { gt: now }
       },
       data: {
-        previousRefreshTokenHash: tokenHash,
+        usedRefreshTokenHashes: { push: tokenHash },
         refreshTokenHash: nextHash,
         lastUsedAt: now
       }
     });
 
     if (rotated.count !== 1) {
+      // A concurrent refresh with the same credential is treated as replay.
+      await prisma.mobileSession.updateMany({
+        where: { id: session.id, revokedAt: null },
+        data: { revokedAt: now }
+      });
       return res.status(401).json({ message: 'Invalid or expired session.' });
     }
 
@@ -152,7 +157,7 @@ router.post('/logout', async (req, res) => {
       where: {
         OR: [
           { refreshTokenHash: tokenHash },
-          { previousRefreshTokenHash: tokenHash }
+          { usedRefreshTokenHashes: { has: tokenHash } }
         ],
         revokedAt: null
       },
