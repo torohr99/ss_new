@@ -323,7 +323,7 @@ export default function GridironRushGame() {
   const fieldPointFromEvent = (event, rect) => fieldPointFromClient(event.clientX, event.clientY, rect);
   const selectReceiverAtPoint = point => nearestReceiverToPoint(receivers, receiver => routeDestination(receiver, animationRoutes), point);
   const onFieldPointerDown = event => {
-    if (event.button !== 0 || event.target.closest('select')) return;
+    if (event.button !== 0 || event.target.closest('select') || pointerStartRef.current) return;
     const playerButton = event.target.closest('button[data-player-id]');
     if (event.target.closest('button') && !(playPhase === 'routes' && playerButton)) return;
     if (defenseMode || gameOver || game.status === 'touchdown') return;
@@ -334,6 +334,7 @@ export default function GridironRushGame() {
       x: event.clientX,
       y: event.clientY,
       rect,
+      playerId: playerButton?.dataset.playerId || null,
       gesture: playPhase === 'ready' ? 'snap' : 'aim'
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -361,10 +362,11 @@ export default function GridironRushGame() {
     const dragged = isPointerDrag(pointer.x, pointer.y, event.clientX, event.clientY);
     const point = fieldPointFromEvent(event, pointer.rect);
     setAimPoint(null);
-    if (!dragged || playPhase !== 'routes') return;
+    if (playPhase !== 'routes') return;
+    if (!dragged && !receivers.some(receiver => receiver.id === pointer.playerId)) return;
     suppressPlayerClickRef.current = true;
     window.setTimeout(() => { suppressPlayerClickRef.current = false; }, 0);
-    const nearest = selectReceiverAtPoint(point);
+    const nearest = dragged ? selectReceiverAtPoint(point) : { receiver: receivers.find(receiver => receiver.id === pointer.playerId) };
     if (nearest) {
       setTarget(nearest.receiver.id);
       throwToReceiver(nearest.receiver.id);
