@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import GridironRushGame from '../../../components/games/GridironRushGame';
+import GridironRushGame from '../../../components/games/GridironRushLiveGame';
 
 export const metadata = {
   title: 'Gridiron Rush | SportSmack',
@@ -8,24 +8,24 @@ export const metadata = {
 
 export default function GridironRushPage() {
   return (
-    <main className="page-container" style={{ maxWidth: '900px' }}>
+    <main className="page-container" style={{ maxWidth: '1200px' }}>
       <div style={{ marginBottom: '1rem' }}>
         <Link href="/games" style={{ color: 'var(--accent-color)', textDecoration: 'none' }}>← All games</Link>
       </div>
       <header className="feed-header">
         <h1>🏈 Gridiron Rush</h1>
         <p style={{ color: 'var(--text-secondary)' }}>
-          Find the running lane, move the chains, and punch it into the end zone.
+          Run, pass, and move the ball down a complete, camera-tracked football field.
         </p>
       </header>
       <GridironRushGame />
       <section className="post-card" style={{ padding: '1.25rem', marginTop: '1rem' }}>
         <h2 style={{ marginTop: 0 }}>How to play</h2>
         <ul style={{ paddingLeft: '1.25rem', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-          <li>Choose left, middle, or right to run the ball.</li>
-          <li>Gain the yards needed for a first down before you use all four downs.</li>
-          <li>Reach the goal line for a touchdown worth seven points, or attempt a field goal on fourth down for three.</li>
-          <li>This is a quick-play session; progress is not currently saved.</li>
+          <li>Choose PASS or RUN, then snap the ball.</li>
+          <li>On pass plays, click a receiver or drag toward a target; drag distance controls throw power.</li>
+          <li>On runs and after catches, steer the ball carrier with WASD, arrow keys, or the on-screen direction controls.</li>
+          <li>The camera follows the live ball carrier; the full field and both end zones remain part of the same world.</li>
         </ul>
       </section>
     </main>
