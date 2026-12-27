@@ -15,17 +15,17 @@ export default function GridironRushPage() {
       <header className="feed-header">
         <h1>🏈 Gridiron Rush</h1>
         <p style={{ color: 'var(--text-secondary)' }}>
-          Run, pass, and move the ball down a complete, camera-tracked football field.
+          Build your team week by week. Snap, sling passes, juke defenders, and dive for the goal line.
         </p>
       </header>
       <GridironRushGame />
       <section className="post-card" style={{ padding: '1.25rem', marginTop: '1rem' }}>
         <h2 style={{ marginTop: 0 }}>How to play</h2>
         <ul style={{ paddingLeft: '1.25rem', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-          <li>Choose PASS or RUN, then snap the ball.</li>
-          <li>On pass plays, click a receiver or drag toward a target; drag distance controls throw power.</li>
-          <li>On runs and after catches, steer the ball carrier with WASD, arrow keys, or the on-screen direction controls.</li>
-          <li>The camera follows the live ball carrier; the full field and both end zones remain part of the same world.</li>
+          <li>Tap the field or press Space to snap the ball. Choose PASS or RUN before the snap.</li>
+          <li>After the snap, drag anywhere on the field and release to sling the ball toward a receiver. A longer drag adds power.</li>
+          <li>While running, swipe up or down to juke and swipe forward to dive. Left/right arrows juke; Up dives.</li>
+          <li>Spend coaching credits to train quarterback arm, receivers, speed, offensive line, and defense. Your season record and upgrades are saved.</li>
         </ul>
       </section>
     </main>
